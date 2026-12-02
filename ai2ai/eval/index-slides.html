@@ -1176,6 +1176,8 @@ z
   
 <div class="foot" data-rt=""><span>Model Evaluation · Grid Search</span><span>03</span></div></section>
 
+
+
 <section class="page" id="lec-p-bxxkq" data-view="slides workbook" data-topic="cross-validation accuracy" data-part="Confusion Matrices" style="--gap: 22pt;">
   <h2 data-b="bd5nh">Model Evaluation</h2>
   <p data-b="b2pr2">Lets suppose we were training a <b class="def">classifier</b> to predict whether or not <b class="take">Notre Dame</b> won a football game</p>
@@ -1372,6 +1374,10 @@ z
   </ul>
   <p data-b="hmqcv">The body can't push both to zero, so it <b class="take">trades one against the other</b>, the same as moving a decision threshold. ROC curves started out with radar operators, and Green and Swets (<span class="num">1966</span>) brought them into psychology to measure how well people hear faint tones.</p>
 <div class="foot" data-rt=""><span>Model Evaluation · Confusion Matrices</span><span>11</span></div></section>
+
+
+
+
 
 <section class="page" id="lec-accuracy" data-view="slides workbook" data-topic="accuracy" style="--gap: 22pt;">
   <h2 data-b="wf885">Accuracy</h2>
@@ -2835,6 +2841,16 @@ weighted avg      <span class="nu nn">0.829</span>     <span class="nu nn">0.837
   </ul>
 <div class="foot" data-rt=""><span>Model Evaluation · Grid Search</span><span>26</span></div></section>
 
+
+
+
+
+
+
+
+
+
+
 <section class="page" id="p-xxr3f" data-view="slides workbook" data-topic="roc-auc" style="--gap: 22pt;">
   <h2 data-b="uqj1c">Evaluating Decision Thresholds</h2>
   <p data-b="ko3r8">Another parameter that we could change is where the decision threshold lies, thus far for logistic regression we've just set it to 0.5</p>
@@ -3609,6 +3625,10 @@ L 207.315644 87.812031
 </svg>
 </b-fig>
 <div class="foot" data-rt=""><span>Model Evaluation · Grid Search</span><span>28</span></div></section>
+
+
+
+
 
 <section class="page" id="lec-reg-tasks" data-view="slides workbook" data-topic="regression-metrics" data-part="Assessing Regression" style="--gap: 22pt;">
   <h2 data-b="n2605">Evaluating Regression Tasks</h2>
@@ -4628,6 +4648,8 @@ L 380.16 148.75
   
 <div class="foot" data-rt=""><span>Model Evaluation · Assessing Regression</span><span>33</span></div></section>
 
+
+
 <section class="page" id="lec-learning-ml" data-view="slides workbook" data-topic="learning-curves" data-part="Assessing General Learning Methods" style="--gap: 22pt;">
   <h2 data-b="pb7o8">Learning Curves - Machine Learning</h2>
   <p data-b="mtlbk"><b class="name">Learning curves</b> are a plot of <b class="take">model learning performance</b> over <u class="fill">the number of training samples</u></p>
@@ -5413,6 +5435,8 @@ L 266.66875 25.482031
 </b-fig>
   
 <div class="foot" data-rt=""><span>Model Evaluation · Assessing General Learning Methods</span><span>35</span></div></section>
+
+
 
 <section class="page" id="lec-assess-clustering" data-view="slides workbook" data-topic="clustering-metrics" data-part="Assessing Unsupervised Methods" style="--gap: 22pt;">
   <h2 data-b="k6lat">Assessing Clustering</h2>
@@ -6575,7 +6599,7 @@ function eaiRunCode() {
     if (boot) return boot;
     boot = new Promise(function (ok, bad) {
       var s = document.createElement('script'); s.src = PY + 'pyodide.js';
-      s.onload = function () { window.loadPyodide({ indexURL: PY }).then(function (py) { py.runPython("import os, warnings\nos.environ['MPLBACKEND'] = 'Agg'\nwarnings.filterwarnings('ignore', message='.*(non-interactive|non-GUI backend).*')"); ok(py); }, bad); }; s.onerror = function () { bad(new Error('could not load Python (offline?)')); };
+      s.onload = function () { window.loadPyodide({ indexURL: PY }).then(function (py) { py.runPython("import os, warnings\nos.environ['MPLBACKEND'] = 'Agg'\nwarnings.filterwarnings('ignore', message='.*(non-interactive|non-GUI backend).*')\nwarnings.filterwarnings('ignore', category=FutureWarning, module='sklearn')"); ok(py); }, bad); }; s.onerror = function () { bad(new Error('could not load Python (offline?)')); };
       document.head.appendChild(s);
     });
     return boot;
@@ -7478,6 +7502,7 @@ function eaiInk(opts) {
       load(sel.value).then(function (l) { pub = l; render(); });
     });
   }
+  function att(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function barState() {
     nativeState();
     if (!bar) return;
@@ -7485,7 +7510,7 @@ function eaiInk(opts) {
     [].forEach.call(bar.querySelectorAll('[data-t]'), function (x) { x.classList.toggle('on', x.dataset.t === cur && (!x.dataset.c || x.dataset.c === color)); });
     [].forEach.call(bar.querySelectorAll('[data-w]'), function (x) { x.classList.toggle('on', +x.dataset.w === width); });
     var right = bar.querySelector('.right'), h = '';
-    if (layers.length) h += '<select id="ink-pick" title="Lecture notes"' + (editing && target !== mine ? ' disabled' : '') + '><option value="">No lecture notes</option>' + layers.map(function (l) { return '<option value="' + l.id + '"' + (pub && pub.id === l.id ? ' selected' : '') + '>Notes: ' + (l.title || l.id) + (viewOf(l) === VIEW ? '' : ' (' + VIEWNAME[viewOf(l)] + ')') + '</option>'; }).join('') + '</select>';
+    if (layers.length) h += '<select id="ink-pick" title="Lecture notes"' + (editing && target !== mine ? ' disabled' : '') + '><option value="">No lecture notes</option>' + layers.map(function (l) { return '<option value="' + att(l.id) + '"' + (pub && pub.id === l.id ? ' selected' : '') + '>Notes: ' + att(l.title || l.id) + (viewOf(l) === VIEW ? '' : ' (' + VIEWNAME[viewOf(l)] + ')') + '</option>'; }).join('') + '</select>';
     if (teacher() && VIEW === 'slides' && /[?&]lecture=1/.test(location.search)) h += '<span class="pres" title="Opened from the Lecture button: the faint answers are hidden, safe to mirror to the projector">Presenting</span>';
     if (NATIVE) h += '<button data-a="home" class="quiet" title="back to the list of chapters">Chapters</button>';
     if (EDITOR_VIEW) h += '<button data-a="report" class="quiet" title="Tell Claude something is wrong on this page: your note plus this device\'s details go in as a comment on the page">Report</button>';

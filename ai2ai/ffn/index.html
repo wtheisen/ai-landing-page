@@ -979,6 +979,16 @@ svg.al-clone { z-index: 1; }
 
 
 
+
+
+
+
+
+
+
+
+
+
 <section class="page" id="nonlinear" data-view="reading" data-topic="deep-learning nonlinearity" data-part="From Lines to Networks" style="">
   <h2 data-b="dea8z">Linear Decision Boundaries</h2>
   <p data-b="jvfbq">In Model Evaluation we asked "Did we win?" and a <b class="name">logistic regression</b> answered with a straight line through the two teams' yards, getting <span class="num">83.7%</span> of unseen games right. Let's ask a different question about the same games: "Was it close?" Call a game a <b class="def">one-score game</b> if it was decided by <span class="num">8</span> points or fewer (a touchdown and a two-point conversion), which <span class="num">55</span> of our <span class="num">141</span> games were.</p>
@@ -10628,7 +10638,7 @@ function eaiRunCode() {
     if (boot) return boot;
     boot = new Promise(function (ok, bad) {
       var s = document.createElement('script'); s.src = PY + 'pyodide.js';
-      s.onload = function () { window.loadPyodide({ indexURL: PY }).then(function (py) { py.runPython("import os, warnings\nos.environ['MPLBACKEND'] = 'Agg'\nwarnings.filterwarnings('ignore', message='.*(non-interactive|non-GUI backend).*')"); ok(py); }, bad); }; s.onerror = function () { bad(new Error('could not load Python (offline?)')); };
+      s.onload = function () { window.loadPyodide({ indexURL: PY }).then(function (py) { py.runPython("import os, warnings\nos.environ['MPLBACKEND'] = 'Agg'\nwarnings.filterwarnings('ignore', message='.*(non-interactive|non-GUI backend).*')\nwarnings.filterwarnings('ignore', category=FutureWarning, module='sklearn')"); ok(py); }, bad); }; s.onerror = function () { bad(new Error('could not load Python (offline?)')); };
       document.head.appendChild(s);
     });
     return boot;
@@ -11531,6 +11541,7 @@ function eaiInk(opts) {
       load(sel.value).then(function (l) { pub = l; render(); });
     });
   }
+  function att(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function barState() {
     nativeState();
     if (!bar) return;
@@ -11538,7 +11549,7 @@ function eaiInk(opts) {
     [].forEach.call(bar.querySelectorAll('[data-t]'), function (x) { x.classList.toggle('on', x.dataset.t === cur && (!x.dataset.c || x.dataset.c === color)); });
     [].forEach.call(bar.querySelectorAll('[data-w]'), function (x) { x.classList.toggle('on', +x.dataset.w === width); });
     var right = bar.querySelector('.right'), h = '';
-    if (layers.length) h += '<select id="ink-pick" title="Lecture notes"' + (editing && target !== mine ? ' disabled' : '') + '><option value="">No lecture notes</option>' + layers.map(function (l) { return '<option value="' + l.id + '"' + (pub && pub.id === l.id ? ' selected' : '') + '>Notes: ' + (l.title || l.id) + (viewOf(l) === VIEW ? '' : ' (' + VIEWNAME[viewOf(l)] + ')') + '</option>'; }).join('') + '</select>';
+    if (layers.length) h += '<select id="ink-pick" title="Lecture notes"' + (editing && target !== mine ? ' disabled' : '') + '><option value="">No lecture notes</option>' + layers.map(function (l) { return '<option value="' + att(l.id) + '"' + (pub && pub.id === l.id ? ' selected' : '') + '>Notes: ' + att(l.title || l.id) + (viewOf(l) === VIEW ? '' : ' (' + VIEWNAME[viewOf(l)] + ')') + '</option>'; }).join('') + '</select>';
     if (teacher() && VIEW === 'slides' && /[?&]lecture=1/.test(location.search)) h += '<span class="pres" title="Opened from the Lecture button: the faint answers are hidden, safe to mirror to the projector">Presenting</span>';
     if (NATIVE) h += '<button data-a="home" class="quiet" title="back to the list of chapters">Chapters</button>';
     if (EDITOR_VIEW) h += '<button data-a="report" class="quiet" title="Tell Claude something is wrong on this page: your note plus this device\'s details go in as a comment on the page">Report</button>';
