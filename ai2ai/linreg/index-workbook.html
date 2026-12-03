@@ -148,7 +148,7 @@ span.num { font-family: var(--font-mono); color: var(--gray-text); font-weight: 
 [data-align="center"] { text-align: center; }   /* centred block: text, headings, an equation (its number moves with it) */
 ul[data-align="center"], ol[data-align="center"] { list-style-position: inside; padding-left: 0; }   /* Consolas in running text: numbers and technical bits (no box, unlike code) */
 /* every question is an old exam question (Eric, 2026-10-28): the diagrams' red, soft fill and a darker border */
-.qc { font-size: 12pt; line-height: 1.3; background: #F4CCCC; border: 1.2pt solid #E06666; border-radius: 4px; padding: 7pt 10pt; }
+.qc { font-size: 12pt; line-height: 1.3; background: #FFFFFF; border: 2.4pt solid var(--red-text); border-radius: 4px; padding: 7pt 10pt; }
 .qc > b:first-child { color: var(--navy); }
 .qc details { margin-top: 5pt; } .qc summary { cursor: pointer; color: var(--navy); font-weight: 700; }
 .qc details p { margin-top: 4pt; }
@@ -296,6 +296,7 @@ b-out pre { margin: 0; padding: 4pt 7pt; font-family: var(--font-mono); font-siz
   .print-only { display: block; }
   .book { display: block; padding: 0; }
   .page { border: 0; zoom: 1; break-after: page; }
+  .book[data-view="workbook"] .page { zoom: .72; break-after: auto; break-inside: avoid; }   /* the sheet at 612pt, as the PDF */
   b-fig.live-on > svg:not(.live) { display: block; }
   b-fig.live-on > svg.live, .live-bar { display: none !important; }
   a { color: inherit; text-decoration: none; }
@@ -356,15 +357,15 @@ b-fig .crop { display: block; }
 .book[data-view="workbook"] [data-view]:not([data-view~="workbook"]) { display: none !important; }
 .book[data-view="reading"] aside.qc:not([data-view~="reading"]) { display: none !important; }   /* questions belong to the lecture and the workbook */
 .book:is([data-view="slides"], [data-view="workbook"]) .aside:not([data-view]), .book:is([data-view="slides"], [data-view="workbook"]) .qc .ans, .book:is([data-view="slides"], [data-view="workbook"]) .qc details, .book:is([data-view="slides"], [data-view="workbook"]) b-answers:not([data-view]) { display: none !important; }
-.page { --fs: 16pt; } .book[data-view="slides"] .page { font-size: 18pt; line-height: 1.25; --fs: 18pt; }
+.page { --fs: 16pt; } .book:is([data-view="slides"], [data-view="workbook"]) .page { font-size: 18pt; line-height: 1.25; --fs: 18pt; }
 /* Lecture-only fitting aids for pages that run long at the bigger type: smaller figures, slightly tighter text */
-.book[data-view="slides"] b-fig.s-sm:not([style*="width"]) { width: 72%; align-self: center; }
-.book[data-view="slides"] b-fig.s-xs:not([style*="width"]) { width: 58%; align-self: center; }
-.book[data-view="slides"] .page.s-tight { font-size: 16.5pt; --fs: 16.5pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-fig.s-sm:not([style*="width"]) { width: 72%; align-self: center; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-fig.s-xs:not([style*="width"]) { width: 58%; align-self: center; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.s-tight { font-size: 16.5pt; --fs: 16.5pt; }
 /* code on slides (Eric, 2026-10-29): 12pt, about two-thirds of the 18pt slide text (it was the Reading's 9.4pt);
    tight slides get 11pt. Code that doesn't fit scrolls (both ways) instead of being cut off or shrunk: see the end. */
-.book[data-view="slides"] b-code, .book[data-view="slides"] b-out pre { font-size: 12pt; }
-.book[data-view="slides"] .page.s-tight b-code, .book[data-view="slides"] .page.s-tight b-out pre { font-size: 11pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code, .book:is([data-view="slides"], [data-view="workbook"]) b-out pre { font-size: 12pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.s-tight b-code, .book:is([data-view="slides"], [data-view="workbook"]) .page.s-tight b-out pre { font-size: 11pt; }
 u.fill { text-decoration: none; }
 .book:is([data-view="slides"], [data-view="workbook"]) u.fill { color: transparent; border-bottom: 1pt solid var(--ink); }
 .book:is([data-view="slides"], [data-view="workbook"]) u.fill * { color: transparent !important; }
@@ -377,32 +378,32 @@ u.fill.blank { display: inline-block; vertical-align: baseline; }
 .book:is([data-view="slides"], [data-view="workbook"]) u.fill:not(b-code u.fill, b-out u.fill, :is(td, th) u.fill) { white-space: nowrap; }
 /* a code blank filled in by hand in the Lecture (Book.fillBlank): the writing in place of the answer, underlined green,
    or red when it isn't the answer */
-.book[data-view="slides"] b-code u.fill.filled { color: var(--navy) !important; border-bottom: 2pt solid #38761D; }
-.book[data-view="slides"] b-code u.fill.filled.wrong { border-bottom-color: #CC0000; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.filled { color: var(--navy) !important; border-bottom: 2pt solid #38761D; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.filled.wrong { border-bottom-color: #CC0000; }
 /* an edited cell out of editing (book.js close): the edited code as code; a tap on it opens the editor again */
 b-code.run-view { cursor: text; }
 /* colours on code written in a Lecture (book.js eaiCodeColors): a pen's colour on the letters (as .cc), the highlighter's
    box (as marks); .eai-cc is the box laid over an opened editor that draws its text with them */
 .eai-cc { position: absolute; pointer-events: none; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; margin: 0; box-sizing: border-box; border-style: solid; border-color: transparent; background: none; }
-.eai-cc .t-blue, b-code.run-view .t-blue, b-code.run-view .t-blue *, .book[data-view="slides"] b-code u.fill.pen-blue { color: #1155CC !important; font-weight: 700; }
-.eai-cc .t-red, b-code.run-view .t-red, b-code.run-view .t-red *, .book[data-view="slides"] b-code u.fill.pen-red { color: #CC0000 !important; font-weight: 700; }
-.eai-cc .t-green, b-code.run-view .t-green, b-code.run-view .t-green *, .book[data-view="slides"] b-code u.fill.pen-green { color: #38761D !important; font-weight: 700; }
-.eai-cc .t-purple, b-code.run-view .t-purple, b-code.run-view .t-purple *, .book[data-view="slides"] b-code u.fill.pen-purple { color: #674EA7 !important; font-weight: 700; }
-.eai-cc .t-gold, b-code.run-view .t-gold, b-code.run-view .t-gold *, .book[data-view="slides"] b-code u.fill.pen-gold { color: #DCB439 !important; font-weight: 700; }
-.book[data-view="slides"] b-code u.fill[class*="pen-"] * { color: inherit !important; }   /* a picked colour over the code's own */
-.eai-cc .h-gold, b-code.run-view .h-gold, .book[data-view="slides"] b-code u.fill.hl-gold { background: #fff2cc; box-shadow: 0 0 0 1px #ffd966; border-radius: 2px; }
+.eai-cc .t-blue, b-code.run-view .t-blue, b-code.run-view .t-blue *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-blue { color: #1155CC !important; font-weight: 700; }
+.eai-cc .t-red, b-code.run-view .t-red, b-code.run-view .t-red *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-red { color: #CC0000 !important; font-weight: 700; }
+.eai-cc .t-green, b-code.run-view .t-green, b-code.run-view .t-green *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-green { color: #38761D !important; font-weight: 700; }
+.eai-cc .t-purple, b-code.run-view .t-purple, b-code.run-view .t-purple *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-purple { color: #674EA7 !important; font-weight: 700; }
+.eai-cc .t-gold, b-code.run-view .t-gold, b-code.run-view .t-gold *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-gold { color: #DCB439 !important; font-weight: 700; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill[class*="pen-"] * { color: inherit !important; }   /* a picked colour over the code's own */
+.eai-cc .h-gold, b-code.run-view .h-gold, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.hl-gold { background: #fff2cc; box-shadow: 0 0 0 1px #ffd966; border-radius: 2px; }
 /* Blanks are 20% larger than the text around them in the Lecture, so the space they keep fits handwriting
    (Eric, 2026-11-03: "my handwriting is larger than the text size we use"). Not in the Workbook, where students reveal the
    text instead (Eric, same day), and not in code, where columns must line up. */
-.book[data-view="slides"] u.fill:not(b-code u.fill, b-out u.fill) { font-size: 1.2em; }
-.book[data-view="slides"] u.fill u.fill { font-size: 1em; }
+.book:is([data-view="slides"], [data-view="workbook"]) u.fill:not(b-code u.fill, b-out u.fill) { font-size: 1.2em; }
+.book:is([data-view="slides"], [data-view="workbook"]) u.fill u.fill { font-size: 1em; }
 /* in a table the text is smaller than the slide's, so a blank there is as large as a blank in the text around it
    (Eric, 2026-11-08: "fills in a table are also enlarged") */
-.book[data-view="slides"] :is(td, th) u.fill:not(b-code u.fill, b-out u.fill, u.fill u.fill) { font-size: max(1.2em, calc(1.2 * var(--fs, 18pt))); }   /* 1.2 x the slide's own text size (smaller on s-tight) */
+.book:is([data-view="slides"], [data-view="workbook"]) :is(td, th) u.fill:not(b-code u.fill, b-out u.fill, u.fill u.fill) { font-size: max(1.2em, calc(1.2 * var(--fs, 18pt))); }   /* 1.2 x the slide's own text size (smaller on s-tight) */
 /* an equation left empty to work in class is drawn 1.5x in the Lecture, so handwriting traced over its faint answer
    comes out readable (Eric, 2026-11-13: "really small and condensed"; as text blanks are 1.2em). Its box grows with
    it; a wide one stops at the column's width (img max-width). Measured: no Lecture slide runs over at 1.5x. */
-.book[data-view="slides"] b-eq[data-fill] > img { zoom: 1.5; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-eq[data-fill] > img { zoom: 1.5; }
 .book:is([data-view="slides"], [data-view="workbook"]) [data-fill]:not(svg *) { color: transparent; border: 1pt dashed var(--border-strong); border-radius: 4px; background: none; }
 .book:is([data-view="slides"], [data-view="workbook"]) [data-fill]:not(svg *) > * { visibility: hidden; }
 .book:is([data-view="slides"], [data-view="workbook"]) [data-fill].shown:not(svg *) { color: inherit; } .book:is([data-view="slides"], [data-view="workbook"]) [data-fill].shown:not(svg *) > * { visibility: visible; }
@@ -691,21 +692,31 @@ html.native-ink .chap-head { display: none !important; }
 /* the iPad app's PencilKit shows the ink (ink.js nativeInk, PK): the page keeps the strokes but doesn't draw them */
 html.native-pk svg.ink { visibility: hidden !important; }
 /* Lecture pages are 4:3 slides, 10 × 7.5 in (Eric, 2026-10-29: 16:9 was too wide next to his iPad; 16:9 from 2026-10-26);
-   the Reading and the Workbook stay 6 × 9 pages.
+   the Reading stays a 6 × 9 page; the Workbook is a letter sheet (below).
    book.js Book.SIZES says the same for the measuring code; the exported page sets @page to match. */
 .book[data-view="slides"] { --page-w: 720pt; --page-h: 540pt; }
+/* The Workbook is laid out as the slides are (the editor's Workbook view and its PDF, Workbook.swift): a slide's
+   content, at the slides' type sizes, on a letter sheet with 64pt side margins, the whole scaled by 0.72 (484pt of
+   sheet across for the slide's 672pt column). Here the sheet is drawn at slide scale, 612 x 792 / 0.72, and the
+   view's zoom fits it to the window, so text, margins and sheet keep the PDF's proportions (Eric, 2026-12-02: the
+   site's 6 x 9 Workbook, at 16pt, looked far bigger than the PDF). Each page is its content's height, as on the
+   PDF's sheets, with no footer of its own. */
+.book[data-view="workbook"] { --page-w: 850pt; --page-h: 1100pt; }
+.book[data-view="workbook"] .page { padding: 39pt 89pt 24pt; height: auto; min-height: 0; }
+.book[data-view="workbook"] .page .foot { display: none; }
+.book[data-view="workbook"] .qc { font-size: 13.5pt; }   /* the editor sets a question at 3/4 of the slide text (SlideLayout .check) */
 .book[data-view="slides"] .cover { flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 28pt; padding: 28pt 40pt; }
 .book[data-view="slides"] .cover > b-fig { width: 44% !important; margin-top: 0; flex: none; }   /* !important: a width set on the cover art is for the 6 × 9 cover (ffn had 95.9%, which squeezed the title to one letter per line) */
 .book[data-view="slides"] .cover-text { flex: 1 1 0; min-width: 0; }
 /* on a slide a figure is never taller than --fig-h (default 300pt; 230pt when slides were 16:9): its width is capped by its shape (--ar, set by
    book.js), and it sits in the middle of the column. s-sm / s-xs make it smaller still. */
-.book[data-view="slides"] .page > b-fig:not(.cover-art):not([style*="absolute"]) { max-width: calc(var(--fig-h, 300pt) * var(--ar, 1.6)); margin-left: auto; margin-right: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > b-fig:not(.cover-art):not([style*="absolute"]) { max-width: calc(var(--fig-h, 300pt) * var(--ar, 1.6)); margin-left: auto; margin-right: auto; }
 /* a drawing on a slide centres like a figure (slides are a grid, so align-self alone doesn't; Eric 2026-11-01) */
 /* ... and may run past the text column into the slide's side margins, up to 4pt from the edge (Eric, 2026-11-09: "try that"):
    justify-self keeps a drawing wider than the column centred on the slide (auto margins would push it all to the right) */
-.book[data-view="slides"] .page > svg.draw:not(.overlay):not([style*="absolute"]) { max-width: calc(100% + 40pt); justify-self: unsafe center; margin-left: 0; margin-right: 0; }
-.book[data-view="slides"] .page > b-fig.s-sm:not([style*="absolute"]) { --fig-h: 240pt; }
-.book[data-view="slides"] .page > b-fig.s-xs:not([style*="absolute"]) { --fig-h: 185pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > svg.draw:not(.overlay):not([style*="absolute"]) { max-width: calc(100% + 40pt); justify-self: unsafe center; margin-left: 0; margin-right: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > b-fig.s-sm:not([style*="absolute"]) { --fig-h: 240pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > b-fig.s-xs:not([style*="absolute"]) { --fig-h: 185pt; }
 
 /* code with no stored output: only the Run bar shows, over the code's bottom right corner, until it has run */
 b-out.run-new { height: 0; border: 0; position: relative; }
@@ -720,103 +731,103 @@ b-out.run-new .run-bar .run-status { font-size: 7.5pt; }
    width, and this keeps the output on the same slide). The slide becomes a two-column grid in which every block spans
    both columns except a code block with an output after it (left, as wide as its longest line, up to 64%) and that
    output (right). An empty output (run-new: just the Run bar) stays under its code. */
-.book[data-view="slides"] .page:not(.cover) { display: grid; grid-template-columns: fit-content(64%) minmax(0, 1fr); column-gap: 10pt; row-gap: var(--gap, 10pt); align-content: start; }
-.book[data-view="slides"] .page:not(.cover) > * { grid-column: 1 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) { display: grid; grid-template-columns: fit-content(64%) minmax(0, 1fr); column-gap: 10pt; row-gap: var(--gap, 10pt); align-content: start; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > * { grid-column: 1 / -1; }
 /* a pinned block is placed from the page's edge, not from inside the grid (a grid column would make left: count from the
    page margin, so pinning a picture on a slide made it jump sideways by the margin; 2026-10-28) */
-.book[data-view="slides"] .page:not(.cover) > [style*="absolute"] { grid-column: auto; grid-row: auto; }
-.book[data-view="slides"] .page:not(.cover) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1; margin-bottom: 0 !important; border-radius: 4px; align-self: start; }
-.book[data-view="slides"] .page:not(.cover) > b-code + b-out:not(.run-new) { grid-column: 2; border-top: 1px solid var(--border); border-radius: 4px; align-self: start; min-width: 0; }
-.book[data-view="slides"] .page:not(.cover) > b-code + b-out:not(.run-new) pre { overflow: hidden; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > [style*="absolute"] { grid-column: auto; grid-row: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1; margin-bottom: 0 !important; border-radius: 4px; align-self: start; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code + b-out:not(.run-new) { grid-column: 2; border-top: 1px solid var(--border); border-radius: 4px; align-self: start; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code + b-out:not(.run-new) pre { overflow: hidden; }
 /* an output beside its code keeps its Run bar in the gutter above the box, out of the flow, like the editor's (Eric,
    2026-11-12: "why not have them just sit in the gutter like we do in the editor?"); in the label row the bar took the
    narrow column's width and squeezed the output. Outputs under their code (out="below", Reading, Workbook) keep it in the label row. */
-.book[data-view="slides"] .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) { position: relative; }
-.book[data-view="slides"] .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) > .label > .run-bar { position: absolute; right: 0; bottom: calc(100% + 2pt); margin: 0; flex-wrap: nowrap; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) { position: relative; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) > .label > .run-bar { position: absolute; right: 0; bottom: calc(100% + 2pt); margin: 0; flex-wrap: nowrap; }
 /* class "side" on a block puts it beside the block before it on a slide (right column; the one before takes the left),
    e.g. the vocabulary table beside the token IDs (Eric, 2026-11-08). Other views stack them as usual. */
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ .side), :has(+ .cmt + .side), :has(+ .cmt + .cmt + .side)) { grid-column: 1; align-self: center; min-width: 0; }
-.book[data-view="slides"] .page:not(.cover) > * + .side { grid-column: 2; align-self: center; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ .side), :has(+ .cmt + .side), :has(+ .cmt + .cmt + .side)) { grid-column: 1; align-self: center; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > * + .side { grid-column: 2; align-self: center; min-width: 0; }
 /* out="below" on a b-code puts its output under it on a slide too, across the full width (Eric, 2026-11-01) */
-.book[data-view="slides"] .page:not(.cover) > b-code[out="below"]:has(+ b-out:not(.run-new)) { grid-column: 1 / -1 !important; border-radius: 4px 4px 0 0; }
-.book[data-view="slides"] .page:not(.cover) > b-code[out="below"] + b-out:not(.run-new) { grid-column: 1 / -1 !important; margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"]:has(+ b-out:not(.run-new)) { grid-column: 1 / -1 !important; border-radius: 4px 4px 0 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"] + b-out:not(.run-new) { grid-column: 1 / -1 !important; margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; }
 /* cw="N" on a b-code sets how much of the slide's width (N%, 20-80 in steps of 5) the code takes beside its output.
    A slide with one switches to a 20-track grid: every block still spans it all, each code/output pair splits it (no cw = 65%). */
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; overflow: hidden; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 4; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"] + b-out:not(.run-new) { grid-column: 5 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 5; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"] + b-out:not(.run-new) { grid-column: 6 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 6; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"] + b-out:not(.run-new) { grid-column: 7 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 7; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"] + b-out:not(.run-new) { grid-column: 8 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 8; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"] + b-out:not(.run-new) { grid-column: 9 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 9; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"] + b-out:not(.run-new) { grid-column: 10 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 10; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"] + b-out:not(.run-new) { grid-column: 11 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 11; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"] + b-out:not(.run-new) { grid-column: 12 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 12; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"] + b-out:not(.run-new) { grid-column: 13 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"] + b-out:not(.run-new) { grid-column: 14 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 14; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"] + b-out:not(.run-new) { grid-column: 15 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 15; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"] + b-out:not(.run-new) { grid-column: 16 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 16; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"] + b-out:not(.run-new) { grid-column: 17 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; overflow: hidden; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 4; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"] + b-out:not(.run-new) { grid-column: 5 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 5; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"] + b-out:not(.run-new) { grid-column: 6 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 6; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"] + b-out:not(.run-new) { grid-column: 7 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 7; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"] + b-out:not(.run-new) { grid-column: 8 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 8; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"] + b-out:not(.run-new) { grid-column: 9 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 9; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"] + b-out:not(.run-new) { grid-column: 10 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 10; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"] + b-out:not(.run-new) { grid-column: 11 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 11; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"] + b-out:not(.run-new) { grid-column: 12 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 12; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"] + b-out:not(.run-new) { grid-column: 13 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"] + b-out:not(.run-new) { grid-column: 14 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 14; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"] + b-out:not(.run-new) { grid-column: 15 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 15; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"] + b-out:not(.run-new) { grid-column: 16 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 16; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"] + b-out:not(.run-new) { grid-column: 17 / -1; }
 /* beside="left|right" on a b-code (Eric, 2026-11-17, from his students: fewer slides that are only code): on a slide the
    block before it (a drawing, an equation, a figure) sits on that side of the code and its output, which goes under the
    code, so the slide shows the picture next to the code that implements it. bw="N" is the picture's share of the width
    (20-60%, default 40). A 20-track grid, filled densely so the code goes up level with a picture on its right. The
    Workbook and the Reading stack them as usual. */
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside]) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; grid-auto-flow: row dense; --pw: 8; --cs: 9; --ps: 13; --cw: 12; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="20"]) { --pw: 4; --cs: 5; --ps: 17; --cw: 16; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="25"]) { --pw: 5; --cs: 6; --ps: 16; --cw: 15; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="30"]) { --pw: 6; --cs: 7; --ps: 15; --cw: 14; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="35"]) { --pw: 7; --cs: 8; --ps: 14; --cw: 13; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="45"]) { --pw: 9; --cs: 10; --ps: 12; --cw: 11; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="50"]) { --pw: 10; --cs: 11; --ps: 11; --cw: 10; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="55"]) { --pw: 11; --cs: 12; --ps: 10; --cw: 9; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="60"]) { --pw: 12; --cs: 13; --ps: 9; --cw: 8; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="left"]), :has(+ .cmt + b-code[beside="left"])) { grid-column: 1 / span var(--pw) !important; margin-right: 14pt; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="right"]), :has(+ .cmt + b-code[beside="right"])) { grid-column: var(--ps) / -1 !important; margin-left: 14pt; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { align-self: center; justify-self: center; min-width: 0; max-width: 100%; box-sizing: border-box; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside] + b-out:not(.run-new)), :has(+ .cmt + b-code[beside] + b-out:not(.run-new))) { grid-row: span 2; }
-.book[data-view="slides"] .page:not(.cover) > svg.draw:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { height: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside]) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; grid-auto-flow: row dense; --pw: 8; --cs: 9; --ps: 13; --cw: 12; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="20"]) { --pw: 4; --cs: 5; --ps: 17; --cw: 16; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="25"]) { --pw: 5; --cs: 6; --ps: 16; --cw: 15; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="30"]) { --pw: 6; --cs: 7; --ps: 15; --cw: 14; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="35"]) { --pw: 7; --cs: 8; --ps: 14; --cw: 13; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="45"]) { --pw: 9; --cs: 10; --ps: 12; --cw: 11; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="50"]) { --pw: 10; --cs: 11; --ps: 11; --cw: 10; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="55"]) { --pw: 11; --cs: 12; --ps: 10; --cw: 9; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="60"]) { --pw: 12; --cs: 13; --ps: 9; --cw: 8; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="left"]), :has(+ .cmt + b-code[beside="left"])) { grid-column: 1 / span var(--pw) !important; margin-right: 14pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="right"]), :has(+ .cmt + b-code[beside="right"])) { grid-column: var(--ps) / -1 !important; margin-left: 14pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { align-self: center; justify-self: center; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside] + b-out:not(.run-new)), :has(+ .cmt + b-code[beside] + b-out:not(.run-new))) { grid-row: span 2; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > svg.draw:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { height: auto; }
 /* an equation beside code fills its column (up to twice its size), so it reads at the size of the code next to it */
-.book[data-view="slides"] .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { width: auto; justify-self: stretch; }
-.book[data-view="slides"] .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) > img { width: 100%; max-width: none; max-height: 260pt; object-fit: contain; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside="left"], .book[data-view="slides"] .page:not(.cover) > b-code[beside="left"] + b-out:not(.run-new) { grid-column: var(--cs) / -1 !important; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside="right"], .book[data-view="slides"] .page:not(.cover) > b-code[beside="right"] + b-out:not(.run-new) { grid-column: 1 / span var(--cw) !important; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside] { min-width: 0; align-self: end !important; }   /* down against its output when the picture is the taller */
-.book[data-view="slides"] .page:not(.cover) > b-code[beside]:has(+ b-out:not(.run-new)) { border-radius: 4px 4px 0 0; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside] + b-out:not(.run-new) { margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; min-width: 0; align-self: start; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside] + b-out:not(.run-new) > .label > .run-bar { position: static; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { width: auto; justify-self: stretch; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) > img { width: 100%; max-width: none; max-height: 260pt; object-fit: contain; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="left"], .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="left"] + b-out:not(.run-new) { grid-column: var(--cs) / -1 !important; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="right"], .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="right"] + b-out:not(.run-new) { grid-column: 1 / span var(--cw) !important; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside] { min-width: 0; align-self: end !important; }   /* down against its output when the picture is the taller */
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside]:has(+ b-out:not(.run-new)) { border-radius: 4px 4px 0 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside] + b-out:not(.run-new) { margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; min-width: 0; align-self: start; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside] + b-out:not(.run-new) > .label > .run-bar { position: static; }
 /* other code on such a slide keeps its output beside it, in the 20 tracks */
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]):has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]) + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]):has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]) + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
 /* Lecture code and output boxes scroll sideways when a line doesn't fit (Eric, 2026-10-29: "let me scroll both
    horizontally and vertically in the code boxes instead of screwing with the fonts"). Since 2026-11-17 they no longer
    scroll down: a slide grows as tall as its code needs (tall slides, Book.refresh), so every line shows. The line
    numbers stay put while the code scrolls sideways. On paper (PDF) they are cut off at the right as before.
    No overscroll-behavior (Eric, 2026-11-01): a wheel over a box never holds the deck back. */
 @media screen {
-  .book[data-view="slides"] b-code { overflow-x: auto; overflow-y: hidden; }   /* the slide grows to fit the code (tall slides, 2026-11-17): only sideways scrolling */
-  .book[data-view="slides"] b-code .src { overflow: visible; flex: 1 0 auto; }
-  .book[data-view="slides"] b-code .gutter { position: sticky; left: 0; background: var(--surface, #fff); z-index: 1; align-self: flex-start; min-height: 100%; }
-  .book[data-view="slides"] b-out pre { overflow-x: auto !important; overflow-y: hidden !important; }
-  .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { overflow: auto; }   /* beats the cw rule's overflow: hidden */
-  .book[data-view="slides"] b-code.ed-editing, .book[data-view="slides"] .page:not(.cover) > b-code.ed-editing { max-height: none; overflow: visible; }
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code { overflow-x: auto; overflow-y: hidden; }   /* the slide grows to fit the code (tall slides, 2026-11-17): only sideways scrolling */
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code .src { overflow: visible; flex: 1 0 auto; }
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code .gutter { position: sticky; left: 0; background: var(--surface, #fff); z-index: 1; align-self: flex-start; min-height: 100%; }
+  .book:is([data-view="slides"], [data-view="workbook"]) b-out pre { overflow-x: auto !important; overflow-y: hidden !important; }
+  .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { overflow: auto; }   /* beats the cw rule's overflow: hidden */
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code.ed-editing, .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code.ed-editing { max-height: none; overflow: visible; }
 }
 
 /* a picture as a walk-through step (b-matmul op "fig") */
 b-matmul .mm-fig { width: 100%; }
 b-matmul .mm-fig img { display: block; width: 100%; height: auto; }
-.book[data-view="slides"] b-matmul .mm-fig img { width: auto; max-width: 100%; max-height: var(--fig-h, 300pt); margin: 0 auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-matmul .mm-fig img { width: auto; max-width: 100%; max-height: var(--fig-h, 300pt); margin: 0 auto; }
 /* a paragraph that is rows of token tiles (class tiles): room between the rows, more when the IDs show */
 p.tiles { line-height: 2; }
 p.tiles.tokids { line-height: 2.7; }
 /* on a 6 x 9 page a row of tiles is drawn smaller so a line of the song keeps to one row */
-.book:is([data-view="reading"], [data-view="workbook"]) p.tiles { font-size: .78em; }
+.book[data-view="reading"] p.tiles { font-size: .78em; }
 /* a word split into tiles in running text stays on one line */
 .tkw { white-space: nowrap; }
 /* a vocabulary table set beside its tiles on a slide stacks under them on a 6 x 9 page: tighter rows there */
-.book:not([data-view="slides"]) table.tbl.vocab td { padding-top: 1pt; padding-bottom: 1pt; }
-.book:not([data-view="slides"]) table.tbl.vocab { font-size: 10pt; }
+.book[data-view="reading"] table.tbl.vocab td { padding-top: 1pt; padding-bottom: 1pt; }
+.book[data-view="reading"] table.tbl.vocab { font-size: 10pt; }
 
 /* Write-in box under an exam question (Eric, 2026-11-08): empty, plain 1px black border, square corners, like the
    boxes on his exams. Its height is the space to write in (style="height: Npt", dragged in the editor). Lecture and
@@ -838,7 +849,8 @@ b-out[wrap] .otk { white-space: pre; overflow-wrap: normal; }
 svg.draw[data-ed-al]:not(.ed-sel) > :not(defs):not(marker) { visibility: hidden; }
 .page:has(> svg.draw.ed-sel[data-ed-al]) > svg.al-clone { display: none; }
 svg.al-clone { z-index: 1; }
-</style>
+
+@page { size: letter; margin: 0; }</style>
 </head>
 <body>
 <nav class="navbar chap web-only" aria-label="Chapter"><a class="brand" href="/ai2ai/" title="All chapters">Exploring Artificial Intelligence</a><span class="crumb">Linear Regression</span><details class="navmenu toc"><summary class="nb"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span>Sections</span></summary><div class="menu"><a href="#lec-tasks">Regression</a><a href="#lec-fitting">Fitting the line</a><a href="#lec-p-m5hba">Overfitting</a></div></details><span class="spacer"></span><span class="viewbar" role="group" aria-label="View"><a href="index.html" class="">Reading</a><a href="index-slides.html" class="">Lecture</a><a href="index-workbook.html" class="on">Workbook</a></span><span class="tools"><details class="navmenu pdfmenu"><summary class="nb" title="Export PDF"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13.5h10"/></svg><span>PDF</span></summary><div class="menu"><span class="hd">Download PDF</span><a href="linreg-chapter.pdf" download>Reading</a><a href="linreg-chapter-slides.pdf" download>Lecture</a><a href="linreg-chapter-workbook.pdf" download>Workbook</a><button type="button" onclick="this.closest('details').open=false;window.eaiNotesPDF?eaiNotesPDF():window.print()">This page as shown, with notes</button></div></details></span></nav>
@@ -900,7 +912,7 @@ svg.al-clone { z-index: 1; }
   </svg>
   
   <div class="cover-text" data-b="r8f9g">
-    <div class="kicker">Unit 02 · Chapter 5</div>
+    <div class="kicker">Unit 01 · Chapter 6</div>
     <h1>Linear Regression</h1>
     <div class="rule"></div>
     <div class="byline">CSE 30124 · Introduction to Artificial Intelligence<br>William Theisen · University of Notre Dame</div>
@@ -6447,7 +6459,7 @@ L 2.4 2.4
   <h2 data-b="qvqjc">Where "Regression" Comes From</h2>
   <p data-b="br2pd"><span class="key">In <span class="num">1886</span> Francis Galton compared the heights of <span class="num">928</span> adult children with the heights of their parents (<span class="num">205</span> families).</span></p>
   <p data-b="qsh5f"><span class="key">Tall parents had tall children, but the children were <b class="take">usually closer to average than their parents</b>, and the same was true for short parents. Galton called this <b class="def">"regression towards mediocrity"</b>.</span></p>
-  <p data-b="mbd7w"><span class="key">The <u class="fill blank" style="width: 24.9pt;">&nbsp;</u> he drew through the data kept the name, which is why fitting a line is called <b class="name">linear regression</b> even when nothing is regressing.</span></p>
+  <p data-b="mbd7w"><span class="key">The <u class="fill blank" style="width: 33.6pt;">&nbsp;</u> he drew through the data kept the name, which is why fitting a line is called <b class="name">linear regression</b> even when nothing is regressing.</span></p>
 <div class="foot" data-rt=""><span>Linear Regression · Regression</span><span>04</span></div></section>
 
 <section class="page" id="lec-linear-regression" data-view="slides workbook">
@@ -6461,12 +6473,12 @@ L 2.4 2.4
   <p data-b="el7tb"><span class="key">Unfortunately, because linear regression is so old, <b class="warn">it has a lot of vocab specific to it</b> that has accrued and changed over time, depending on the field using it. This can make it tricky to recognize a linear regression in different contexts.</span></p>
   <b-eq data-b="pqhji" class=""><a id="eq-line" data-rt=""></a>
     <eq-row label="line" note="a line with one feature">\lk{yhat}{\yhat} = \lk{slope}{\omega_1 x_1} + \lk{w0}{\omega_0}</eq-row>
-  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n">[5.1]</div><div class="eqml-e"><div class="eqml-note">a line with one feature</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="lk-yhat"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mtext style="color:#DCB439;">ŷ</mtext></mrow></mrow><mo>=</mo><mrow class="lk-slope"><mrow class="sym sym-674EA7 sa-30-38"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟏</mn></msub></mrow></mrow><mrow class="sym sym-1155CC sa-39-42"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝐱</mi><mn>𝟏</mn></msub></mrow></mrow></mrow><mo>+</mo><mrow class="lk-w0"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟎</mn></msub></mrow></mrow></mrow></math></div></div></div></b-eq>
+  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n">[6.1]</div><div class="eqml-e"><div class="eqml-note">a line with one feature</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="lk-yhat"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mtext style="color:#DCB439;">ŷ</mtext></mrow></mrow><mo>=</mo><mrow class="lk-slope"><mrow class="sym sym-674EA7 sa-30-38"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟏</mn></msub></mrow></mrow><mrow class="sym sym-1155CC sa-39-42"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝐱</mi><mn>𝟏</mn></msub></mrow></mrow></mrow><mo>+</mo><mrow class="lk-w0"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟎</mn></msub></mrow></mrow></mrow></math></div></div></div></b-eq>
   
   <ul class="cases" data-b="wl364">
-    <li><b-m tex="ŷ"><span class="c gold sym" data-at="0,1" data-k="ŷ">ŷ</span></b-m>: <u class="fill blank" style="width: 222.3pt;">&nbsp;</u></li>
-    <li><b-m tex="ω_1"><span class="c purple sym" data-at="0,3" data-k="ω">ω<sub>1</sub></span></b-m>, <b-m tex="ω_0"><span class="c purple sym" data-at="0,3" data-k="ω">ω<sub>0</sub></span></b-m>: <u class="fill blank" style="width: 135.2pt;">&nbsp;</u></li>
-    <li><b-m tex="x_1"><span class="c blue sym" data-at="0,3" data-k="x">x<sub>1</sub></span></b-m>: <u class="fill blank" style="width: 115.6pt;">&nbsp;</u></li>
+    <li><b-m tex="ŷ"><span class="c gold sym" data-at="0,1" data-k="ŷ">ŷ</span></b-m>: <u class="fill blank" style="width: 300pt;">&nbsp;</u></li>
+    <li><b-m tex="ω_1"><span class="c purple sym" data-at="0,3" data-k="ω">ω<sub>1</sub></span></b-m>, <b-m tex="ω_0"><span class="c purple sym" data-at="0,3" data-k="ω">ω<sub>0</sub></span></b-m>: <u class="fill blank" style="width: 182.4pt;">&nbsp;</u></li>
+    <li><b-m tex="x_1"><span class="c blue sym" data-at="0,3" data-k="x">x<sub>1</sub></span></b-m>: <u class="fill blank" style="width: 156.1pt;">&nbsp;</u></li>
   </ul>
 <div class="foot" data-rt=""><span>Linear Regression · Regression</span><span>06</span></div></section>
 
@@ -6482,13 +6494,13 @@ L 2.4 2.4
   <b-eq data-b="umpg8" class=""><a id="eq-mse" data-rt=""></a><a id="eq-sse" data-rt=""></a>
     <eq-row label="sse" note="sum of squared errors">\text{SSE}(\omega) = \lk{sum}{\sum_i} \lk{sq}{(\lk{err}{y_i - \lk{yhat}{\yhat_i}})^2}</eq-row>
     <eq-row label="mse" note="mean squared error">\text{MSE}(\omega) = \lk{mean}{\frac{1}{n}\sum_i} (y_i - \yhat_i)^2</eq-row>
-  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n">[5.2]</div><div class="eqml-e"><div class="eqml-note">sum of squared errors</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mtext>SSE</mtext><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-674EA7 sa-11-17"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝛚</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msub class="lk-sum"><mo movablelimits="false">∑</mo><mi mathvariant="normal">i</mi></msub><msup class="lk-sq"><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="lk-err"><mrow class="sym sym-38761D sa-56-59"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#38761D;"><mi mathvariant="normal">𝐲</mi><mi mathvariant="normal">𝐢</mi></msub></mrow></mrow><mo>−</mo><mrow class="lk-yhat"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mtext>ŷ</mtext><mi mathvariant="normal">𝐢</mi></msub></mrow></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mn>2</mn></msup></mrow></math></div><div class="eqml-n">[5.3]</div><div class="eqml-e"><div class="eqml-note">mean squared error</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mtext>MSE</mtext><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-674EA7 sa-11-17"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝛚</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mrow class="lk-mean"><mfrac><mn>1</mn><mi mathvariant="normal">n</mi></mfrac><msub><mo movablelimits="false">∑</mo><mi mathvariant="normal">i</mi></msub></mrow><msup><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-38761D sa-51-54"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#38761D;"><mi mathvariant="normal">𝐲</mi><mi mathvariant="normal">𝐢</mi></msub></mrow></mrow><mo>−</mo><mrow class="sym sym-DCB439 sa-57-64"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mtext>ŷ</mtext><mi mathvariant="normal">𝐢</mi></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mn>2</mn></msup></mrow></math></div></div></div></b-eq>
+  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n">[6.2]</div><div class="eqml-e"><div class="eqml-note">sum of squared errors</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mtext>SSE</mtext><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-674EA7 sa-11-17"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝛚</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msub class="lk-sum"><mo movablelimits="false">∑</mo><mi mathvariant="normal">i</mi></msub><msup class="lk-sq"><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="lk-err"><mrow class="sym sym-38761D sa-56-59"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#38761D;"><mi mathvariant="normal">𝐲</mi><mi mathvariant="normal">𝐢</mi></msub></mrow></mrow><mo>−</mo><mrow class="lk-yhat"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mtext>ŷ</mtext><mi mathvariant="normal">𝐢</mi></msub></mrow></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mn>2</mn></msup></mrow></math></div><div class="eqml-n">[6.3]</div><div class="eqml-e"><div class="eqml-note">mean squared error</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mtext>MSE</mtext><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-674EA7 sa-11-17"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝛚</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mrow class="lk-mean"><mfrac><mn>1</mn><mi mathvariant="normal">n</mi></mfrac><msub><mo movablelimits="false">∑</mo><mi mathvariant="normal">i</mi></msub></mrow><msup><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-38761D sa-51-54"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#38761D;"><mi mathvariant="normal">𝐲</mi><mi mathvariant="normal">𝐢</mi></msub></mrow></mrow><mo>−</mo><mrow class="sym sym-DCB439 sa-57-64"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mtext>ŷ</mtext><mi mathvariant="normal">𝐢</mi></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mn>2</mn></msup></mrow></math></div></div></div></b-eq>
   
 <div class="foot" data-rt=""><span>Linear Regression · Fitting the line</span><span>08</span></div></section>
 
 <section class="page" id="lec-mle" data-view="slides workbook" style="--gap: 22pt;">
   <h2 data-b="cbjx3">Why Squares, Again</h2>
-  <p data-b="8lrq8"><span class="key"><b class="def">Maximum likelihood estimation (MLE)</b> is a method of estimating the parameters of an <u class="fill blank" style="width: 224.1pt;">&nbsp;</u>, given some observed data.</span></p>
+  <p data-b="8lrq8"><span class="key"><b class="def">Maximum likelihood estimation (MLE)</b> is a method of estimating the parameters of an <u class="fill blank" style="width: 302.4pt;">&nbsp;</u>, given some observed data.</span></p>
 <div class="foot" data-rt=""><span>Linear Regression · Fitting the line</span><span>09</span></div></section>
 
 <section class="page" id="lec-optimization" data-view="slides workbook">
@@ -6516,7 +6528,7 @@ L 2.4 2.4
 
 <section class="page" id="lec-bottom" data-view="slides workbook" style="--gap: 22pt;">
   <h2 data-b="dv0j3">Finding the Bottom</h2>
-  <p data-b="cqo9r"><span class="key">So given a loss function, our goal is to <u class="fill blank" style="width: 63.1pt;">&nbsp;</u> it. We do this by finding the value of <b-m tex="ω_1"><span class="c purple sym" data-at="0,3" data-k="ω">ω<sub>1</sub></span></b-m> at the bottom of the bowl.</span></p>
+  <p data-b="cqo9r"><span class="key">So given a loss function, our goal is to <u class="fill blank" style="width: 85.2pt;">&nbsp;</u> it. We do this by finding the value of <b-m tex="ω_1"><span class="c purple sym" data-at="0,3" data-k="ω">ω<sub>1</sub></span></b-m> at the bottom of the bowl.</span></p>
 <div class="foot" data-rt=""><span>Linear Regression · Fitting the line</span><span>12</span></div></section>
 
 <section class="page" id="lec-matrix" data-view="slides workbook" style="--gap: 22pt;">
@@ -7803,7 +7815,7 @@ L 380.16 105.6
 <section class="page" id="lec-p-1jmit" data-view="slides workbook" style="--gap: 22pt;">
   <h2 data-b="jpxwm">Matrix Notation for Linear Regressions</h2>
   <p data-b="vy9l2"><span class="key">We can instead represent our entire problem as matrices and matrix operations.</span></p>
-  <div class="fillbox" style="height: 46.4pt;"></div>
+  <div class="fillbox" style="height: 63.1pt;"></div>
   
   
 <div class="foot" data-rt=""><span>Linear Regression · Fitting the line</span><span>14</span></div></section>
@@ -7811,7 +7823,7 @@ L 380.16 105.6
 <section class="page" id="lec-ols" data-view="slides workbook" style="--gap: 22pt;">
   <h2 data-b="xxtjb">Ordinary Least Squares</h2>
   
-  <div class="fillbox" style="height: 228.5pt;"></div>
+  <div class="fillbox" style="height: 329.7pt;"></div>
 <div class="foot" data-rt=""><span>Linear Regression · Fitting the line</span><span>15</span></div></section>
 
 <section class="page" id="lec-p-v4mkp" data-view="slides workbook" style="--gap: 22pt;">
@@ -7835,8 +7847,8 @@ L 380.16 105.6
 
 <section class="page" id="lec-ols-hand" data-view="slides workbook" style="--gap: 22pt;">
   <p data-b="1gx3j"><span class="key">Give <b-m tex="X">X</b-m> a <b class="def">column of 1s</b> for the intercept, then follow the OLS recipe.</span></p>
-  <div class="fillbox" style="height: 181.8pt;"></div>
-  <p data-b="9dg1k"><span class="key">So <b-m tex="ŷ = 9.0 x_1 − 5.2"><span class="c gold sym" data-at="0,1" data-k="ŷ">ŷ</span> = 9.0 <span class="c blue sym" data-at="8,11" data-k="x">x<sub>1</sub></span> − 5.2</b-m>: about <u class="fill blank" style="width: 158.3pt;">&nbsp;</u>.</span></p>
+  <div class="fillbox" style="height: 305.7pt;"></div>
+  <p data-b="9dg1k"><span class="key">So <b-m tex="ŷ = 9.0 x_1 − 5.2"><span class="c gold sym" data-at="0,1" data-k="ŷ">ŷ</span> = 9.0 <span class="c blue sym" data-at="8,11" data-k="x">x<sub>1</sub></span> − 5.2</b-m>: about <u class="fill blank" style="width: 213.6pt;">&nbsp;</u>.</span></p>
 <div class="foot" data-rt=""><span>Linear Regression · Fitting the line</span><span>17</span></div></section>
 
 <section class="page" id="lec-ols-result" data-view="slides workbook" style="--gap: 22pt;">
@@ -7857,7 +7869,7 @@ L 380.16 105.6
   <h2 data-b="i26ob">Multiple Linear Regression</h2>
   
   
-  <p data-b="64e81"><span class="key">When we perform a linear regression on a dataset with more than one feature, we call this a <u class="fill blank" style="width: 177.8pt;">&nbsp;</u>.</span></p>
+  <p data-b="64e81"><span class="key">When we perform a linear regression on a dataset with more than one feature, we call this a <u class="fill blank" style="width: 240pt;">&nbsp;</u>.</span></p>
   <h3 data-b="khyam">Hyperplanes</h3>
   <b-fig src="fig/hyperplane.svg" class="s-xs" alt="Left: one feature, points around a line with a stick to the line from each point. Right: two features, points above and below a tilted plane" style="--fig-h: 120pt; --ar: 2.327;" data-b="m04s1"><svg xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 384 165" xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:c2pa="http://c2pa.org/manifest">
  <metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo4MjY4MTM3Zi1lOWM1LTQ4YmYtYTM4MC1kOTI2MzllMmU4Y2YAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaKIersHypUVhBN8SzhnaiSsAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDoyOTFkZDQ4YS05ZjMwLTQ4NDktYjhhOS01NDVjMmJjNDRhMmJscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo7l17BWSHrFYwn7dAgBHO3QAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggrg/nY2wMA8uK2KhyQ6qNYTOt8wWEcLlx/WIIhtotK12kZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaKFkV+Kbj6FtPZCKIcJXSbcAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIDx8yji16P1DC/5MC3fJP0bOyvZr5mX5Ihr262dVv17VZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQFxZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjgyNjgxMzdmLWU5YzUtNDhiZi1hMzgwLWQ5MjYzOWUyZThjZi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmUxOTZmMDQ1LTg2ZmMtNDQ2ZC05NDRkLThmZTNjYzUwMGYwNnJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCuD+djbAwDy4rYqHJDqo1hM63zBYRwuXH9YgiG2i0rXaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggQKDt2Hw8fjwkjVga/tb3Oq2bp9c4aZ/NDLZPcK4fY2qiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggN9rUDFlDDlGaZW93FIXwHi5GEVk4anyTVdOZEY4PE/V0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQGrz5U1GtsJKuwsF3jDrnIHYNjiYZp/A4s9mFomcM2yGA0j3bjn50lPeT5A8gdxTeoATTH+YlxvQ8lwEmbt4dno=</c2pa:manifest>
@@ -8360,7 +8372,7 @@ z
  </defs>
 </svg>
 </b-fig>
-  <p data-b="aqj0n"><span class="key">With one feature the model is a line, with two it's a <b class="def"><u class="fill blank" style="width: 41.8pt;">&nbsp;</u></b> and with more than two it's a <b class="def"><u class="fill blank" style="width: 85.3pt;">&nbsp;</u></b>.</span></p>
+  <p data-b="aqj0n"><span class="key">With one feature the model is a line, with two it's a <b class="def"><u class="fill blank" style="width: 56.4pt;">&nbsp;</u></b> and with more than two it's a <b class="def"><u class="fill blank" style="width: 115.2pt;">&nbsp;</u></b>.</span></p>
   <aside class="qc" data-qsrc="wb01-linreg-3feat" data-b="qzh6c"><b>Quick check (old exam question):</b> what would the equation look like for a multiple linear regression with three features?</aside>
 <div class="foot" data-rt=""><span>Linear Regression · Fitting the line</span><span>20</span></div></section>
 
@@ -8483,8 +8495,8 @@ z
  </defs>
 </svg>
 </b-fig>
-  <p data-b="2f4l4"><span class="key">A linear regression is only linear in its <u class="fill blank" style="width: 54.2pt;">&nbsp;</u>, not in its inputs.</span></p>
-  <div class="fillbox" style="height: 44.4pt;"></div>
+  <p data-b="2f4l4"><span class="key">A linear regression is only linear in its <u class="fill blank" style="width: 73.2pt;">&nbsp;</u>, not in its inputs.</span></p>
+  <div class="fillbox" style="height: 63.1pt;"></div>
 <div class="foot" data-rt=""><span>Linear Regression · Fitting the line</span><span>22</span></div></section>
 
 <section class="page" id="lec-p-m5hba" data-view="slides workbook" data-part="Overfitting" style="--gap: 22pt;">
@@ -8848,7 +8860,7 @@ z
   
   <b-eq data-b="zg85d" class="">
     <eq-row note="degree 8: nine weights">\yhat = \omega_0 + \omega_1 x + \omega_2 x^2 + \omega_3 x^3 + \omega_4 x^4 + \omega_5 x^5 + \omega_6 x^6 + \omega_7 x^7 + \omega_8 x^8</eq-row>
-  <div class="eq-ml" data-rt="" style="zoom: 0.728;"><div class="eqml flush" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">degree 8: nine weights</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-5"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mtext style="color:#DCB439;">ŷ</mtext></mrow></mrow><mo>=</mo><mrow class="sym sym-674EA7 sa-8-16"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟎</mn></msub></mrow></mrow><mo>+</mo><mrow class="sym sym-674EA7 sa-19-27"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟏</mn></msub></mrow></mrow><mrow class="sym sym-1155CC sa-28-29"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mo>+</mo><mrow class="sym sym-674EA7 sa-32-40"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟐</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-41-42"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>2</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-47-55"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟑</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-56-57"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>3</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-62-70"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟒</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-71-72"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>4</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-77-85"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟓</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-86-87"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>5</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-92-100"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟔</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-101-102"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>6</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-107-115"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟕</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-116-117"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>7</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-122-130"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟖</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-131-132"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>8</mn></msup></mrow></math></div></div></div></b-eq>
+  <div class="eq-ml" data-rt=""><div class="eqml flush" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">degree 8: nine weights</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-5"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mtext style="color:#DCB439;">ŷ</mtext></mrow></mrow><mo>=</mo><mrow class="sym sym-674EA7 sa-8-16"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟎</mn></msub></mrow></mrow><mo>+</mo><mrow class="sym sym-674EA7 sa-19-27"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟏</mn></msub></mrow></mrow><mrow class="sym sym-1155CC sa-28-29"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mo>+</mo><mrow class="sym sym-674EA7 sa-32-40"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟐</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-41-42"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>2</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-47-55"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟑</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-56-57"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>3</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-62-70"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟒</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-71-72"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>4</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-77-85"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟓</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-86-87"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>5</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-92-100"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟔</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-101-102"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>6</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-107-115"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟕</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-116-117"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>7</mn></msup><mo>+</mo><mrow class="sym sym-674EA7 sa-122-130"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝛚</mi><mn>𝟖</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-131-132"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐱</mi></mrow></mrow><mn>8</mn></msup></mrow></math></div></div></div></b-eq>
   
 <div class="foot" data-rt=""><span>Linear Regression · Overfitting</span><span>26</span></div></section>
 
@@ -8948,7 +8960,7 @@ z
 
 
 </main>
-<script>(function(){function z(){var W=Math.min(window.innerWidth,document.documentElement.clientWidth||1e9,screen.width||1e9);var w=Math.min(1,(W-32)/576);document.documentElement.style.setProperty('--zoom',w)}z();window.addEventListener('resize',z)})();document.addEventListener('click',function(e){[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){if(!d.contains(e.target))d.open=false})});document.addEventListener('keydown',function(e){if(e.key==='Escape')[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){d.open=false})});[].forEach.call(document.querySelectorAll('.navbar .toc a'),function(a){a.addEventListener('click',function(){a.closest('details').open=false})});document.addEventListener('click',function(e){var f=e.target.closest&&e.target.closest('u.fill,[data-fill],.eqfill');if(!f)return;var on=f.classList.toggle('shown'),d=f.id&&f.closest('svg');if(d)[].forEach.call(d.querySelectorAll('[data-rt-fill]'),function(a){if(a.getAttribute('data-rt-fill')===f.id)a.classList.toggle('shown',on)})});addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='eai-embed-height'||!(d.height>100))return;[].forEach.call(document.querySelectorAll('b-embed iframe'),function(f){if(f.contentWindow===e.source)f.style.height=Math.min(d.height,2400)+'px'})});(function(){var fs=[].slice.call(document.querySelectorAll('iframe[data-frame]'));if(!fs.length)return;var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.src=e.target.getAttribute('data-frame');io.unobserve(e.target)}})},{rootMargin:'600px'});fs.forEach(function(f){io.observe(f)})})();function eaiLiveFig(fig){var u=fig.getAttribute('viz');if(fig._viz||!u||!/^https?:\/\//.test(u))return;fig._viz=1;fig.classList.add('viz');var io=new IntersectionObserver(function(es){if(!es.some(function(e){return e.isIntersecting}))return;io.disconnect();var f=document.createElement('iframe');f.className='vizf';f.title=fig.getAttribute('alt')||'Interactive figure';f.setAttribute('scrolling','no');f.src=u+(u.indexOf('?')<0?'?':'&')+'embed=fig&theme=light';var a=document.createElement('a');a.className='vizl';a.href=u;a.target='_blank';a.rel='noopener';a.textContent='Live · open the full tool ↗';addEventListener('message',function on(e){if(e.source!==f.contentWindow||!e.data||e.data.type!=='eai-ready')return;removeEventListener('message',on);fig.classList.add('viz-on')});fig.appendChild(f);fig.appendChild(a)},{rootMargin:'300px'});io.observe(fig)};[].forEach.call(document.querySelectorAll('b-fig[viz]'),eaiLiveFig);
+<script>(function(){function z(){var W=Math.min(window.innerWidth,document.documentElement.clientWidth||1e9,screen.width||1e9);var w=Math.min(1,(W-32)/1133.3333333333333);document.documentElement.style.setProperty('--zoom',w)}z();window.addEventListener('resize',z)})();document.addEventListener('click',function(e){[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){if(!d.contains(e.target))d.open=false})});document.addEventListener('keydown',function(e){if(e.key==='Escape')[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){d.open=false})});[].forEach.call(document.querySelectorAll('.navbar .toc a'),function(a){a.addEventListener('click',function(){a.closest('details').open=false})});document.addEventListener('click',function(e){var f=e.target.closest&&e.target.closest('u.fill,[data-fill],.eqfill');if(!f)return;var on=f.classList.toggle('shown'),d=f.id&&f.closest('svg');if(d)[].forEach.call(d.querySelectorAll('[data-rt-fill]'),function(a){if(a.getAttribute('data-rt-fill')===f.id)a.classList.toggle('shown',on)})});addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='eai-embed-height'||!(d.height>100))return;[].forEach.call(document.querySelectorAll('b-embed iframe'),function(f){if(f.contentWindow===e.source)f.style.height=Math.min(d.height,2400)+'px'})});(function(){var fs=[].slice.call(document.querySelectorAll('iframe[data-frame]'));if(!fs.length)return;var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.src=e.target.getAttribute('data-frame');io.unobserve(e.target)}})},{rootMargin:'600px'});fs.forEach(function(f){io.observe(f)})})();function eaiLiveFig(fig){var u=fig.getAttribute('viz');if(fig._viz||!u||!/^https?:\/\//.test(u))return;fig._viz=1;fig.classList.add('viz');var io=new IntersectionObserver(function(es){if(!es.some(function(e){return e.isIntersecting}))return;io.disconnect();var f=document.createElement('iframe');f.className='vizf';f.title=fig.getAttribute('alt')||'Interactive figure';f.setAttribute('scrolling','no');f.src=u+(u.indexOf('?')<0?'?':'&')+'embed=fig&theme=light';var a=document.createElement('a');a.className='vizl';a.href=u;a.target='_blank';a.rel='noopener';a.textContent='Live · open the full tool ↗';addEventListener('message',function on(e){if(e.source!==f.contentWindow||!e.data||e.data.type!=='eai-ready')return;removeEventListener('message',on);fig.classList.add('viz-on')});fig.appendChild(f);fig.appendChild(a)},{rootMargin:'300px'});io.observe(fig)};[].forEach.call(document.querySelectorAll('b-fig[viz]'),eaiLiveFig);
 // "Try it: drag the points" — a linear soft-margin SVM (SMO) re-solved while you drag.
 // Same data, colours and marks as the street figure: +1 blue circles, -1 gold triangles,
 // boundary and street purple, support vectors (alpha > 0) ringed red.
@@ -9219,7 +9231,7 @@ function eaiRunCode() {
     if (boot) return boot;
     boot = new Promise(function (ok, bad) {
       var s = document.createElement('script'); s.src = PY + 'pyodide.js';
-      s.onload = function () { window.loadPyodide({ indexURL: PY }).then(function (py) { py.runPython("import os, warnings\nos.environ['MPLBACKEND'] = 'Agg'\nwarnings.filterwarnings('ignore', message='.*(non-interactive|non-GUI backend).*')"); ok(py); }, bad); }; s.onerror = function () { bad(new Error('could not load Python (offline?)')); };
+      s.onload = function () { window.loadPyodide({ indexURL: PY }).then(function (py) { py.runPython("import os, warnings\nos.environ['MPLBACKEND'] = 'Agg'\nwarnings.filterwarnings('ignore', message='.*(non-interactive|non-GUI backend).*')\nwarnings.filterwarnings('ignore', category=FutureWarning, module='sklearn')"); ok(py); }, bad); }; s.onerror = function () { bad(new Error('could not load Python (offline?)')); };
       document.head.appendChild(s);
     });
     return boot;
@@ -10122,6 +10134,7 @@ function eaiInk(opts) {
       load(sel.value).then(function (l) { pub = l; render(); });
     });
   }
+  function att(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function barState() {
     nativeState();
     if (!bar) return;
@@ -10129,7 +10142,7 @@ function eaiInk(opts) {
     [].forEach.call(bar.querySelectorAll('[data-t]'), function (x) { x.classList.toggle('on', x.dataset.t === cur && (!x.dataset.c || x.dataset.c === color)); });
     [].forEach.call(bar.querySelectorAll('[data-w]'), function (x) { x.classList.toggle('on', +x.dataset.w === width); });
     var right = bar.querySelector('.right'), h = '';
-    if (layers.length) h += '<select id="ink-pick" title="Lecture notes"' + (editing && target !== mine ? ' disabled' : '') + '><option value="">No lecture notes</option>' + layers.map(function (l) { return '<option value="' + l.id + '"' + (pub && pub.id === l.id ? ' selected' : '') + '>Notes: ' + (l.title || l.id) + (viewOf(l) === VIEW ? '' : ' (' + VIEWNAME[viewOf(l)] + ')') + '</option>'; }).join('') + '</select>';
+    if (layers.length) h += '<select id="ink-pick" title="Lecture notes"' + (editing && target !== mine ? ' disabled' : '') + '><option value="">No lecture notes</option>' + layers.map(function (l) { return '<option value="' + att(l.id) + '"' + (pub && pub.id === l.id ? ' selected' : '') + '>Notes: ' + att(l.title || l.id) + (viewOf(l) === VIEW ? '' : ' (' + VIEWNAME[viewOf(l)] + ')') + '</option>'; }).join('') + '</select>';
     if (teacher() && VIEW === 'slides' && /[?&]lecture=1/.test(location.search)) h += '<span class="pres" title="Opened from the Lecture button: the faint answers are hidden, safe to mirror to the projector">Presenting</span>';
     if (NATIVE) h += '<button data-a="home" class="quiet" title="back to the list of chapters">Chapters</button>';
     if (EDITOR_VIEW) h += '<button data-a="report" class="quiet" title="Tell Claude something is wrong on this page: your note plus this device\'s details go in as a comment on the page">Report</button>';

@@ -148,7 +148,7 @@ span.num { font-family: var(--font-mono); color: var(--gray-text); font-weight: 
 [data-align="center"] { text-align: center; }   /* centred block: text, headings, an equation (its number moves with it) */
 ul[data-align="center"], ol[data-align="center"] { list-style-position: inside; padding-left: 0; }   /* Consolas in running text: numbers and technical bits (no box, unlike code) */
 /* every question is an old exam question (Eric, 2026-10-28): the diagrams' red, soft fill and a darker border */
-.qc { font-size: 12pt; line-height: 1.3; background: #F4CCCC; border: 1.2pt solid #E06666; border-radius: 4px; padding: 7pt 10pt; }
+.qc { font-size: 12pt; line-height: 1.3; background: #FFFFFF; border: 2.4pt solid var(--red-text); border-radius: 4px; padding: 7pt 10pt; }
 .qc > b:first-child { color: var(--navy); }
 .qc details { margin-top: 5pt; } .qc summary { cursor: pointer; color: var(--navy); font-weight: 700; }
 .qc details p { margin-top: 4pt; }
@@ -296,6 +296,7 @@ b-out pre { margin: 0; padding: 4pt 7pt; font-family: var(--font-mono); font-siz
   .print-only { display: block; }
   .book { display: block; padding: 0; }
   .page { border: 0; zoom: 1; break-after: page; }
+  .book[data-view="workbook"] .page { zoom: .72; break-after: auto; break-inside: avoid; }   /* the sheet at 612pt, as the PDF */
   b-fig.live-on > svg:not(.live) { display: block; }
   b-fig.live-on > svg.live, .live-bar { display: none !important; }
   a { color: inherit; text-decoration: none; }
@@ -356,15 +357,15 @@ b-fig .crop { display: block; }
 .book[data-view="workbook"] [data-view]:not([data-view~="workbook"]) { display: none !important; }
 .book[data-view="reading"] aside.qc:not([data-view~="reading"]) { display: none !important; }   /* questions belong to the lecture and the workbook */
 .book:is([data-view="slides"], [data-view="workbook"]) .aside:not([data-view]), .book:is([data-view="slides"], [data-view="workbook"]) .qc .ans, .book:is([data-view="slides"], [data-view="workbook"]) .qc details, .book:is([data-view="slides"], [data-view="workbook"]) b-answers:not([data-view]) { display: none !important; }
-.page { --fs: 16pt; } .book[data-view="slides"] .page { font-size: 18pt; line-height: 1.25; --fs: 18pt; }
+.page { --fs: 16pt; } .book:is([data-view="slides"], [data-view="workbook"]) .page { font-size: 18pt; line-height: 1.25; --fs: 18pt; }
 /* Lecture-only fitting aids for pages that run long at the bigger type: smaller figures, slightly tighter text */
-.book[data-view="slides"] b-fig.s-sm:not([style*="width"]) { width: 72%; align-self: center; }
-.book[data-view="slides"] b-fig.s-xs:not([style*="width"]) { width: 58%; align-self: center; }
-.book[data-view="slides"] .page.s-tight { font-size: 16.5pt; --fs: 16.5pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-fig.s-sm:not([style*="width"]) { width: 72%; align-self: center; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-fig.s-xs:not([style*="width"]) { width: 58%; align-self: center; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.s-tight { font-size: 16.5pt; --fs: 16.5pt; }
 /* code on slides (Eric, 2026-10-29): 12pt, about two-thirds of the 18pt slide text (it was the Reading's 9.4pt);
    tight slides get 11pt. Code that doesn't fit scrolls (both ways) instead of being cut off or shrunk: see the end. */
-.book[data-view="slides"] b-code, .book[data-view="slides"] b-out pre { font-size: 12pt; }
-.book[data-view="slides"] .page.s-tight b-code, .book[data-view="slides"] .page.s-tight b-out pre { font-size: 11pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code, .book:is([data-view="slides"], [data-view="workbook"]) b-out pre { font-size: 12pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.s-tight b-code, .book:is([data-view="slides"], [data-view="workbook"]) .page.s-tight b-out pre { font-size: 11pt; }
 u.fill { text-decoration: none; }
 .book:is([data-view="slides"], [data-view="workbook"]) u.fill { color: transparent; border-bottom: 1pt solid var(--ink); }
 .book:is([data-view="slides"], [data-view="workbook"]) u.fill * { color: transparent !important; }
@@ -377,32 +378,32 @@ u.fill.blank { display: inline-block; vertical-align: baseline; }
 .book:is([data-view="slides"], [data-view="workbook"]) u.fill:not(b-code u.fill, b-out u.fill, :is(td, th) u.fill) { white-space: nowrap; }
 /* a code blank filled in by hand in the Lecture (Book.fillBlank): the writing in place of the answer, underlined green,
    or red when it isn't the answer */
-.book[data-view="slides"] b-code u.fill.filled { color: var(--navy) !important; border-bottom: 2pt solid #38761D; }
-.book[data-view="slides"] b-code u.fill.filled.wrong { border-bottom-color: #CC0000; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.filled { color: var(--navy) !important; border-bottom: 2pt solid #38761D; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.filled.wrong { border-bottom-color: #CC0000; }
 /* an edited cell out of editing (book.js close): the edited code as code; a tap on it opens the editor again */
 b-code.run-view { cursor: text; }
 /* colours on code written in a Lecture (book.js eaiCodeColors): a pen's colour on the letters (as .cc), the highlighter's
    box (as marks); .eai-cc is the box laid over an opened editor that draws its text with them */
 .eai-cc { position: absolute; pointer-events: none; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; margin: 0; box-sizing: border-box; border-style: solid; border-color: transparent; background: none; }
-.eai-cc .t-blue, b-code.run-view .t-blue, b-code.run-view .t-blue *, .book[data-view="slides"] b-code u.fill.pen-blue { color: #1155CC !important; font-weight: 700; }
-.eai-cc .t-red, b-code.run-view .t-red, b-code.run-view .t-red *, .book[data-view="slides"] b-code u.fill.pen-red { color: #CC0000 !important; font-weight: 700; }
-.eai-cc .t-green, b-code.run-view .t-green, b-code.run-view .t-green *, .book[data-view="slides"] b-code u.fill.pen-green { color: #38761D !important; font-weight: 700; }
-.eai-cc .t-purple, b-code.run-view .t-purple, b-code.run-view .t-purple *, .book[data-view="slides"] b-code u.fill.pen-purple { color: #674EA7 !important; font-weight: 700; }
-.eai-cc .t-gold, b-code.run-view .t-gold, b-code.run-view .t-gold *, .book[data-view="slides"] b-code u.fill.pen-gold { color: #DCB439 !important; font-weight: 700; }
-.book[data-view="slides"] b-code u.fill[class*="pen-"] * { color: inherit !important; }   /* a picked colour over the code's own */
-.eai-cc .h-gold, b-code.run-view .h-gold, .book[data-view="slides"] b-code u.fill.hl-gold { background: #fff2cc; box-shadow: 0 0 0 1px #ffd966; border-radius: 2px; }
+.eai-cc .t-blue, b-code.run-view .t-blue, b-code.run-view .t-blue *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-blue { color: #1155CC !important; font-weight: 700; }
+.eai-cc .t-red, b-code.run-view .t-red, b-code.run-view .t-red *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-red { color: #CC0000 !important; font-weight: 700; }
+.eai-cc .t-green, b-code.run-view .t-green, b-code.run-view .t-green *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-green { color: #38761D !important; font-weight: 700; }
+.eai-cc .t-purple, b-code.run-view .t-purple, b-code.run-view .t-purple *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-purple { color: #674EA7 !important; font-weight: 700; }
+.eai-cc .t-gold, b-code.run-view .t-gold, b-code.run-view .t-gold *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-gold { color: #DCB439 !important; font-weight: 700; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill[class*="pen-"] * { color: inherit !important; }   /* a picked colour over the code's own */
+.eai-cc .h-gold, b-code.run-view .h-gold, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.hl-gold { background: #fff2cc; box-shadow: 0 0 0 1px #ffd966; border-radius: 2px; }
 /* Blanks are 20% larger than the text around them in the Lecture, so the space they keep fits handwriting
    (Eric, 2026-11-03: "my handwriting is larger than the text size we use"). Not in the Workbook, where students reveal the
    text instead (Eric, same day), and not in code, where columns must line up. */
-.book[data-view="slides"] u.fill:not(b-code u.fill, b-out u.fill) { font-size: 1.2em; }
-.book[data-view="slides"] u.fill u.fill { font-size: 1em; }
+.book:is([data-view="slides"], [data-view="workbook"]) u.fill:not(b-code u.fill, b-out u.fill) { font-size: 1.2em; }
+.book:is([data-view="slides"], [data-view="workbook"]) u.fill u.fill { font-size: 1em; }
 /* in a table the text is smaller than the slide's, so a blank there is as large as a blank in the text around it
    (Eric, 2026-11-08: "fills in a table are also enlarged") */
-.book[data-view="slides"] :is(td, th) u.fill:not(b-code u.fill, b-out u.fill, u.fill u.fill) { font-size: max(1.2em, calc(1.2 * var(--fs, 18pt))); }   /* 1.2 x the slide's own text size (smaller on s-tight) */
+.book:is([data-view="slides"], [data-view="workbook"]) :is(td, th) u.fill:not(b-code u.fill, b-out u.fill, u.fill u.fill) { font-size: max(1.2em, calc(1.2 * var(--fs, 18pt))); }   /* 1.2 x the slide's own text size (smaller on s-tight) */
 /* an equation left empty to work in class is drawn 1.5x in the Lecture, so handwriting traced over its faint answer
    comes out readable (Eric, 2026-11-13: "really small and condensed"; as text blanks are 1.2em). Its box grows with
    it; a wide one stops at the column's width (img max-width). Measured: no Lecture slide runs over at 1.5x. */
-.book[data-view="slides"] b-eq[data-fill] > img { zoom: 1.5; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-eq[data-fill] > img { zoom: 1.5; }
 .book:is([data-view="slides"], [data-view="workbook"]) [data-fill]:not(svg *) { color: transparent; border: 1pt dashed var(--border-strong); border-radius: 4px; background: none; }
 .book:is([data-view="slides"], [data-view="workbook"]) [data-fill]:not(svg *) > * { visibility: hidden; }
 .book:is([data-view="slides"], [data-view="workbook"]) [data-fill].shown:not(svg *) { color: inherit; } .book:is([data-view="slides"], [data-view="workbook"]) [data-fill].shown:not(svg *) > * { visibility: visible; }
@@ -691,21 +692,31 @@ html.native-ink .chap-head { display: none !important; }
 /* the iPad app's PencilKit shows the ink (ink.js nativeInk, PK): the page keeps the strokes but doesn't draw them */
 html.native-pk svg.ink { visibility: hidden !important; }
 /* Lecture pages are 4:3 slides, 10 × 7.5 in (Eric, 2026-10-29: 16:9 was too wide next to his iPad; 16:9 from 2026-10-26);
-   the Reading and the Workbook stay 6 × 9 pages.
+   the Reading stays a 6 × 9 page; the Workbook is a letter sheet (below).
    book.js Book.SIZES says the same for the measuring code; the exported page sets @page to match. */
 .book[data-view="slides"] { --page-w: 720pt; --page-h: 540pt; }
+/* The Workbook is laid out as the slides are (the editor's Workbook view and its PDF, Workbook.swift): a slide's
+   content, at the slides' type sizes, on a letter sheet with 64pt side margins, the whole scaled by 0.72 (484pt of
+   sheet across for the slide's 672pt column). Here the sheet is drawn at slide scale, 612 x 792 / 0.72, and the
+   view's zoom fits it to the window, so text, margins and sheet keep the PDF's proportions (Eric, 2026-12-02: the
+   site's 6 x 9 Workbook, at 16pt, looked far bigger than the PDF). Each page is its content's height, as on the
+   PDF's sheets, with no footer of its own. */
+.book[data-view="workbook"] { --page-w: 850pt; --page-h: 1100pt; }
+.book[data-view="workbook"] .page { padding: 39pt 89pt 24pt; height: auto; min-height: 0; }
+.book[data-view="workbook"] .page .foot { display: none; }
+.book[data-view="workbook"] .qc { font-size: 13.5pt; }   /* the editor sets a question at 3/4 of the slide text (SlideLayout .check) */
 .book[data-view="slides"] .cover { flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 28pt; padding: 28pt 40pt; }
 .book[data-view="slides"] .cover > b-fig { width: 44% !important; margin-top: 0; flex: none; }   /* !important: a width set on the cover art is for the 6 × 9 cover (ffn had 95.9%, which squeezed the title to one letter per line) */
 .book[data-view="slides"] .cover-text { flex: 1 1 0; min-width: 0; }
 /* on a slide a figure is never taller than --fig-h (default 300pt; 230pt when slides were 16:9): its width is capped by its shape (--ar, set by
    book.js), and it sits in the middle of the column. s-sm / s-xs make it smaller still. */
-.book[data-view="slides"] .page > b-fig:not(.cover-art):not([style*="absolute"]) { max-width: calc(var(--fig-h, 300pt) * var(--ar, 1.6)); margin-left: auto; margin-right: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > b-fig:not(.cover-art):not([style*="absolute"]) { max-width: calc(var(--fig-h, 300pt) * var(--ar, 1.6)); margin-left: auto; margin-right: auto; }
 /* a drawing on a slide centres like a figure (slides are a grid, so align-self alone doesn't; Eric 2026-11-01) */
 /* ... and may run past the text column into the slide's side margins, up to 4pt from the edge (Eric, 2026-11-09: "try that"):
    justify-self keeps a drawing wider than the column centred on the slide (auto margins would push it all to the right) */
-.book[data-view="slides"] .page > svg.draw:not(.overlay):not([style*="absolute"]) { max-width: calc(100% + 40pt); justify-self: unsafe center; margin-left: 0; margin-right: 0; }
-.book[data-view="slides"] .page > b-fig.s-sm:not([style*="absolute"]) { --fig-h: 240pt; }
-.book[data-view="slides"] .page > b-fig.s-xs:not([style*="absolute"]) { --fig-h: 185pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > svg.draw:not(.overlay):not([style*="absolute"]) { max-width: calc(100% + 40pt); justify-self: unsafe center; margin-left: 0; margin-right: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > b-fig.s-sm:not([style*="absolute"]) { --fig-h: 240pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > b-fig.s-xs:not([style*="absolute"]) { --fig-h: 185pt; }
 
 /* code with no stored output: only the Run bar shows, over the code's bottom right corner, until it has run */
 b-out.run-new { height: 0; border: 0; position: relative; }
@@ -720,103 +731,103 @@ b-out.run-new .run-bar .run-status { font-size: 7.5pt; }
    width, and this keeps the output on the same slide). The slide becomes a two-column grid in which every block spans
    both columns except a code block with an output after it (left, as wide as its longest line, up to 64%) and that
    output (right). An empty output (run-new: just the Run bar) stays under its code. */
-.book[data-view="slides"] .page:not(.cover) { display: grid; grid-template-columns: fit-content(64%) minmax(0, 1fr); column-gap: 10pt; row-gap: var(--gap, 10pt); align-content: start; }
-.book[data-view="slides"] .page:not(.cover) > * { grid-column: 1 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) { display: grid; grid-template-columns: fit-content(64%) minmax(0, 1fr); column-gap: 10pt; row-gap: var(--gap, 10pt); align-content: start; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > * { grid-column: 1 / -1; }
 /* a pinned block is placed from the page's edge, not from inside the grid (a grid column would make left: count from the
    page margin, so pinning a picture on a slide made it jump sideways by the margin; 2026-10-28) */
-.book[data-view="slides"] .page:not(.cover) > [style*="absolute"] { grid-column: auto; grid-row: auto; }
-.book[data-view="slides"] .page:not(.cover) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1; margin-bottom: 0 !important; border-radius: 4px; align-self: start; }
-.book[data-view="slides"] .page:not(.cover) > b-code + b-out:not(.run-new) { grid-column: 2; border-top: 1px solid var(--border); border-radius: 4px; align-self: start; min-width: 0; }
-.book[data-view="slides"] .page:not(.cover) > b-code + b-out:not(.run-new) pre { overflow: hidden; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > [style*="absolute"] { grid-column: auto; grid-row: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1; margin-bottom: 0 !important; border-radius: 4px; align-self: start; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code + b-out:not(.run-new) { grid-column: 2; border-top: 1px solid var(--border); border-radius: 4px; align-self: start; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code + b-out:not(.run-new) pre { overflow: hidden; }
 /* an output beside its code keeps its Run bar in the gutter above the box, out of the flow, like the editor's (Eric,
    2026-11-12: "why not have them just sit in the gutter like we do in the editor?"); in the label row the bar took the
    narrow column's width and squeezed the output. Outputs under their code (out="below", Reading, Workbook) keep it in the label row. */
-.book[data-view="slides"] .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) { position: relative; }
-.book[data-view="slides"] .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) > .label > .run-bar { position: absolute; right: 0; bottom: calc(100% + 2pt); margin: 0; flex-wrap: nowrap; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) { position: relative; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) > .label > .run-bar { position: absolute; right: 0; bottom: calc(100% + 2pt); margin: 0; flex-wrap: nowrap; }
 /* class "side" on a block puts it beside the block before it on a slide (right column; the one before takes the left),
    e.g. the vocabulary table beside the token IDs (Eric, 2026-11-08). Other views stack them as usual. */
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ .side), :has(+ .cmt + .side), :has(+ .cmt + .cmt + .side)) { grid-column: 1; align-self: center; min-width: 0; }
-.book[data-view="slides"] .page:not(.cover) > * + .side { grid-column: 2; align-self: center; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ .side), :has(+ .cmt + .side), :has(+ .cmt + .cmt + .side)) { grid-column: 1; align-self: center; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > * + .side { grid-column: 2; align-self: center; min-width: 0; }
 /* out="below" on a b-code puts its output under it on a slide too, across the full width (Eric, 2026-11-01) */
-.book[data-view="slides"] .page:not(.cover) > b-code[out="below"]:has(+ b-out:not(.run-new)) { grid-column: 1 / -1 !important; border-radius: 4px 4px 0 0; }
-.book[data-view="slides"] .page:not(.cover) > b-code[out="below"] + b-out:not(.run-new) { grid-column: 1 / -1 !important; margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"]:has(+ b-out:not(.run-new)) { grid-column: 1 / -1 !important; border-radius: 4px 4px 0 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"] + b-out:not(.run-new) { grid-column: 1 / -1 !important; margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; }
 /* cw="N" on a b-code sets how much of the slide's width (N%, 20-80 in steps of 5) the code takes beside its output.
    A slide with one switches to a 20-track grid: every block still spans it all, each code/output pair splits it (no cw = 65%). */
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; overflow: hidden; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 4; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"] + b-out:not(.run-new) { grid-column: 5 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 5; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"] + b-out:not(.run-new) { grid-column: 6 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 6; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"] + b-out:not(.run-new) { grid-column: 7 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 7; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"] + b-out:not(.run-new) { grid-column: 8 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 8; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"] + b-out:not(.run-new) { grid-column: 9 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 9; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"] + b-out:not(.run-new) { grid-column: 10 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 10; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"] + b-out:not(.run-new) { grid-column: 11 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 11; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"] + b-out:not(.run-new) { grid-column: 12 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 12; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"] + b-out:not(.run-new) { grid-column: 13 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"] + b-out:not(.run-new) { grid-column: 14 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 14; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"] + b-out:not(.run-new) { grid-column: 15 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 15; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"] + b-out:not(.run-new) { grid-column: 16 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 16; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"] + b-out:not(.run-new) { grid-column: 17 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; overflow: hidden; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 4; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"] + b-out:not(.run-new) { grid-column: 5 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 5; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"] + b-out:not(.run-new) { grid-column: 6 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 6; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"] + b-out:not(.run-new) { grid-column: 7 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 7; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"] + b-out:not(.run-new) { grid-column: 8 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 8; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"] + b-out:not(.run-new) { grid-column: 9 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 9; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"] + b-out:not(.run-new) { grid-column: 10 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 10; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"] + b-out:not(.run-new) { grid-column: 11 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 11; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"] + b-out:not(.run-new) { grid-column: 12 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 12; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"] + b-out:not(.run-new) { grid-column: 13 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"] + b-out:not(.run-new) { grid-column: 14 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 14; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"] + b-out:not(.run-new) { grid-column: 15 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 15; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"] + b-out:not(.run-new) { grid-column: 16 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 16; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"] + b-out:not(.run-new) { grid-column: 17 / -1; }
 /* beside="left|right" on a b-code (Eric, 2026-11-17, from his students: fewer slides that are only code): on a slide the
    block before it (a drawing, an equation, a figure) sits on that side of the code and its output, which goes under the
    code, so the slide shows the picture next to the code that implements it. bw="N" is the picture's share of the width
    (20-60%, default 40). A 20-track grid, filled densely so the code goes up level with a picture on its right. The
    Workbook and the Reading stack them as usual. */
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside]) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; grid-auto-flow: row dense; --pw: 8; --cs: 9; --ps: 13; --cw: 12; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="20"]) { --pw: 4; --cs: 5; --ps: 17; --cw: 16; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="25"]) { --pw: 5; --cs: 6; --ps: 16; --cw: 15; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="30"]) { --pw: 6; --cs: 7; --ps: 15; --cw: 14; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="35"]) { --pw: 7; --cs: 8; --ps: 14; --cw: 13; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="45"]) { --pw: 9; --cs: 10; --ps: 12; --cw: 11; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="50"]) { --pw: 10; --cs: 11; --ps: 11; --cw: 10; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="55"]) { --pw: 11; --cs: 12; --ps: 10; --cw: 9; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="60"]) { --pw: 12; --cs: 13; --ps: 9; --cw: 8; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="left"]), :has(+ .cmt + b-code[beside="left"])) { grid-column: 1 / span var(--pw) !important; margin-right: 14pt; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="right"]), :has(+ .cmt + b-code[beside="right"])) { grid-column: var(--ps) / -1 !important; margin-left: 14pt; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { align-self: center; justify-self: center; min-width: 0; max-width: 100%; box-sizing: border-box; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside] + b-out:not(.run-new)), :has(+ .cmt + b-code[beside] + b-out:not(.run-new))) { grid-row: span 2; }
-.book[data-view="slides"] .page:not(.cover) > svg.draw:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { height: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside]) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; grid-auto-flow: row dense; --pw: 8; --cs: 9; --ps: 13; --cw: 12; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="20"]) { --pw: 4; --cs: 5; --ps: 17; --cw: 16; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="25"]) { --pw: 5; --cs: 6; --ps: 16; --cw: 15; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="30"]) { --pw: 6; --cs: 7; --ps: 15; --cw: 14; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="35"]) { --pw: 7; --cs: 8; --ps: 14; --cw: 13; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="45"]) { --pw: 9; --cs: 10; --ps: 12; --cw: 11; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="50"]) { --pw: 10; --cs: 11; --ps: 11; --cw: 10; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="55"]) { --pw: 11; --cs: 12; --ps: 10; --cw: 9; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="60"]) { --pw: 12; --cs: 13; --ps: 9; --cw: 8; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="left"]), :has(+ .cmt + b-code[beside="left"])) { grid-column: 1 / span var(--pw) !important; margin-right: 14pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="right"]), :has(+ .cmt + b-code[beside="right"])) { grid-column: var(--ps) / -1 !important; margin-left: 14pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { align-self: center; justify-self: center; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside] + b-out:not(.run-new)), :has(+ .cmt + b-code[beside] + b-out:not(.run-new))) { grid-row: span 2; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > svg.draw:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { height: auto; }
 /* an equation beside code fills its column (up to twice its size), so it reads at the size of the code next to it */
-.book[data-view="slides"] .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { width: auto; justify-self: stretch; }
-.book[data-view="slides"] .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) > img { width: 100%; max-width: none; max-height: 260pt; object-fit: contain; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside="left"], .book[data-view="slides"] .page:not(.cover) > b-code[beside="left"] + b-out:not(.run-new) { grid-column: var(--cs) / -1 !important; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside="right"], .book[data-view="slides"] .page:not(.cover) > b-code[beside="right"] + b-out:not(.run-new) { grid-column: 1 / span var(--cw) !important; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside] { min-width: 0; align-self: end !important; }   /* down against its output when the picture is the taller */
-.book[data-view="slides"] .page:not(.cover) > b-code[beside]:has(+ b-out:not(.run-new)) { border-radius: 4px 4px 0 0; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside] + b-out:not(.run-new) { margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; min-width: 0; align-self: start; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside] + b-out:not(.run-new) > .label > .run-bar { position: static; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { width: auto; justify-self: stretch; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) > img { width: 100%; max-width: none; max-height: 260pt; object-fit: contain; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="left"], .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="left"] + b-out:not(.run-new) { grid-column: var(--cs) / -1 !important; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="right"], .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="right"] + b-out:not(.run-new) { grid-column: 1 / span var(--cw) !important; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside] { min-width: 0; align-self: end !important; }   /* down against its output when the picture is the taller */
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside]:has(+ b-out:not(.run-new)) { border-radius: 4px 4px 0 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside] + b-out:not(.run-new) { margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; min-width: 0; align-self: start; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside] + b-out:not(.run-new) > .label > .run-bar { position: static; }
 /* other code on such a slide keeps its output beside it, in the 20 tracks */
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]):has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]) + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]):has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]) + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
 /* Lecture code and output boxes scroll sideways when a line doesn't fit (Eric, 2026-10-29: "let me scroll both
    horizontally and vertically in the code boxes instead of screwing with the fonts"). Since 2026-11-17 they no longer
    scroll down: a slide grows as tall as its code needs (tall slides, Book.refresh), so every line shows. The line
    numbers stay put while the code scrolls sideways. On paper (PDF) they are cut off at the right as before.
    No overscroll-behavior (Eric, 2026-11-01): a wheel over a box never holds the deck back. */
 @media screen {
-  .book[data-view="slides"] b-code { overflow-x: auto; overflow-y: hidden; }   /* the slide grows to fit the code (tall slides, 2026-11-17): only sideways scrolling */
-  .book[data-view="slides"] b-code .src { overflow: visible; flex: 1 0 auto; }
-  .book[data-view="slides"] b-code .gutter { position: sticky; left: 0; background: var(--surface, #fff); z-index: 1; align-self: flex-start; min-height: 100%; }
-  .book[data-view="slides"] b-out pre { overflow-x: auto !important; overflow-y: hidden !important; }
-  .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { overflow: auto; }   /* beats the cw rule's overflow: hidden */
-  .book[data-view="slides"] b-code.ed-editing, .book[data-view="slides"] .page:not(.cover) > b-code.ed-editing { max-height: none; overflow: visible; }
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code { overflow-x: auto; overflow-y: hidden; }   /* the slide grows to fit the code (tall slides, 2026-11-17): only sideways scrolling */
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code .src { overflow: visible; flex: 1 0 auto; }
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code .gutter { position: sticky; left: 0; background: var(--surface, #fff); z-index: 1; align-self: flex-start; min-height: 100%; }
+  .book:is([data-view="slides"], [data-view="workbook"]) b-out pre { overflow-x: auto !important; overflow-y: hidden !important; }
+  .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { overflow: auto; }   /* beats the cw rule's overflow: hidden */
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code.ed-editing, .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code.ed-editing { max-height: none; overflow: visible; }
 }
 
 /* a picture as a walk-through step (b-matmul op "fig") */
 b-matmul .mm-fig { width: 100%; }
 b-matmul .mm-fig img { display: block; width: 100%; height: auto; }
-.book[data-view="slides"] b-matmul .mm-fig img { width: auto; max-width: 100%; max-height: var(--fig-h, 300pt); margin: 0 auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-matmul .mm-fig img { width: auto; max-width: 100%; max-height: var(--fig-h, 300pt); margin: 0 auto; }
 /* a paragraph that is rows of token tiles (class tiles): room between the rows, more when the IDs show */
 p.tiles { line-height: 2; }
 p.tiles.tokids { line-height: 2.7; }
 /* on a 6 x 9 page a row of tiles is drawn smaller so a line of the song keeps to one row */
-.book:is([data-view="reading"], [data-view="workbook"]) p.tiles { font-size: .78em; }
+.book[data-view="reading"] p.tiles { font-size: .78em; }
 /* a word split into tiles in running text stays on one line */
 .tkw { white-space: nowrap; }
 /* a vocabulary table set beside its tiles on a slide stacks under them on a 6 x 9 page: tighter rows there */
-.book:not([data-view="slides"]) table.tbl.vocab td { padding-top: 1pt; padding-bottom: 1pt; }
-.book:not([data-view="slides"]) table.tbl.vocab { font-size: 10pt; }
+.book[data-view="reading"] table.tbl.vocab td { padding-top: 1pt; padding-bottom: 1pt; }
+.book[data-view="reading"] table.tbl.vocab { font-size: 10pt; }
 
 /* Write-in box under an exam question (Eric, 2026-11-08): empty, plain 1px black border, square corners, like the
    boxes on his exams. Its height is the space to write in (style="height: Npt", dragged in the editor). Lecture and
@@ -915,7 +926,7 @@ svg.al-clone { z-index: 1; }
   </svg>
   
   <div class="cover-text" data-b="j04cr">
-    <div class="kicker">Unit 03 · Chapter 0</div>
+    <div class="kicker">Unit 02 · Chapter 2</div>
     <h1>Feed-Forward Networks</h1>
     <div class="rule"></div>
     <div class="byline">CSE 30124 · Introduction to Artificial Intelligence<br>William Theisen · University of Notre Dame</div>
@@ -22207,7 +22218,7 @@ z
 </b-fig>
 <div class="foot" data-rt=""><span>Feed-Forward Networks</span><span>02</span></div></section>
 
-<section class="page" id="lec-review-neuron" data-view="slides workbook" data-topic="neuron" style="--gap: 22pt;">
+<section class="page" id="lec-review-neuron" data-view="slides" data-topic="neuron" style="--gap: 22pt;">
   <h2 data-b="jndgz">Review: Perceptrons</h2>
   <p data-b="v6xvl">Really, a <b class="def">logistic regression</b> is the same thing as a <b class="def">perceptron</b>, just with a <b class="def"><u class="fill">sigmoid</u> activation function</b>. Generally, we can call this <span class="mono"><b class="ex">unit</b></span> an <u class="fill"><b class="name">artificial neuron</b>.</u></p>
   <svg class="draw" viewBox="0 0 384 165" role="img" aria-label="Inputs x1 to x4 each multiplied by a weight w1 to w4, summed together with a bias b into the pre-activation z, which goes through the activation function φ to give the output ŷ" style="width: 466pt" data-b="h58hj">
@@ -23700,7 +23711,7 @@ z
   <b-eq data-b="r3qn2" class=""><a id="eq-output" data-rt=""></a><a id="eq-hidden" data-rt=""></a>
     <eq-row label="hidden" note="two neurons look at the score">h_1 = \sigma(\wnum{10}x_1 - \wnum{10}x_2 - \bnum{85}) \qquad h_2 = \sigma(\wnum{10}x_2 - \wnum{10}x_1 - \bnum{85})</eq-row>
     <eq-row label="output" note="a third combines them">\yhat = \sigma(\bnum{2} - \wnum{4} h_1 - \wnum{4} h_2)</eq-row>
-  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n">[0.1]</div><div class="eqml-e"><div class="eqml-note">two neurons look at the score</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-3"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐡</mi><mn>𝟏</mn></msub></mrow></mrow><mo>=</mo><mrow class="sym sym-DCB439 sa-6-12"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝛔</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mn style="color:#1155CC;">𝟏𝟎</mn></mrow><mrow class="sym sym-CC0000 sa-22-25"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#CC0000;"><mi mathvariant="normal">𝐱</mi><mn>𝟏</mn></msub></mrow></mrow><mo>−</mo><mrow><mn style="color:#1155CC;">𝟏𝟎</mn></mrow><mrow class="sym sym-CC0000 sa-37-40"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#CC0000;"><mi mathvariant="normal">𝐱</mi><mn>𝟐</mn></msub></mrow></mrow><mo>−</mo><mrow><mn style="color:#666666;">𝟖𝟓</mn></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="2em"></mspace><mrow class="sym sym-DCB439 sa-61-64"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐡</mi><mn>𝟐</mn></msub></mrow></mrow><mo>=</mo><mrow class="sym sym-DCB439 sa-67-73"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝛔</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mn style="color:#1155CC;">𝟏𝟎</mn></mrow><mrow class="sym sym-CC0000 sa-83-86"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#CC0000;"><mi mathvariant="normal">𝐱</mi><mn>𝟐</mn></msub></mrow></mrow><mo>−</mo><mrow><mn style="color:#1155CC;">𝟏𝟎</mn></mrow><mrow class="sym sym-CC0000 sa-98-101"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#CC0000;"><mi mathvariant="normal">𝐱</mi><mn>𝟏</mn></msub></mrow></mrow><mo>−</mo><mrow><mn style="color:#666666;">𝟖𝟓</mn></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></div><div class="eqml-n">[0.2]</div><div class="eqml-e"><div class="eqml-note">a third combines them</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-5"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mtext style="color:#DCB439;">ŷ</mtext></mrow></mrow><mo>=</mo><mrow class="sym sym-DCB439 sa-8-14"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝛔</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mn style="color:#666666;">𝟐</mn></mrow><mo>−</mo><mrow><mn style="color:#1155CC;">𝟒</mn></mrow><mrow class="sym sym-DCB439 sa-35-38"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐡</mi><mn>𝟏</mn></msub></mrow></mrow><mo>−</mo><mrow><mn style="color:#1155CC;">𝟒</mn></mrow><mrow class="sym sym-DCB439 sa-50-53"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐡</mi><mn>𝟐</mn></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></div></div></div></b-eq>
+  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n">[2.1]</div><div class="eqml-e"><div class="eqml-note">two neurons look at the score</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-3"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐡</mi><mn>𝟏</mn></msub></mrow></mrow><mo>=</mo><mrow class="sym sym-DCB439 sa-6-12"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝛔</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mn style="color:#1155CC;">𝟏𝟎</mn></mrow><mrow class="sym sym-CC0000 sa-22-25"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#CC0000;"><mi mathvariant="normal">𝐱</mi><mn>𝟏</mn></msub></mrow></mrow><mo>−</mo><mrow><mn style="color:#1155CC;">𝟏𝟎</mn></mrow><mrow class="sym sym-CC0000 sa-37-40"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#CC0000;"><mi mathvariant="normal">𝐱</mi><mn>𝟐</mn></msub></mrow></mrow><mo>−</mo><mrow><mn style="color:#666666;">𝟖𝟓</mn></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="2em"></mspace><mrow class="sym sym-DCB439 sa-61-64"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐡</mi><mn>𝟐</mn></msub></mrow></mrow><mo>=</mo><mrow class="sym sym-DCB439 sa-67-73"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝛔</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mn style="color:#1155CC;">𝟏𝟎</mn></mrow><mrow class="sym sym-CC0000 sa-83-86"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#CC0000;"><mi mathvariant="normal">𝐱</mi><mn>𝟐</mn></msub></mrow></mrow><mo>−</mo><mrow><mn style="color:#1155CC;">𝟏𝟎</mn></mrow><mrow class="sym sym-CC0000 sa-98-101"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#CC0000;"><mi mathvariant="normal">𝐱</mi><mn>𝟏</mn></msub></mrow></mrow><mo>−</mo><mrow><mn style="color:#666666;">𝟖𝟓</mn></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></div><div class="eqml-n">[2.2]</div><div class="eqml-e"><div class="eqml-note">a third combines them</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-5"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mtext style="color:#DCB439;">ŷ</mtext></mrow></mrow><mo>=</mo><mrow class="sym sym-DCB439 sa-8-14"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝛔</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow><mn style="color:#666666;">𝟐</mn></mrow><mo>−</mo><mrow><mn style="color:#1155CC;">𝟒</mn></mrow><mrow class="sym sym-DCB439 sa-35-38"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐡</mi><mn>𝟏</mn></msub></mrow></mrow><mo>−</mo><mrow><mn style="color:#1155CC;">𝟒</mn></mrow><mrow class="sym sym-DCB439 sa-50-53"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐡</mi><mn>𝟐</mn></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></div></div></div></b-eq>
 <div class="foot" data-rt=""><span>Feed-Forward Networks · Neurons</span><span>09</span></div></section>
 
 <section class="page" id="p-rpk7z" data-view="slides workbook" data-topic="architecture" style="--gap: 22pt;">
@@ -28737,7 +28748,7 @@ L 380.16 154.88
 <section class="page" id="p-qfjtp" data-view="slides workbook" data-topic="nested" style="--gap: 22pt;">
   <h2 data-b="bjhcf">Representing Neural Networks</h2>
   <p data-b="wpuuy">Another common way to represent the <b class="def">architecture</b> of a <b class="ex">neural network</b> is as a <b class="name"><u class="fill">computation graph</u></b>.</p>
-  <svg class="draw" viewBox="0 0 600 240" role="img" aria-label="Two computation graphs side by side. Left, the forward pass alone: X, Z1 = X Ω1ᵀ + b1, A1 = σ(Z1), Z2 = A1 Ω2ᵀ + b2 and ŷ = σ(Z2), stopping at ŷ. Right, a column of operation blocks from X at the top through Z1 = X Ω1ᵀ + b1, A1 = σ(Z1), Z2 = A1 Ω2ᵀ + b2 and ŷ = σ(Z2) to L = BCE(ŷ, y) at the bottom, each with its shape inside. Ω1 and Ω2 feed in from the left, b1, b2 and the labels y from the right" style="width: 501.5pt" data-b="ry46n">
+  <svg class="draw" viewBox="0 0 600 260.0" role="img" aria-label="Two computation graphs side by side. Left, the forward pass alone: X, Z1 = X Ω1ᵀ + b1, A1 = σ(Z1), Z2 = A1 Ω2ᵀ + b2 and ŷ = σ(Z2), stopping at ŷ. Right, a column of operation blocks from X at the top through Z1 = X Ω1ᵀ + b1, A1 = σ(Z1), Z2 = A1 Ω2ᵀ + b2 and ŷ = σ(Z2) to L = BCE(ŷ, y) at the bottom, each with its shape inside. Ω1 and Ω2 feed in from the left, b1, b2 and the labels y from the right" style="width: 501.5pt" data-b="ry46n">
     <defs>
       <marker id="ah666666-ry46n" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
         <path d="M0 0 L10 5 L0 10 z" fill="#666666"></path>
@@ -28760,12 +28771,12 @@ L 380.16 154.88
     </defs>
     <g id="net-graph-pair-ry46n-s1">
       <g id="ry46n-t10" data-sym="X" data-dims="141,2" data-showdims="on">
-        <rect x="135.2" y="7.3" width="31.6" height="33.4" fill="#F4CCCC" stroke="#E06666" stroke-width="1.3" rx="5.2"></rect>
-        <text font-size="13" data-sl="X|13" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="151" y="22.6">X</text>
-        <text class="tk-sub" font-size="6.2" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="151" y="34.2">&lt;141,2&gt;</text>
+        <rect x="135.2" y="0.6" width="31.6" height="33.4" fill="#F4CCCC" stroke="#E06666" stroke-width="1.3" rx="5.2"></rect>
+        <text font-size="13" data-sl="X|13" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="151" y="15.9">X</text>
+        <text class="tk-sub" font-size="6.2" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="151" y="27.5">&lt;141,2&gt;</text>
       </g>
     </g>
-    <rect x="88.0" y="42.5" width="124.0" height="31.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
+    <rect x="88.0" y="42.5" width="124.0" height="35.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
     <g id="net-graph-pair-ry46n-s2">
       <g id="ry46n-t11" data-sym="Z_1">
         <rect x="93.2" y="47.2" width="20.8" height="19.3" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.1" rx="4.4"></rect>
@@ -28786,83 +28797,83 @@ L 380.16 154.88
         <text font-size="11" data-sl="b_1|11" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="195.8" y="60.2">b<tspan font-size="6.8" dy="3.1">1</tspan></text>
       </g>
     </g>
-    <text x="150.0" y="72.0" font-size="5.5" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 2&gt;</text>
-    <line x1="150.0" y1="35.5" x2="150.0" y2="41.5" stroke="#E06666" stroke-width="1.3" marker-end="url(#ahE06666-ry46n)"></line>
+    <text x="150.0" y="74.5" font-size="5.5" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 2&gt;</text>
+    <line x1="150.0" y1="34.5" x2="150.0" y2="41.5" stroke="#E06666" stroke-width="1.3" marker-end="url(#ahE06666-ry46n)"></line>
     <g id="net-graph-pair-ry46n-s3" data-sym="Ω_1" data-dims="2,2" data-showdims="on">
-      <rect x="37.4" y="43.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
-      <text x="48" y="56.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_1|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">1</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="48" y="66.6">&lt;2,2&gt;</text>
+      <rect x="37.4" y="45.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
+      <text x="48" y="58.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_1|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">1</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="48" y="68.6">&lt;2,2&gt;</text>
     </g>
     <g id="net-graph-pair-ry46n-s4" data-sym="b_1" data-dims="1,2" data-showdims="on">
-      <rect x="241.4" y="43.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
-      <text x="252" y="56.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_1|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">1</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="252" y="66.6">&lt;1,2&gt;</text>
+      <rect x="241.4" y="45.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
+      <text x="252" y="58.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_1|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">1</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="252" y="68.6">&lt;1,2&gt;</text>
     </g>
-    <rect x="88.0" y="80.5" width="124.0" height="31.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
+    <rect x="88.0" y="84.5" width="124.0" height="35.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
     <g id="net-graph-pair-ry46n-s5">
       <g id="ry46n-t15" data-sym="A_1">
-        <rect x="113" y="85.2" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="123.4" y="98.2">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
+        <rect x="113" y="89.2" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="123.4" y="102.2">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
       </g>
-      <text x="136.8" y="98.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
-      <text x="163.2" y="98.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₁</text>
-      <text x="176.3" y="98.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
+      <text x="136.8" y="102.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
+      <text x="163.2" y="102.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₁</text>
+      <text x="176.3" y="102.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
     </g>
-    <text x="150.0" y="108.0" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 2&gt;</text>
-    <line x1="150.0" y1="73.5" x2="150.0" y2="79.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-ry46n)"></line>
-    <rect x="88.0" y="118.5" width="124.0" height="31.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
+    <text x="150.0" y="114.5" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 2&gt;</text>
+    <line x1="150.0" y1="77.5" x2="150.0" y2="83.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-ry46n)"></line>
+    <rect x="88.0" y="126.5" width="124.0" height="35.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
     <g id="net-graph-pair-ry46n-s6">
       <g id="ry46n-t16" data-sym="Z_2">
-        <rect x="89.9" y="123.2" width="20.8" height="19.3" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="Z_2|11" fill="#674EA7" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="100.3" y="136.2">Z<tspan font-size="6.8" dy="3.1">2</tspan></text>
+        <rect x="89.9" y="131.2" width="20.8" height="19.3" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="Z_2|11" fill="#674EA7" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="100.3" y="144.2">Z<tspan font-size="6.8" dy="3.1">2</tspan></text>
       </g>
-      <text x="113.8" y="136.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">=</text>
+      <text x="113.8" y="144.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">=</text>
       <g id="ry46n-t17" data-sym="A_1">
-        <rect x="122.9" y="121.5" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="133.3" y="134.5">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
+        <rect x="122.9" y="129.5" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="133.3" y="142.5">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
       </g>
       <g id="ry46n-t18" data-sym="Ω_2^T">
-        <rect x="151.1" y="121.5" width="23.4" height="19.3" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="Ω_2^T|11" fill="#1155CC" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="162.8" y="134.5">Ω<tspan font-size="6.8" dy="3.1">2</tspan><tspan font-size="6.8" dx="-4" dy="-8">T</tspan></text>
+        <rect x="151.1" y="129.5" width="23.4" height="19.3" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="Ω_2^T|11" fill="#1155CC" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="162.8" y="142.5">Ω<tspan font-size="6.8" dy="3.1">2</tspan><tspan font-size="6.8" dx="-4" dy="-8">T</tspan></text>
       </g>
-      <text x="179.6" y="136.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">+</text>
+      <text x="179.6" y="144.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">+</text>
       <g id="ry46n-t19" data-sym="b_2">
-        <rect x="188.7" y="123.2" width="20.8" height="19.3" fill="#CCCCCC" stroke="#666666" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="b_2|11" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="199.1" y="136.2">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
+        <rect x="188.7" y="131.2" width="20.8" height="19.3" fill="#CCCCCC" stroke="#666666" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="b_2|11" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="199.1" y="144.2">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
       </g>
     </g>
-    <text x="150.0" y="148.0" font-size="5.5" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
-    <line x1="150.0" y1="111.5" x2="150.0" y2="117.5" stroke="#DCB439" stroke-width="1.3" marker-end="url(#ahDCB439-ry46n)"></line>
+    <text x="150.0" y="158.5" font-size="5.5" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
+    <line x1="150.0" y1="119.5" x2="150.0" y2="125.5" stroke="#DCB439" stroke-width="1.3" marker-end="url(#ahDCB439-ry46n)"></line>
     <g id="net-graph-pair-ry46n-s7" data-sym="Ω_2" data-dims="1,2" data-showdims="on">
-      <rect x="37.4" y="119.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
-      <text x="48" y="132.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_2|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">2</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="48" y="142.6">&lt;1,2&gt;</text>
+      <rect x="37.4" y="129.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
+      <text x="48" y="142.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_2|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">2</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="48" y="152.6">&lt;1,2&gt;</text>
     </g>
     <g id="net-graph-pair-ry46n-s8" data-sym="b_2" data-dims="1,1" data-showdims="on">
-      <rect x="241.4" y="119.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
-      <text x="252" y="132.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_2|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="252" y="142.6">&lt;1,1&gt;</text>
+      <rect x="241.4" y="129.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
+      <text x="252" y="142.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_2|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="252" y="152.6">&lt;1,1&gt;</text>
     </g>
-    <rect x="88.0" y="156.5" width="124.0" height="31.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
+    <rect x="88.0" y="168.5" width="124.0" height="35.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
     <g id="net-graph-pair-ry46n-s9">
       <g id="ry46n-t20" data-sym="ŷ">
-        <rect x="114.9" y="161.2" width="17.6" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="ŷ|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="123.7" y="174.2">ŷ</text>
+        <rect x="114.9" y="173.2" width="17.6" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="ŷ|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="123.7" y="186.2">ŷ</text>
       </g>
-      <text x="133.5" y="174.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
-      <text x="159.9" y="174.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₂</text>
-      <text x="173.0" y="174.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
+      <text x="134.5" y="186.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
+      <text x="160.9" y="186.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₂</text>
+      <text x="174.0" y="186.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
     </g>
-    <text x="150.0" y="184.0" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
-    <line x1="150.0" y1="149.5" x2="150.0" y2="155.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-ry46n)"></line>
+    <text x="150.0" y="198.5" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
+    <line x1="150.0" y1="161.5" x2="150.0" y2="167.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-ry46n)"></line>
     <g id="net-graph-pair-ry46n-s10">
       <g id="ry46n-t21" data-sym="X" data-dims="141,2" data-showdims="on">
-        <rect x="435.2" y="7.3" width="31.6" height="33.4" fill="#F4CCCC" stroke="#E06666" stroke-width="1.3" rx="5.2"></rect>
-        <text font-size="13" data-sl="X|13" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="451" y="22.6">X</text>
-        <text class="tk-sub" font-size="6.2" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="451" y="34.2">&lt;141,2&gt;</text>
+        <rect x="435.2" y="0.6" width="31.6" height="33.4" fill="#F4CCCC" stroke="#E06666" stroke-width="1.3" rx="5.2"></rect>
+        <text font-size="13" data-sl="X|13" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="451" y="15.9">X</text>
+        <text class="tk-sub" font-size="6.2" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="451" y="27.5">&lt;141,2&gt;</text>
       </g>
     </g>
-    <rect x="388.0" y="42.5" width="124.0" height="31.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
+    <rect x="388.0" y="42.5" width="124.0" height="35.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
     <g id="net-graph-pair-ry46n-s11">
       <g id="ry46n-t22" data-sym="Z_1">
         <rect x="393.2" y="47.2" width="20.8" height="19.3" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.1" rx="4.4"></rect>
@@ -28883,102 +28894,102 @@ L 380.16 154.88
         <text font-size="11" data-sl="b_1|11" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="495.8" y="60.2">b<tspan font-size="6.8" dy="3.1">1</tspan></text>
       </g>
     </g>
-    <line x1="450.0" y1="35.5" x2="450.0" y2="41.5" stroke="#E06666" stroke-width="1.3" marker-end="url(#ahE06666-ry46n)"></line>
+    <line x1="450.0" y1="34.5" x2="450.0" y2="41.5" stroke="#E06666" stroke-width="1.3" marker-end="url(#ahE06666-ry46n)"></line>
     <g id="net-graph-pair-ry46n-s12" data-sym="Ω_1" data-dims="2,2" data-showdims="on">
-      <rect x="337.4" y="43.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
-      <text x="347.9" y="56.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_1|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">1</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="347.9" y="66.6">&lt;2,2&gt;</text>
+      <rect x="337.4" y="45.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
+      <text x="347.9" y="58.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_1|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">1</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="347.9" y="68.6">&lt;2,2&gt;</text>
     </g>
     <g id="net-graph-pair-ry46n-s13" data-sym="b_1" data-dims="1,2" data-showdims="on">
-      <rect x="541.4" y="43.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
-      <text x="551.9" y="56.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_1|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">1</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="551.9" y="66.6">&lt;1,2&gt;</text>
+      <rect x="541.4" y="45.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
+      <text x="551.9" y="58.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_1|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">1</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="551.9" y="68.6">&lt;1,2&gt;</text>
     </g>
-    <rect x="388.0" y="80.5" width="124.0" height="31.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
+    <rect x="388.0" y="84.5" width="124.0" height="35.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
     <g id="net-graph-pair-ry46n-s14">
       <g id="ry46n-t26" data-sym="A_1">
-        <rect x="413" y="85.2" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="423.4" y="98.2">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
+        <rect x="413" y="89.2" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="423.4" y="102.2">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
       </g>
-      <text x="436.8" y="98.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
-      <text x="463.2" y="98.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₁</text>
-      <text x="476.3" y="98.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
+      <text x="436.8" y="102.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
+      <text x="463.2" y="102.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₁</text>
+      <text x="476.3" y="102.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
     </g>
-    <text x="450.0" y="108.0" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 2&gt;</text>
-    <line x1="450.0" y1="73.5" x2="450.0" y2="79.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-ry46n)"></line>
-    <rect x="388.0" y="118.5" width="124.0" height="31.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
+    <text x="450.0" y="114.5" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 2&gt;</text>
+    <line x1="450.0" y1="77.5" x2="450.0" y2="83.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-ry46n)"></line>
+    <rect x="388.0" y="126.5" width="124.0" height="35.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
     <g id="net-graph-pair-ry46n-s15">
       <g id="ry46n-t27" data-sym="Z_2">
-        <rect x="389.9" y="123.2" width="20.8" height="19.3" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="Z_2|11" fill="#674EA7" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="400.3" y="136.2">Z<tspan font-size="6.8" dy="3.1">2</tspan></text>
+        <rect x="389.9" y="131.2" width="20.8" height="19.3" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="Z_2|11" fill="#674EA7" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="400.3" y="144.2">Z<tspan font-size="6.8" dy="3.1">2</tspan></text>
       </g>
-      <text x="413.8" y="136.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">=</text>
+      <text x="413.8" y="144.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">=</text>
       <g id="ry46n-t28" data-sym="A_1">
-        <rect x="422.9" y="121.5" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="433.3" y="134.5">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
+        <rect x="422.9" y="129.5" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="433.3" y="142.5">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
       </g>
       <g id="ry46n-t29" data-sym="Ω_2^T">
-        <rect x="451.1" y="121.5" width="23.4" height="19.3" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="Ω_2^T|11" fill="#1155CC" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="462.8" y="134.5">Ω<tspan font-size="6.8" dy="3.1">2</tspan><tspan font-size="6.8" dx="-4" dy="-8">T</tspan></text>
+        <rect x="451.1" y="129.5" width="23.4" height="19.3" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="Ω_2^T|11" fill="#1155CC" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="462.8" y="142.5">Ω<tspan font-size="6.8" dy="3.1">2</tspan><tspan font-size="6.8" dx="-4" dy="-8">T</tspan></text>
       </g>
-      <text x="479.6" y="136.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">+</text>
+      <text x="479.6" y="144.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">+</text>
       <g id="ry46n-t30" data-sym="b_2">
-        <rect x="488.7" y="123.2" width="20.8" height="19.3" fill="#CCCCCC" stroke="#666666" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="b_2|11" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="499.1" y="136.2">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
+        <rect x="488.7" y="131.2" width="20.8" height="19.3" fill="#CCCCCC" stroke="#666666" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="b_2|11" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="499.1" y="144.2">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
       </g>
     </g>
-    <text x="450.0" y="148.0" font-size="5.5" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
-    <line x1="450.0" y1="111.5" x2="450.0" y2="117.5" stroke="#DCB439" stroke-width="1.3" marker-end="url(#ahDCB439-ry46n)"></line>
+    <text x="450.0" y="158.5" font-size="5.5" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
+    <line x1="450.0" y1="119.5" x2="450.0" y2="125.5" stroke="#DCB439" stroke-width="1.3" marker-end="url(#ahDCB439-ry46n)"></line>
     <g id="net-graph-pair-ry46n-s16" data-sym="Ω_2" data-dims="1,2" data-showdims="on">
-      <rect x="337.4" y="119.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
-      <text x="347.9" y="132.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_2|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">2</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="347.9" y="142.6">&lt;1,2&gt;</text>
+      <rect x="337.4" y="129.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
+      <text x="347.9" y="142.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_2|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">2</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="347.9" y="152.6">&lt;1,2&gt;</text>
     </g>
     <g id="net-graph-pair-ry46n-s17" data-sym="b_2" data-dims="1,1" data-showdims="on">
-      <rect x="541.4" y="119.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
-      <text x="551.9" y="132.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_2|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="551.9" y="142.6">&lt;1,1&gt;</text>
+      <rect x="541.4" y="129.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
+      <text x="551.9" y="142.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_2|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="551.9" y="152.6">&lt;1,1&gt;</text>
     </g>
-    <rect x="388.0" y="156.5" width="124.0" height="31.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
+    <rect x="388.0" y="168.5" width="124.0" height="35.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
     <g id="net-graph-pair-ry46n-s18">
       <g id="ry46n-t31" data-sym="ŷ">
-        <rect x="414.8" y="161.2" width="17.6" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="ŷ|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="423.6" y="174.2">ŷ</text>
+        <rect x="414.8" y="173.2" width="17.6" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="ŷ|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="423.6" y="186.2">ŷ</text>
       </g>
-      <text x="433.5" y="174.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
-      <text x="459.9" y="174.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₂</text>
-      <text x="473.0" y="174.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
+      <text x="434.4" y="186.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
+      <text x="460.8" y="186.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₂</text>
+      <text x="473.9" y="186.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
     </g>
-    <text x="450.0" y="184.0" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
-    <line x1="450.0" y1="149.5" x2="450.0" y2="155.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-ry46n)"></line>
-    <rect x="388.0" y="194.5" width="124.0" height="31.0" rx="5.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"></rect>
+    <text x="450.0" y="198.5" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
+    <line x1="450.0" y1="161.5" x2="450.0" y2="167.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-ry46n)"></line>
+    <rect x="388.0" y="210.5" width="124.0" height="35.0" rx="5.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"></rect>
     <g id="net-graph-pair-ry46n-s19">
       <g id="ry46n-t32" data-sym="ℒ">
-        <rect x="401.5" y="199.2" width="20.9" height="19.3" fill="#F4CCCC" stroke="#E06666" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="ℒ|11" fill="#CC0000" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="411.9" y="212.2">ℒ</text>
+        <rect x="401.5" y="215.2" width="20.9" height="19.3" fill="#F4CCCC" stroke="#E06666" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="ℒ|11" fill="#CC0000" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="411.9" y="228.2">ℒ</text>
       </g>
-      <text x="420.4" y="212.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= BCE(</text>
-      <text x="459.9" y="212.0" font-size="11.0" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">ŷ</text>
-      <text x="466.4" y="212.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">,</text>
-      <text x="479.6" y="212.0" font-size="11.0" fill="#6AA84F" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">y</text>
-      <text x="486.2" y="212.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
+      <text x="424.3" y="228.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= BCE(</text>
+      <text x="463.8" y="228.0" font-size="11.0" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">ŷ</text>
+      <text x="470.3" y="228.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">,</text>
+      <text x="483.5" y="228.0" font-size="11.0" fill="#6AA84F" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">y</text>
+      <text x="490.1" y="228.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
     </g>
-    <text x="450.0" y="222.0" font-size="5.5" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;1&gt;</text>
-    <line x1="450.0" y1="187.5" x2="450.0" y2="193.5" stroke="#DCB439" stroke-width="1.3" marker-end="url(#ahDCB439-ry46n)"></line>
+    <text x="450.0" y="240.5" font-size="5.5" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;1&gt;</text>
+    <line x1="450.0" y1="203.5" x2="450.0" y2="209.5" stroke="#DCB439" stroke-width="1.3" marker-end="url(#ahDCB439-ry46n)"></line>
     <g id="net-graph-pair-ry46n-s20" data-sym="y" data-dims="141,1" data-showdims="on">
-      <rect x="538.5" y="195.8" width="27" height="28.3" rx="4.4" fill="#D9EAD3" stroke="#93C47D" stroke-width="1.1"></rect>
-      <text x="552" y="208.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="y|11" fill="#38761D">y</text>
-      <text class="tk-sub" font-size="5.3" fill="#38761D" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="552" y="218.6">&lt;141,1&gt;</text>
+      <rect x="538.5" y="213.8" width="27" height="28.3" rx="4.4" fill="#D9EAD3" stroke="#93C47D" stroke-width="1.1"></rect>
+      <text x="552" y="226.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="y|11" fill="#38761D">y</text>
+      <text class="tk-sub" font-size="5.3" fill="#38761D" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="552" y="236.6">&lt;141,1&gt;</text>
     </g>
-    <line x1="58.6" y1="58" x2="87.0" y2="58.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-ry46n)" data-a="net-graph-pair-ry46n-s3"></line>
-    <line x1="241.5" y1="58" x2="213.0" y2="58.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-ry46n)" data-a="net-graph-pair-ry46n-s4"></line>
-    <line x1="58.6" y1="134" x2="87.0" y2="134.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-ry46n)" data-a="net-graph-pair-ry46n-s7"></line>
-    <line x1="241.5" y1="134" x2="213.0" y2="134.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-ry46n)" data-a="net-graph-pair-ry46n-s8"></line>
-    <line x1="358.6" y1="58" x2="387.0" y2="58.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-ry46n)" data-a="net-graph-pair-ry46n-s12"></line>
-    <line x1="541.5" y1="58" x2="513.0" y2="58.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-ry46n)" data-a="net-graph-pair-ry46n-s13"></line>
-    <line x1="358.6" y1="134" x2="387.0" y2="134.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-ry46n)" data-a="net-graph-pair-ry46n-s16"></line>
-    <line x1="541.5" y1="134" x2="513.0" y2="134.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-ry46n)" data-a="net-graph-pair-ry46n-s17"></line>
-    <line x1="538.6" y1="210" x2="513.0" y2="210.0" stroke="#93C47D" stroke-width="1.1" marker-end="url(#ah93C47D-ry46n)" data-a="net-graph-pair-ry46n-s20"></line>
+    <line x1="58.6" y1="60.0" x2="87.0" y2="60.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-ry46n)" data-a="net-graph-pair-ry46n-s3"></line>
+    <line x1="241.5" y1="60.0" x2="213.0" y2="60.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-ry46n)" data-a="net-graph-pair-ry46n-s4"></line>
+    <line x1="58.6" y1="144.0" x2="87.0" y2="144.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-ry46n)" data-a="net-graph-pair-ry46n-s7"></line>
+    <line x1="241.5" y1="144.0" x2="213.0" y2="144.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-ry46n)" data-a="net-graph-pair-ry46n-s8"></line>
+    <line x1="358.6" y1="60.0" x2="387.0" y2="60.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-ry46n)" data-a="net-graph-pair-ry46n-s12"></line>
+    <line x1="541.5" y1="60.0" x2="513.0" y2="60.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-ry46n)" data-a="net-graph-pair-ry46n-s13"></line>
+    <line x1="358.6" y1="144.0" x2="387.0" y2="144.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-ry46n)" data-a="net-graph-pair-ry46n-s16"></line>
+    <line x1="541.5" y1="144.0" x2="513.0" y2="144.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-ry46n)" data-a="net-graph-pair-ry46n-s17"></line>
+    <line x1="538.6" y1="228.0" x2="513.0" y2="228.0" stroke="#93C47D" stroke-width="1.1" marker-end="url(#ah93C47D-ry46n)" data-a="net-graph-pair-ry46n-s20"></line>
   </svg>
   
   
@@ -28989,7 +29000,7 @@ L 380.16 154.88
 <section class="page" id="lec-nested" data-view="slides workbook" data-topic="nested" style="--gap: 22pt;">
   <h2 data-b="sr3fx">Representing Neural Networks</h2>
   <p data-b="ew1kz">From the <b class="def">computation graph</b>, we can also represent our <b class="ex">neural network</b> as a single large <b class="name"><u class="fill">nested equation</u></b>.</p>
-  <svg class="draw" viewBox="0 0 300 240" role="img" aria-label="A column of operation blocks from X at the top through Z1 = X Ω1ᵀ + b1, A1 = σ(Z1), Z2 = A1 Ω2ᵀ + b2 and ŷ = σ(Z2) to L = BCE(ŷ, y) at the bottom, each with its shape inside. Ω1 and Ω2 feed in from the left, b1, b2 and the labels y from the right" style="width: 300pt" data-align="left" data-b="uyhb7">
+  <svg class="draw" viewBox="0 0 300 260.0" role="img" aria-label="A column of operation blocks from X at the top through Z1 = X Ω1ᵀ + b1, A1 = σ(Z1), Z2 = A1 Ω2ᵀ + b2 and ŷ = σ(Z2) to L = BCE(ŷ, y) at the bottom, each with its shape inside. Ω1 and Ω2 feed in from the left, b1, b2 and the labels y from the right" style="width: 300pt" data-align="left" data-b="uyhb7">
     <defs>
       <marker id="ah666666-uyhb7" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
         <path d="M0 0 L10 5 L0 10 z" fill="#666666"></path>
@@ -29012,12 +29023,12 @@ L 380.16 154.88
     </defs>
     <g id="net-graph-uyhb7-s1">
       <g id="uyhb7-t6" data-sym="X" data-dims="141,2" data-showdims="on">
-        <rect x="133.9" y="7" width="31.6" height="33.4" fill="#F4CCCC" stroke="#E06666" stroke-width="1.3" rx="5.2"></rect>
-        <text font-size="13" data-sl="X|13" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="149.7" y="22.3">X</text>
-        <text class="tk-sub" font-size="6.2" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="149.7" y="33.9">&lt;141,2&gt;</text>
+        <rect x="133.9" y="0.6" width="31.6" height="33.4" fill="#F4CCCC" stroke="#E06666" stroke-width="1.3" rx="5.2"></rect>
+        <text font-size="13" data-sl="X|13" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="149.7" y="15.9">X</text>
+        <text class="tk-sub" font-size="6.2" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="149.7" y="27.5">&lt;141,2&gt;</text>
       </g>
     </g>
-    <rect x="88.0" y="42.5" width="124.0" height="31.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
+    <rect x="88.0" y="42.5" width="124.0" height="35.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
     <g id="net-graph-uyhb7-s2">
       <g id="uyhb7-t7" data-sym="Z_1">
         <rect x="93.5" y="48.6" width="20.8" height="19.3" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.1" rx="4.4"></rect>
@@ -29038,99 +29049,99 @@ L 380.16 154.88
         <text font-size="11" data-sl="b_1|11" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="196" y="59.8">b<tspan font-size="6.8" dy="3.1">1</tspan></text>
       </g>
     </g>
-    <text x="150.0" y="72.0" font-size="5.5" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 2&gt;</text>
-    <line x1="150.0" y1="35.5" x2="150.0" y2="41.5" stroke="#E06666" stroke-width="1.3" marker-end="url(#ahE06666-uyhb7)"></line>
+    <text x="150.0" y="74.5" font-size="5.5" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 2&gt;</text>
+    <line x1="150.0" y1="34.5" x2="150.0" y2="41.5" stroke="#E06666" stroke-width="1.3" marker-end="url(#ahE06666-uyhb7)"></line>
     <g id="net-graph-uyhb7-s3" data-sym="Ω_1" data-dims="2,2" data-showdims="on">
-      <rect x="37.4" y="43.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
-      <text x="48" y="56.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_1|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">1</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="48" y="66.6">&lt;2,2&gt;</text>
+      <rect x="37.4" y="45.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
+      <text x="48" y="58.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_1|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">1</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="48" y="68.6">&lt;2,2&gt;</text>
     </g>
     <g id="net-graph-uyhb7-s4" data-sym="b_1" data-dims="1,2" data-showdims="on">
-      <rect x="241.4" y="43.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
-      <text x="252" y="56.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_1|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">1</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="252" y="66.6">&lt;1,2&gt;</text>
+      <rect x="241.4" y="45.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
+      <text x="252" y="58.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_1|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">1</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="252" y="68.6">&lt;1,2&gt;</text>
     </g>
-    <rect x="88.0" y="80.5" width="124.0" height="31.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
+    <rect x="88.0" y="84.5" width="124.0" height="35.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
     <g id="net-graph-uyhb7-s5">
       <g id="uyhb7-t11" data-sym="A_1">
-        <rect x="113.2" y="86.6" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="123.6" y="99.6">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
+        <rect x="113.2" y="90.6" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="123.6" y="103.6">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
       </g>
-      <text x="136.9" y="98.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
-      <text x="163.1" y="98.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₁</text>
-      <text x="176.3" y="98.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
+      <text x="136.9" y="102.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
+      <text x="163.1" y="102.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₁</text>
+      <text x="176.3" y="102.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
     </g>
-    <text x="150.0" y="108.0" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 2&gt;</text>
-    <line x1="150.0" y1="73.5" x2="150.0" y2="79.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-uyhb7)"></line>
-    <rect x="88.0" y="118.5" width="124.0" height="31.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
+    <text x="150.0" y="114.5" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 2&gt;</text>
+    <line x1="150.0" y1="77.5" x2="150.0" y2="83.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-uyhb7)"></line>
+    <rect x="88.0" y="126.5" width="124.0" height="35.0" rx="5.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.4"></rect>
     <g id="net-graph-uyhb7-s6">
       <g id="uyhb7-t12" data-sym="Z_2">
-        <rect x="90.2" y="124.6" width="20.8" height="19.3" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="Z_2|11" fill="#674EA7" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="100.6" y="137.6">Z<tspan font-size="6.8" dy="3.1">2</tspan></text>
+        <rect x="90.2" y="132.6" width="20.8" height="19.3" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="Z_2|11" fill="#674EA7" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="100.6" y="145.6">Z<tspan font-size="6.8" dy="3.1">2</tspan></text>
       </g>
-      <text x="113.8" y="136.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">=</text>
+      <text x="113.8" y="144.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">=</text>
       <g id="uyhb7-t13" data-sym="A_1">
-        <rect x="123.1" y="124.6" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="133.5" y="137.6">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
+        <rect x="123.1" y="132.6" width="20.8" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="A_1|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="133.5" y="145.6">A<tspan font-size="6.8" dy="3.1">1</tspan></text>
       </g>
       <g id="uyhb7-t14" data-sym="Ω_2^T">
-        <rect x="150.9" y="122.8" width="24.3" height="19.3" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="Ω_2^T|11" fill="#1155CC" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="163.1" y="135.8">Ω<tspan font-size="6.8" dy="3.1">2</tspan><tspan font-size="6.8" dx="-4" dy="-8">T</tspan></text>
+        <rect x="150.9" y="130.8" width="24.3" height="19.3" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="Ω_2^T|11" fill="#1155CC" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="163.1" y="143.8">Ω<tspan font-size="6.8" dy="3.1">2</tspan><tspan font-size="6.8" dx="-4" dy="-8">T</tspan></text>
       </g>
-      <text x="179.6" y="136.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">+</text>
+      <text x="179.6" y="144.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">+</text>
       <g id="uyhb7-t15" data-sym="b_2">
-        <rect x="188.8" y="122.8" width="20.8" height="19.3" fill="#CCCCCC" stroke="#666666" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="b_2|11" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="199.2" y="135.8">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
+        <rect x="188.8" y="130.8" width="20.8" height="19.3" fill="#CCCCCC" stroke="#666666" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="b_2|11" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="199.2" y="143.8">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
       </g>
     </g>
-    <text x="150.0" y="148.0" font-size="5.5" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
-    <line x1="150.0" y1="111.5" x2="150.0" y2="117.5" stroke="#DCB439" stroke-width="1.3" marker-end="url(#ahDCB439-uyhb7)"></line>
+    <text x="150.0" y="158.5" font-size="5.5" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
+    <line x1="150.0" y1="119.5" x2="150.0" y2="125.5" stroke="#DCB439" stroke-width="1.3" marker-end="url(#ahDCB439-uyhb7)"></line>
     <g id="net-graph-uyhb7-s7" data-sym="Ω_2" data-dims="1,2" data-showdims="on">
-      <rect x="37.4" y="119.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
-      <text x="48" y="132.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_2|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">2</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="48" y="142.6">&lt;1,2&gt;</text>
+      <rect x="37.4" y="129.8" width="21.1" height="28.3" rx="4.4" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.1"></rect>
+      <text x="48" y="142.8" font-size="11.0" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="Ω_2|11" fill="#1155CC">Ω<tspan font-size="6.8" dy="3.1">2</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#1155CC" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="48" y="152.6">&lt;1,2&gt;</text>
     </g>
     <g id="net-graph-uyhb7-s8" data-sym="b_2" data-dims="1,1" data-showdims="on">
-      <rect x="241.4" y="119.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
-      <text x="252" y="132.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_2|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
-      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="252" y="142.6">&lt;1,1&gt;</text>
+      <rect x="241.4" y="129.8" width="21.1" height="28.3" rx="4.4" fill="#CCCCCC" stroke="#666666" stroke-width="1.1"></rect>
+      <text x="252" y="142.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="b_2|11" fill="#666666">b<tspan font-size="6.8" dy="3.1">2</tspan></text>
+      <text class="tk-sub" font-size="5.3" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="252" y="152.6">&lt;1,1&gt;</text>
     </g>
-    <rect x="88.0" y="156.5" width="124.0" height="31.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
+    <rect x="88.0" y="168.5" width="124.0" height="35.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
     <g id="net-graph-uyhb7-s9">
       <g id="uyhb7-t16" data-sym="ŷ">
-        <rect x="115.2" y="160.8" width="17.6" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="ŷ|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="124" y="173.8">ŷ</text>
+        <rect x="115.2" y="172.8" width="17.6" height="19.3" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="ŷ|11" fill="#B8920F" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="124" y="185.8">ŷ</text>
       </g>
-      <text x="133.6" y="174.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
-      <text x="159.9" y="174.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₂</text>
-      <text x="173.0" y="174.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
+      <text x="134.8" y="186.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= σ(</text>
+      <text x="161.1" y="186.0" font-size="11.0" fill="#8E7CC3" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Z₂</text>
+      <text x="174.2" y="186.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
     </g>
-    <text x="150.0" y="184.0" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
-    <line x1="150.0" y1="149.5" x2="150.0" y2="155.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-uyhb7)"></line>
-    <rect x="88.0" y="194.5" width="124.0" height="31.0" rx="5.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"></rect>
+    <text x="150.0" y="198.5" font-size="5.5" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;141, 1&gt;</text>
+    <line x1="150.0" y1="161.5" x2="150.0" y2="167.5" stroke="#8E7CC3" stroke-width="1.3" marker-end="url(#ah8E7CC3-uyhb7)"></line>
+    <rect x="88.0" y="210.5" width="124.0" height="35.0" rx="5.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"></rect>
     <g id="net-graph-uyhb7-s10">
       <g id="uyhb7-t17" data-sym="ℒ">
-        <rect x="102.6" y="198.8" width="20.1" height="19.3" fill="#F4CCCC" stroke="#E06666" stroke-width="1.1" rx="4.4"></rect>
-        <text font-size="11" data-sl="ℒ|11" fill="#CC0000" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="112.6" y="211.8">ℒ</text>
+        <rect x="102.6" y="214.8" width="20.1" height="19.3" fill="#F4CCCC" stroke="#E06666" stroke-width="1.1" rx="4.4"></rect>
+        <text font-size="11" data-sl="ℒ|11" fill="#CC0000" font-family="'AI2AI Omega', Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" x="112.6" y="227.8">ℒ</text>
       </g>
-      <text x="120.4" y="212.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= BCE(</text>
-      <text x="159.9" y="212.0" font-size="11.0" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">ŷ</text>
-      <text x="166.4" y="212.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">,</text>
-      <text x="179.6" y="212.0" font-size="11.0" fill="#6AA84F" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">y</text>
-      <text x="186.2" y="212.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
+      <text x="124.9" y="228.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">= BCE(</text>
+      <text x="164.4" y="228.0" font-size="11.0" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">ŷ</text>
+      <text x="170.9" y="228.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">,</text>
+      <text x="184.1" y="228.0" font-size="11.0" fill="#6AA84F" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">y</text>
+      <text x="190.7" y="228.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">)</text>
     </g>
-    <text x="150.0" y="222.0" font-size="5.5" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;1&gt;</text>
-    <line x1="150.0" y1="187.5" x2="150.0" y2="193.5" stroke="#DCB439" stroke-width="1.3" marker-end="url(#ahDCB439-uyhb7)"></line>
+    <text x="150.0" y="240.5" font-size="5.5" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">&lt;1&gt;</text>
+    <line x1="150.0" y1="203.5" x2="150.0" y2="209.5" stroke="#DCB439" stroke-width="1.3" marker-end="url(#ahDCB439-uyhb7)"></line>
     <g id="net-graph-uyhb7-s11" data-sym="y" data-dims="141,1" data-showdims="on">
-      <rect x="238.5" y="195.8" width="27" height="28.3" rx="4.4" fill="#D9EAD3" stroke="#93C47D" stroke-width="1.1"></rect>
-      <text x="252" y="208.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="y|11" fill="#38761D">y</text>
-      <text class="tk-sub" font-size="5.3" fill="#38761D" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="252" y="218.6">&lt;141,1&gt;</text>
+      <rect x="238.5" y="213.8" width="27" height="28.3" rx="4.4" fill="#D9EAD3" stroke="#93C47D" stroke-width="1.1"></rect>
+      <text x="252" y="226.8" font-size="11.0" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold" data-sl="y|11" fill="#38761D">y</text>
+      <text class="tk-sub" font-size="5.3" fill="#38761D" font-family="Consolas, 'Inconsolata LGC', monospace" font-weight="bold" text-anchor="middle" data-auto="" x="252" y="236.6">&lt;141,1&gt;</text>
     </g>
-    <line x1="58.7" y1="58" x2="87.0" y2="58.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-uyhb7)" data-a="net-graph-uyhb7-s3"></line>
-    <line x1="241.4" y1="58" x2="213.0" y2="58.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-uyhb7)" data-a="net-graph-uyhb7-s4"></line>
-    <line x1="58.7" y1="134" x2="87.0" y2="134.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-uyhb7)" data-a="net-graph-uyhb7-s7"></line>
-    <line x1="241.4" y1="134" x2="213.0" y2="134.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-uyhb7)" data-a="net-graph-uyhb7-s8"></line>
-    <line x1="238.5" y1="210" x2="213.0" y2="210.0" stroke="#93C47D" stroke-width="1.1" marker-end="url(#ah93C47D-uyhb7)" data-a="net-graph-uyhb7-s11"></line>
+    <line x1="58.7" y1="60.0" x2="87.0" y2="60.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-uyhb7)" data-a="net-graph-uyhb7-s3"></line>
+    <line x1="241.4" y1="60.0" x2="213.0" y2="60.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-uyhb7)" data-a="net-graph-uyhb7-s4"></line>
+    <line x1="58.7" y1="144.0" x2="87.0" y2="144.0" stroke="#6D9EEB" stroke-width="1.1" marker-end="url(#ah6D9EEB-uyhb7)" data-a="net-graph-uyhb7-s7"></line>
+    <line x1="241.4" y1="144.0" x2="213.0" y2="144.0" stroke="#666666" stroke-width="1.1" marker-end="url(#ah666666-uyhb7)" data-a="net-graph-uyhb7-s8"></line>
+    <line x1="238.5" y1="228.0" x2="213.0" y2="228.0" stroke="#93C47D" stroke-width="1.1" marker-end="url(#ah93C47D-uyhb7)" data-a="net-graph-uyhb7-s11"></line>
   </svg>
   <p data-b="hg41w">This is <b class="def">critical for training</b> our <b class="ex">neural networks</b> (next class)</p>
 <div class="foot" data-rt=""><span>Feed-Forward Networks · Activation Functions</span><span>22</span></div></section>

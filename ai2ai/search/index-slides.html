@@ -148,7 +148,7 @@ span.num { font-family: var(--font-mono); color: var(--gray-text); font-weight: 
 [data-align="center"] { text-align: center; }   /* centred block: text, headings, an equation (its number moves with it) */
 ul[data-align="center"], ol[data-align="center"] { list-style-position: inside; padding-left: 0; }   /* Consolas in running text: numbers and technical bits (no box, unlike code) */
 /* every question is an old exam question (Eric, 2026-10-28): the diagrams' red, soft fill and a darker border */
-.qc { font-size: 12pt; line-height: 1.3; background: #F4CCCC; border: 1.2pt solid #E06666; border-radius: 4px; padding: 7pt 10pt; }
+.qc { font-size: 12pt; line-height: 1.3; background: #FFFFFF; border: 2.4pt solid var(--red-text); border-radius: 4px; padding: 7pt 10pt; }
 .qc > b:first-child { color: var(--navy); }
 .qc details { margin-top: 5pt; } .qc summary { cursor: pointer; color: var(--navy); font-weight: 700; }
 .qc details p { margin-top: 4pt; }
@@ -296,6 +296,7 @@ b-out pre { margin: 0; padding: 4pt 7pt; font-family: var(--font-mono); font-siz
   .print-only { display: block; }
   .book { display: block; padding: 0; }
   .page { border: 0; zoom: 1; break-after: page; }
+  .book[data-view="workbook"] .page { zoom: .72; break-after: auto; break-inside: avoid; }   /* the sheet at 612pt, as the PDF */
   b-fig.live-on > svg:not(.live) { display: block; }
   b-fig.live-on > svg.live, .live-bar { display: none !important; }
   a { color: inherit; text-decoration: none; }
@@ -356,15 +357,15 @@ b-fig .crop { display: block; }
 .book[data-view="workbook"] [data-view]:not([data-view~="workbook"]) { display: none !important; }
 .book[data-view="reading"] aside.qc:not([data-view~="reading"]) { display: none !important; }   /* questions belong to the lecture and the workbook */
 .book:is([data-view="slides"], [data-view="workbook"]) .aside:not([data-view]), .book:is([data-view="slides"], [data-view="workbook"]) .qc .ans, .book:is([data-view="slides"], [data-view="workbook"]) .qc details, .book:is([data-view="slides"], [data-view="workbook"]) b-answers:not([data-view]) { display: none !important; }
-.page { --fs: 16pt; } .book[data-view="slides"] .page { font-size: 18pt; line-height: 1.25; --fs: 18pt; }
+.page { --fs: 16pt; } .book:is([data-view="slides"], [data-view="workbook"]) .page { font-size: 18pt; line-height: 1.25; --fs: 18pt; }
 /* Lecture-only fitting aids for pages that run long at the bigger type: smaller figures, slightly tighter text */
-.book[data-view="slides"] b-fig.s-sm:not([style*="width"]) { width: 72%; align-self: center; }
-.book[data-view="slides"] b-fig.s-xs:not([style*="width"]) { width: 58%; align-self: center; }
-.book[data-view="slides"] .page.s-tight { font-size: 16.5pt; --fs: 16.5pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-fig.s-sm:not([style*="width"]) { width: 72%; align-self: center; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-fig.s-xs:not([style*="width"]) { width: 58%; align-self: center; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.s-tight { font-size: 16.5pt; --fs: 16.5pt; }
 /* code on slides (Eric, 2026-10-29): 12pt, about two-thirds of the 18pt slide text (it was the Reading's 9.4pt);
    tight slides get 11pt. Code that doesn't fit scrolls (both ways) instead of being cut off or shrunk: see the end. */
-.book[data-view="slides"] b-code, .book[data-view="slides"] b-out pre { font-size: 12pt; }
-.book[data-view="slides"] .page.s-tight b-code, .book[data-view="slides"] .page.s-tight b-out pre { font-size: 11pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code, .book:is([data-view="slides"], [data-view="workbook"]) b-out pre { font-size: 12pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.s-tight b-code, .book:is([data-view="slides"], [data-view="workbook"]) .page.s-tight b-out pre { font-size: 11pt; }
 u.fill { text-decoration: none; }
 .book:is([data-view="slides"], [data-view="workbook"]) u.fill { color: transparent; border-bottom: 1pt solid var(--ink); }
 .book:is([data-view="slides"], [data-view="workbook"]) u.fill * { color: transparent !important; }
@@ -377,32 +378,32 @@ u.fill.blank { display: inline-block; vertical-align: baseline; }
 .book:is([data-view="slides"], [data-view="workbook"]) u.fill:not(b-code u.fill, b-out u.fill, :is(td, th) u.fill) { white-space: nowrap; }
 /* a code blank filled in by hand in the Lecture (Book.fillBlank): the writing in place of the answer, underlined green,
    or red when it isn't the answer */
-.book[data-view="slides"] b-code u.fill.filled { color: var(--navy) !important; border-bottom: 2pt solid #38761D; }
-.book[data-view="slides"] b-code u.fill.filled.wrong { border-bottom-color: #CC0000; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.filled { color: var(--navy) !important; border-bottom: 2pt solid #38761D; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.filled.wrong { border-bottom-color: #CC0000; }
 /* an edited cell out of editing (book.js close): the edited code as code; a tap on it opens the editor again */
 b-code.run-view { cursor: text; }
 /* colours on code written in a Lecture (book.js eaiCodeColors): a pen's colour on the letters (as .cc), the highlighter's
    box (as marks); .eai-cc is the box laid over an opened editor that draws its text with them */
 .eai-cc { position: absolute; pointer-events: none; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; margin: 0; box-sizing: border-box; border-style: solid; border-color: transparent; background: none; }
-.eai-cc .t-blue, b-code.run-view .t-blue, b-code.run-view .t-blue *, .book[data-view="slides"] b-code u.fill.pen-blue { color: #1155CC !important; font-weight: 700; }
-.eai-cc .t-red, b-code.run-view .t-red, b-code.run-view .t-red *, .book[data-view="slides"] b-code u.fill.pen-red { color: #CC0000 !important; font-weight: 700; }
-.eai-cc .t-green, b-code.run-view .t-green, b-code.run-view .t-green *, .book[data-view="slides"] b-code u.fill.pen-green { color: #38761D !important; font-weight: 700; }
-.eai-cc .t-purple, b-code.run-view .t-purple, b-code.run-view .t-purple *, .book[data-view="slides"] b-code u.fill.pen-purple { color: #674EA7 !important; font-weight: 700; }
-.eai-cc .t-gold, b-code.run-view .t-gold, b-code.run-view .t-gold *, .book[data-view="slides"] b-code u.fill.pen-gold { color: #DCB439 !important; font-weight: 700; }
-.book[data-view="slides"] b-code u.fill[class*="pen-"] * { color: inherit !important; }   /* a picked colour over the code's own */
-.eai-cc .h-gold, b-code.run-view .h-gold, .book[data-view="slides"] b-code u.fill.hl-gold { background: #fff2cc; box-shadow: 0 0 0 1px #ffd966; border-radius: 2px; }
+.eai-cc .t-blue, b-code.run-view .t-blue, b-code.run-view .t-blue *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-blue { color: #1155CC !important; font-weight: 700; }
+.eai-cc .t-red, b-code.run-view .t-red, b-code.run-view .t-red *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-red { color: #CC0000 !important; font-weight: 700; }
+.eai-cc .t-green, b-code.run-view .t-green, b-code.run-view .t-green *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-green { color: #38761D !important; font-weight: 700; }
+.eai-cc .t-purple, b-code.run-view .t-purple, b-code.run-view .t-purple *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-purple { color: #674EA7 !important; font-weight: 700; }
+.eai-cc .t-gold, b-code.run-view .t-gold, b-code.run-view .t-gold *, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.pen-gold { color: #DCB439 !important; font-weight: 700; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill[class*="pen-"] * { color: inherit !important; }   /* a picked colour over the code's own */
+.eai-cc .h-gold, b-code.run-view .h-gold, .book:is([data-view="slides"], [data-view="workbook"]) b-code u.fill.hl-gold { background: #fff2cc; box-shadow: 0 0 0 1px #ffd966; border-radius: 2px; }
 /* Blanks are 20% larger than the text around them in the Lecture, so the space they keep fits handwriting
    (Eric, 2026-11-03: "my handwriting is larger than the text size we use"). Not in the Workbook, where students reveal the
    text instead (Eric, same day), and not in code, where columns must line up. */
-.book[data-view="slides"] u.fill:not(b-code u.fill, b-out u.fill) { font-size: 1.2em; }
-.book[data-view="slides"] u.fill u.fill { font-size: 1em; }
+.book:is([data-view="slides"], [data-view="workbook"]) u.fill:not(b-code u.fill, b-out u.fill) { font-size: 1.2em; }
+.book:is([data-view="slides"], [data-view="workbook"]) u.fill u.fill { font-size: 1em; }
 /* in a table the text is smaller than the slide's, so a blank there is as large as a blank in the text around it
    (Eric, 2026-11-08: "fills in a table are also enlarged") */
-.book[data-view="slides"] :is(td, th) u.fill:not(b-code u.fill, b-out u.fill, u.fill u.fill) { font-size: max(1.2em, calc(1.2 * var(--fs, 18pt))); }   /* 1.2 x the slide's own text size (smaller on s-tight) */
+.book:is([data-view="slides"], [data-view="workbook"]) :is(td, th) u.fill:not(b-code u.fill, b-out u.fill, u.fill u.fill) { font-size: max(1.2em, calc(1.2 * var(--fs, 18pt))); }   /* 1.2 x the slide's own text size (smaller on s-tight) */
 /* an equation left empty to work in class is drawn 1.5x in the Lecture, so handwriting traced over its faint answer
    comes out readable (Eric, 2026-11-13: "really small and condensed"; as text blanks are 1.2em). Its box grows with
    it; a wide one stops at the column's width (img max-width). Measured: no Lecture slide runs over at 1.5x. */
-.book[data-view="slides"] b-eq[data-fill] > img { zoom: 1.5; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-eq[data-fill] > img { zoom: 1.5; }
 .book:is([data-view="slides"], [data-view="workbook"]) [data-fill]:not(svg *) { color: transparent; border: 1pt dashed var(--border-strong); border-radius: 4px; background: none; }
 .book:is([data-view="slides"], [data-view="workbook"]) [data-fill]:not(svg *) > * { visibility: hidden; }
 .book:is([data-view="slides"], [data-view="workbook"]) [data-fill].shown:not(svg *) { color: inherit; } .book:is([data-view="slides"], [data-view="workbook"]) [data-fill].shown:not(svg *) > * { visibility: visible; }
@@ -691,21 +692,31 @@ html.native-ink .chap-head { display: none !important; }
 /* the iPad app's PencilKit shows the ink (ink.js nativeInk, PK): the page keeps the strokes but doesn't draw them */
 html.native-pk svg.ink { visibility: hidden !important; }
 /* Lecture pages are 4:3 slides, 10 × 7.5 in (Eric, 2026-10-29: 16:9 was too wide next to his iPad; 16:9 from 2026-10-26);
-   the Reading and the Workbook stay 6 × 9 pages.
+   the Reading stays a 6 × 9 page; the Workbook is a letter sheet (below).
    book.js Book.SIZES says the same for the measuring code; the exported page sets @page to match. */
 .book[data-view="slides"] { --page-w: 720pt; --page-h: 540pt; }
+/* The Workbook is laid out as the slides are (the editor's Workbook view and its PDF, Workbook.swift): a slide's
+   content, at the slides' type sizes, on a letter sheet with 64pt side margins, the whole scaled by 0.72 (484pt of
+   sheet across for the slide's 672pt column). Here the sheet is drawn at slide scale, 612 x 792 / 0.72, and the
+   view's zoom fits it to the window, so text, margins and sheet keep the PDF's proportions (Eric, 2026-12-02: the
+   site's 6 x 9 Workbook, at 16pt, looked far bigger than the PDF). Each page is its content's height, as on the
+   PDF's sheets, with no footer of its own. */
+.book[data-view="workbook"] { --page-w: 850pt; --page-h: 1100pt; }
+.book[data-view="workbook"] .page { padding: 39pt 89pt 24pt; height: auto; min-height: 0; }
+.book[data-view="workbook"] .page .foot { display: none; }
+.book[data-view="workbook"] .qc { font-size: 13.5pt; }   /* the editor sets a question at 3/4 of the slide text (SlideLayout .check) */
 .book[data-view="slides"] .cover { flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 28pt; padding: 28pt 40pt; }
 .book[data-view="slides"] .cover > b-fig { width: 44% !important; margin-top: 0; flex: none; }   /* !important: a width set on the cover art is for the 6 × 9 cover (ffn had 95.9%, which squeezed the title to one letter per line) */
 .book[data-view="slides"] .cover-text { flex: 1 1 0; min-width: 0; }
 /* on a slide a figure is never taller than --fig-h (default 300pt; 230pt when slides were 16:9): its width is capped by its shape (--ar, set by
    book.js), and it sits in the middle of the column. s-sm / s-xs make it smaller still. */
-.book[data-view="slides"] .page > b-fig:not(.cover-art):not([style*="absolute"]) { max-width: calc(var(--fig-h, 300pt) * var(--ar, 1.6)); margin-left: auto; margin-right: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > b-fig:not(.cover-art):not([style*="absolute"]) { max-width: calc(var(--fig-h, 300pt) * var(--ar, 1.6)); margin-left: auto; margin-right: auto; }
 /* a drawing on a slide centres like a figure (slides are a grid, so align-self alone doesn't; Eric 2026-11-01) */
 /* ... and may run past the text column into the slide's side margins, up to 4pt from the edge (Eric, 2026-11-09: "try that"):
    justify-self keeps a drawing wider than the column centred on the slide (auto margins would push it all to the right) */
-.book[data-view="slides"] .page > svg.draw:not(.overlay):not([style*="absolute"]) { max-width: calc(100% + 40pt); justify-self: unsafe center; margin-left: 0; margin-right: 0; }
-.book[data-view="slides"] .page > b-fig.s-sm:not([style*="absolute"]) { --fig-h: 240pt; }
-.book[data-view="slides"] .page > b-fig.s-xs:not([style*="absolute"]) { --fig-h: 185pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > svg.draw:not(.overlay):not([style*="absolute"]) { max-width: calc(100% + 40pt); justify-self: unsafe center; margin-left: 0; margin-right: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > b-fig.s-sm:not([style*="absolute"]) { --fig-h: 240pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page > b-fig.s-xs:not([style*="absolute"]) { --fig-h: 185pt; }
 
 /* code with no stored output: only the Run bar shows, over the code's bottom right corner, until it has run */
 b-out.run-new { height: 0; border: 0; position: relative; }
@@ -720,103 +731,103 @@ b-out.run-new .run-bar .run-status { font-size: 7.5pt; }
    width, and this keeps the output on the same slide). The slide becomes a two-column grid in which every block spans
    both columns except a code block with an output after it (left, as wide as its longest line, up to 64%) and that
    output (right). An empty output (run-new: just the Run bar) stays under its code. */
-.book[data-view="slides"] .page:not(.cover) { display: grid; grid-template-columns: fit-content(64%) minmax(0, 1fr); column-gap: 10pt; row-gap: var(--gap, 10pt); align-content: start; }
-.book[data-view="slides"] .page:not(.cover) > * { grid-column: 1 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) { display: grid; grid-template-columns: fit-content(64%) minmax(0, 1fr); column-gap: 10pt; row-gap: var(--gap, 10pt); align-content: start; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > * { grid-column: 1 / -1; }
 /* a pinned block is placed from the page's edge, not from inside the grid (a grid column would make left: count from the
    page margin, so pinning a picture on a slide made it jump sideways by the margin; 2026-10-28) */
-.book[data-view="slides"] .page:not(.cover) > [style*="absolute"] { grid-column: auto; grid-row: auto; }
-.book[data-view="slides"] .page:not(.cover) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1; margin-bottom: 0 !important; border-radius: 4px; align-self: start; }
-.book[data-view="slides"] .page:not(.cover) > b-code + b-out:not(.run-new) { grid-column: 2; border-top: 1px solid var(--border); border-radius: 4px; align-self: start; min-width: 0; }
-.book[data-view="slides"] .page:not(.cover) > b-code + b-out:not(.run-new) pre { overflow: hidden; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > [style*="absolute"] { grid-column: auto; grid-row: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1; margin-bottom: 0 !important; border-radius: 4px; align-self: start; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code + b-out:not(.run-new) { grid-column: 2; border-top: 1px solid var(--border); border-radius: 4px; align-self: start; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code + b-out:not(.run-new) pre { overflow: hidden; }
 /* an output beside its code keeps its Run bar in the gutter above the box, out of the flow, like the editor's (Eric,
    2026-11-12: "why not have them just sit in the gutter like we do in the editor?"); in the label row the bar took the
    narrow column's width and squeezed the output. Outputs under their code (out="below", Reading, Workbook) keep it in the label row. */
-.book[data-view="slides"] .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) { position: relative; }
-.book[data-view="slides"] .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) > .label > .run-bar { position: absolute; right: 0; bottom: calc(100% + 2pt); margin: 0; flex-wrap: nowrap; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) { position: relative; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code:not([out="below"]) + b-out:not(.run-new) > .label > .run-bar { position: absolute; right: 0; bottom: calc(100% + 2pt); margin: 0; flex-wrap: nowrap; }
 /* class "side" on a block puts it beside the block before it on a slide (right column; the one before takes the left),
    e.g. the vocabulary table beside the token IDs (Eric, 2026-11-08). Other views stack them as usual. */
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ .side), :has(+ .cmt + .side), :has(+ .cmt + .cmt + .side)) { grid-column: 1; align-self: center; min-width: 0; }
-.book[data-view="slides"] .page:not(.cover) > * + .side { grid-column: 2; align-self: center; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ .side), :has(+ .cmt + .side), :has(+ .cmt + .cmt + .side)) { grid-column: 1; align-self: center; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > * + .side { grid-column: 2; align-self: center; min-width: 0; }
 /* out="below" on a b-code puts its output under it on a slide too, across the full width (Eric, 2026-11-01) */
-.book[data-view="slides"] .page:not(.cover) > b-code[out="below"]:has(+ b-out:not(.run-new)) { grid-column: 1 / -1 !important; border-radius: 4px 4px 0 0; }
-.book[data-view="slides"] .page:not(.cover) > b-code[out="below"] + b-out:not(.run-new) { grid-column: 1 / -1 !important; margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"]:has(+ b-out:not(.run-new)) { grid-column: 1 / -1 !important; border-radius: 4px 4px 0 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"] + b-out:not(.run-new) { grid-column: 1 / -1 !important; margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; }
 /* cw="N" on a b-code sets how much of the slide's width (N%, 20-80 in steps of 5) the code takes beside its output.
    A slide with one switches to a 20-track grid: every block still spans it all, each code/output pair splits it (no cw = 65%). */
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; overflow: hidden; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 4; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"] + b-out:not(.run-new) { grid-column: 5 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 5; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"] + b-out:not(.run-new) { grid-column: 6 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 6; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"] + b-out:not(.run-new) { grid-column: 7 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 7; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"] + b-out:not(.run-new) { grid-column: 8 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 8; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"] + b-out:not(.run-new) { grid-column: 9 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 9; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"] + b-out:not(.run-new) { grid-column: 10 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 10; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"] + b-out:not(.run-new) { grid-column: 11 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 11; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"] + b-out:not(.run-new) { grid-column: 12 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 12; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"] + b-out:not(.run-new) { grid-column: 13 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"] + b-out:not(.run-new) { grid-column: 14 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 14; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"] + b-out:not(.run-new) { grid-column: 15 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 15; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"] + b-out:not(.run-new) { grid-column: 16 / -1; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 16; } .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"] + b-out:not(.run-new) { grid-column: 17 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; overflow: hidden; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 4; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="20"] + b-out:not(.run-new) { grid-column: 5 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 5; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="25"] + b-out:not(.run-new) { grid-column: 6 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 6; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="30"] + b-out:not(.run-new) { grid-column: 7 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 7; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="35"] + b-out:not(.run-new) { grid-column: 8 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 8; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="40"] + b-out:not(.run-new) { grid-column: 9 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 9; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="45"] + b-out:not(.run-new) { grid-column: 10 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 10; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="50"] + b-out:not(.run-new) { grid-column: 11 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 11; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="55"] + b-out:not(.run-new) { grid-column: 12 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 12; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="60"] + b-out:not(.run-new) { grid-column: 13 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="65"] + b-out:not(.run-new) { grid-column: 14 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 14; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="70"] + b-out:not(.run-new) { grid-column: 15 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 15; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="75"] + b-out:not(.run-new) { grid-column: 16 / -1; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"]:has(+ b-out:not(.run-new)) { grid-column: 1 / span 16; } .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code[cw="80"] + b-out:not(.run-new) { grid-column: 17 / -1; }
 /* beside="left|right" on a b-code (Eric, 2026-11-17, from his students: fewer slides that are only code): on a slide the
    block before it (a drawing, an equation, a figure) sits on that side of the code and its output, which goes under the
    code, so the slide shows the picture next to the code that implements it. bw="N" is the picture's share of the width
    (20-60%, default 40). A 20-track grid, filled densely so the code goes up level with a picture on its right. The
    Workbook and the Reading stack them as usual. */
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside]) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; grid-auto-flow: row dense; --pw: 8; --cs: 9; --ps: 13; --cw: 12; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="20"]) { --pw: 4; --cs: 5; --ps: 17; --cw: 16; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="25"]) { --pw: 5; --cs: 6; --ps: 16; --cw: 15; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="30"]) { --pw: 6; --cs: 7; --ps: 15; --cw: 14; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="35"]) { --pw: 7; --cs: 8; --ps: 14; --cw: 13; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="45"]) { --pw: 9; --cs: 10; --ps: 12; --cw: 11; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="50"]) { --pw: 10; --cs: 11; --ps: 11; --cw: 10; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="55"]) { --pw: 11; --cs: 12; --ps: 10; --cw: 9; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside][bw="60"]) { --pw: 12; --cs: 13; --ps: 9; --cw: 8; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="left"]), :has(+ .cmt + b-code[beside="left"])) { grid-column: 1 / span var(--pw) !important; margin-right: 14pt; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="right"]), :has(+ .cmt + b-code[beside="right"])) { grid-column: var(--ps) / -1 !important; margin-left: 14pt; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { align-self: center; justify-self: center; min-width: 0; max-width: 100%; box-sizing: border-box; }
-.book[data-view="slides"] .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside] + b-out:not(.run-new)), :has(+ .cmt + b-code[beside] + b-out:not(.run-new))) { grid-row: span 2; }
-.book[data-view="slides"] .page:not(.cover) > svg.draw:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { height: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside]) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; grid-auto-flow: row dense; --pw: 8; --cs: 9; --ps: 13; --cw: 12; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="20"]) { --pw: 4; --cs: 5; --ps: 17; --cw: 16; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="25"]) { --pw: 5; --cs: 6; --ps: 16; --cw: 15; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="30"]) { --pw: 6; --cs: 7; --ps: 15; --cw: 14; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="35"]) { --pw: 7; --cs: 8; --ps: 14; --cw: 13; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="45"]) { --pw: 9; --cs: 10; --ps: 12; --cw: 11; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="50"]) { --pw: 10; --cs: 11; --ps: 11; --cw: 10; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="55"]) { --pw: 11; --cs: 12; --ps: 10; --cw: 9; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside][bw="60"]) { --pw: 12; --cs: 13; --ps: 9; --cw: 8; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="left"]), :has(+ .cmt + b-code[beside="left"])) { grid-column: 1 / span var(--pw) !important; margin-right: 14pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside="right"]), :has(+ .cmt + b-code[beside="right"])) { grid-column: var(--ps) / -1 !important; margin-left: 14pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { align-self: center; justify-self: center; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > :not(.cmt):is(:has(+ b-code[beside] + b-out:not(.run-new)), :has(+ .cmt + b-code[beside] + b-out:not(.run-new))) { grid-row: span 2; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > svg.draw:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { height: auto; }
 /* an equation beside code fills its column (up to twice its size), so it reads at the size of the code next to it */
-.book[data-view="slides"] .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { width: auto; justify-self: stretch; }
-.book[data-view="slides"] .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) > img { width: 100%; max-width: none; max-height: 260pt; object-fit: contain; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside="left"], .book[data-view="slides"] .page:not(.cover) > b-code[beside="left"] + b-out:not(.run-new) { grid-column: var(--cs) / -1 !important; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside="right"], .book[data-view="slides"] .page:not(.cover) > b-code[beside="right"] + b-out:not(.run-new) { grid-column: 1 / span var(--cw) !important; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside] { min-width: 0; align-self: end !important; }   /* down against its output when the picture is the taller */
-.book[data-view="slides"] .page:not(.cover) > b-code[beside]:has(+ b-out:not(.run-new)) { border-radius: 4px 4px 0 0; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside] + b-out:not(.run-new) { margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; min-width: 0; align-self: start; }
-.book[data-view="slides"] .page:not(.cover) > b-code[beside] + b-out:not(.run-new) > .label > .run-bar { position: static; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) { width: auto; justify-self: stretch; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-eq:is(:has(+ b-code[beside]), :has(+ .cmt + b-code[beside])) > img { width: 100%; max-width: none; max-height: 260pt; object-fit: contain; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="left"], .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="left"] + b-out:not(.run-new) { grid-column: var(--cs) / -1 !important; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="right"], .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside="right"] + b-out:not(.run-new) { grid-column: 1 / span var(--cw) !important; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside] { min-width: 0; align-self: end !important; }   /* down against its output when the picture is the taller */
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside]:has(+ b-out:not(.run-new)) { border-radius: 4px 4px 0 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside] + b-out:not(.run-new) { margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; min-width: 0; align-self: start; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[beside] + b-out:not(.run-new) > .label > .run-bar { position: static; }
 /* other code on such a slide keeps its output beside it, in the 20 tracks */
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]):has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; }
-.book[data-view="slides"] .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]) + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]):has(+ b-out:not(.run-new)) { grid-column: 1 / span 13; min-width: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[beside]) > b-code:not([beside]):not([out="below"]) + b-out:not(.run-new) { grid-column: 14 / -1; margin-left: 10pt; }
 /* Lecture code and output boxes scroll sideways when a line doesn't fit (Eric, 2026-10-29: "let me scroll both
    horizontally and vertically in the code boxes instead of screwing with the fonts"). Since 2026-11-17 they no longer
    scroll down: a slide grows as tall as its code needs (tall slides, Book.refresh), so every line shows. The line
    numbers stay put while the code scrolls sideways. On paper (PDF) they are cut off at the right as before.
    No overscroll-behavior (Eric, 2026-11-01): a wheel over a box never holds the deck back. */
 @media screen {
-  .book[data-view="slides"] b-code { overflow-x: auto; overflow-y: hidden; }   /* the slide grows to fit the code (tall slides, 2026-11-17): only sideways scrolling */
-  .book[data-view="slides"] b-code .src { overflow: visible; flex: 1 0 auto; }
-  .book[data-view="slides"] b-code .gutter { position: sticky; left: 0; background: var(--surface, #fff); z-index: 1; align-self: flex-start; min-height: 100%; }
-  .book[data-view="slides"] b-out pre { overflow-x: auto !important; overflow-y: hidden !important; }
-  .book[data-view="slides"] .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { overflow: auto; }   /* beats the cw rule's overflow: hidden */
-  .book[data-view="slides"] b-code.ed-editing, .book[data-view="slides"] .page:not(.cover) > b-code.ed-editing { max-height: none; overflow: visible; }
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code { overflow-x: auto; overflow-y: hidden; }   /* the slide grows to fit the code (tall slides, 2026-11-17): only sideways scrolling */
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code .src { overflow: visible; flex: 1 0 auto; }
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code .gutter { position: sticky; left: 0; background: var(--surface, #fff); z-index: 1; align-self: flex-start; min-height: 100%; }
+  .book:is([data-view="slides"], [data-view="workbook"]) b-out pre { overflow-x: auto !important; overflow-y: hidden !important; }
+  .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) > b-code:has(+ b-out:not(.run-new)) { overflow: auto; }   /* beats the cw rule's overflow: hidden */
+  .book:is([data-view="slides"], [data-view="workbook"]) b-code.ed-editing, .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code.ed-editing { max-height: none; overflow: visible; }
 }
 
 /* a picture as a walk-through step (b-matmul op "fig") */
 b-matmul .mm-fig { width: 100%; }
 b-matmul .mm-fig img { display: block; width: 100%; height: auto; }
-.book[data-view="slides"] b-matmul .mm-fig img { width: auto; max-width: 100%; max-height: var(--fig-h, 300pt); margin: 0 auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) b-matmul .mm-fig img { width: auto; max-width: 100%; max-height: var(--fig-h, 300pt); margin: 0 auto; }
 /* a paragraph that is rows of token tiles (class tiles): room between the rows, more when the IDs show */
 p.tiles { line-height: 2; }
 p.tiles.tokids { line-height: 2.7; }
 /* on a 6 x 9 page a row of tiles is drawn smaller so a line of the song keeps to one row */
-.book:is([data-view="reading"], [data-view="workbook"]) p.tiles { font-size: .78em; }
+.book[data-view="reading"] p.tiles { font-size: .78em; }
 /* a word split into tiles in running text stays on one line */
 .tkw { white-space: nowrap; }
 /* a vocabulary table set beside its tiles on a slide stacks under them on a 6 x 9 page: tighter rows there */
-.book:not([data-view="slides"]) table.tbl.vocab td { padding-top: 1pt; padding-bottom: 1pt; }
-.book:not([data-view="slides"]) table.tbl.vocab { font-size: 10pt; }
+.book[data-view="reading"] table.tbl.vocab td { padding-top: 1pt; padding-bottom: 1pt; }
+.book[data-view="reading"] table.tbl.vocab { font-size: 10pt; }
 
 /* Write-in box under an exam question (Eric, 2026-11-08): empty, plain 1px black border, square corners, like the
    boxes on his exams. Its height is the space to write in (style="height: Npt", dragged in the editor). Lecture and
@@ -856,7 +867,7 @@ svg.al-clone { z-index: 1; }
 <main class="book view" data-view="slides">
 <section class="page cover text" id="cover">
   <div class="cover-text" data-b="h4kg1">
-    <div class="kicker">Unit 01 · Chapter 02</div>
+    <div class="kicker">Unit 00 · Chapter 02</div>
     <h1>Uninformed Search</h1>
     <div class="rule"></div>
   </div>
@@ -3830,7 +3841,7 @@ function eaiRunCode() {
     if (boot) return boot;
     boot = new Promise(function (ok, bad) {
       var s = document.createElement('script'); s.src = PY + 'pyodide.js';
-      s.onload = function () { window.loadPyodide({ indexURL: PY }).then(function (py) { py.runPython("import os, warnings\nos.environ['MPLBACKEND'] = 'Agg'\nwarnings.filterwarnings('ignore', message='.*(non-interactive|non-GUI backend).*')"); ok(py); }, bad); }; s.onerror = function () { bad(new Error('could not load Python (offline?)')); };
+      s.onload = function () { window.loadPyodide({ indexURL: PY }).then(function (py) { py.runPython("import os, warnings\nos.environ['MPLBACKEND'] = 'Agg'\nwarnings.filterwarnings('ignore', message='.*(non-interactive|non-GUI backend).*')\nwarnings.filterwarnings('ignore', category=FutureWarning, module='sklearn')"); ok(py); }, bad); }; s.onerror = function () { bad(new Error('could not load Python (offline?)')); };
       document.head.appendChild(s);
     });
     return boot;
@@ -4733,6 +4744,7 @@ function eaiInk(opts) {
       load(sel.value).then(function (l) { pub = l; render(); });
     });
   }
+  function att(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function barState() {
     nativeState();
     if (!bar) return;
@@ -4740,7 +4752,7 @@ function eaiInk(opts) {
     [].forEach.call(bar.querySelectorAll('[data-t]'), function (x) { x.classList.toggle('on', x.dataset.t === cur && (!x.dataset.c || x.dataset.c === color)); });
     [].forEach.call(bar.querySelectorAll('[data-w]'), function (x) { x.classList.toggle('on', +x.dataset.w === width); });
     var right = bar.querySelector('.right'), h = '';
-    if (layers.length) h += '<select id="ink-pick" title="Lecture notes"' + (editing && target !== mine ? ' disabled' : '') + '><option value="">No lecture notes</option>' + layers.map(function (l) { return '<option value="' + l.id + '"' + (pub && pub.id === l.id ? ' selected' : '') + '>Notes: ' + (l.title || l.id) + (viewOf(l) === VIEW ? '' : ' (' + VIEWNAME[viewOf(l)] + ')') + '</option>'; }).join('') + '</select>';
+    if (layers.length) h += '<select id="ink-pick" title="Lecture notes"' + (editing && target !== mine ? ' disabled' : '') + '><option value="">No lecture notes</option>' + layers.map(function (l) { return '<option value="' + att(l.id) + '"' + (pub && pub.id === l.id ? ' selected' : '') + '>Notes: ' + att(l.title || l.id) + (viewOf(l) === VIEW ? '' : ' (' + VIEWNAME[viewOf(l)] + ')') + '</option>'; }).join('') + '</select>';
     if (teacher() && VIEW === 'slides' && /[?&]lecture=1/.test(location.search)) h += '<span class="pres" title="Opened from the Lecture button: the faint answers are hidden, safe to mirror to the projector">Presenting</span>';
     if (NATIVE) h += '<button data-a="home" class="quiet" title="back to the list of chapters">Chapters</button>';
     if (EDITOR_VIEW) h += '<button data-a="report" class="quiet" title="Tell Claude something is wrong on this page: your note plus this device\'s details go in as a comment on the page">Report</button>';
