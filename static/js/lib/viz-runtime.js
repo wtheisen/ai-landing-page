@@ -37,8 +37,9 @@ export function parseQuery(search) {
     const embed = p.get('embed');
     const parts = (p.get('parts') || '').split(',').map(s => s.trim()).filter(Boolean);
     const params = {};
-    p.forEach((v, k) => { if (!['embed', 'parts', 'layout', 'state', 'dpr', 'theme'].includes(k)) params[k] = v; });
-    return { embed, parts, layout: p.get('layout') === 'row' ? 'row' : 'stack', state: p.has('state') ? decodeState(p.get('state')) : null, params };
+    p.forEach((v, k) => { if (!['embed', 'parts', 'layout', 'state', 'dpr', 'theme', 'readonly'].includes(k)) params[k] = v; });
+    return { embed, parts, layout: p.get('layout') === 'row' ? 'row' : 'stack', readonly: p.get('readonly') === '1',
+             state: p.has('state') ? decodeState(p.get('state')) : null, params };
 }
 
 /** Turn an old URLStateManager param value into the type of the default it replaces. */
@@ -48,16 +49,28 @@ function coerce(v, like) {
     return v;
 }
 
+/**
+ * Read a saved state of any version: never rejected. A state's version is its v (none = 0, the format from before
+ * the page had versions). migrate(state, fromVersion) maps an older state to the current one; then only the keys the
+ * page knows are kept, and any it lacks come from base (the defaults).
+ */
+export function adoptState(base, raw, { version = 1, migrate } = {}) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...base };
+    const from = Number.isInteger(raw.v) ? raw.v : 0;
+    let s = { ...raw };
+    if (migrate && from < version) { try { s = migrate(s, from) || s; } catch (e) { console.warn('[viz-runtime] migrate failed; using the fields as they are', e); } }
+    const out = { ...base };
+    for (const k of Object.keys(base)) if (k in s && s[k] !== undefined) out[k] = s[k];
+    return out;
+}
+
 /** Start from the defaults, then old-style params through the legacy map, then ?state= (which wins). */
-export function initialState(defaults, query, legacy = {}) {
+export function initialState(defaults, query, legacy = {}, opts = {}) {
     const s = { ...defaults };
     for (const [param, key] of Object.entries(legacy)) {
         if (query.params[param] !== undefined && key in defaults) s[key] = coerce(query.params[param], defaults[key]);
     }
-    if (query.state && typeof query.state === 'object') {
-        for (const k of Object.keys(defaults)) if (k in query.state) s[k] = query.state[k];
-    }
-    return s;
+    return query.state ? adoptState(s, query.state, opts) : s;
 }
 
 /** Clamp and validate the keys that controls own: a stepper stays an integer in range, a select stays one of its options. */
@@ -130,7 +143,8 @@ export function defineViz(spec) {
     const uiKeys = new Set(Object.keys(spec.ui || {}));
     const normalize = s => { const c = clampByControls(s, controls.filter(c => !uiKeys.has(c.key))); return spec.normalize ? spec.normalize(c) : c; };
 
-    let state = normalize(initialState(spec.state, query, spec.legacy));
+    const version = spec.version || 1, versioning = { version, migrate: spec.migrate };
+    let state = normalize(initialState(spec.state, query, spec.legacy, versioning));
     let ui = { ...(spec.ui || {}) };
     let derived = null, derivedFor = null, frame = 0, changedFrame = 0, urlTimer = 0, ready = false;
     const queue = [], listeners = { change: [] };
@@ -138,12 +152,16 @@ export function defineViz(spec) {
 
     const viz = {
         id: spec.id,
-        get: () => JSON.parse(JSON.stringify(state)),
+        version,
+        get: () => JSON.parse(JSON.stringify({ v: version, ...state })),   // what leaves the page always carries its version
         get state() { return state; },
         get ui() { return ui; },
         derived() { if (derivedFor !== state) { derived = spec.derive ? spec.derive(state) : null; derivedFor = state; } return derived; },
+        /** Load a saved or mirrored state, of any version; fields it lacks take the defaults. */
+        load(raw, opts = {}) { viz.set(adoptState(spec.state, raw, versioning), { source: 'remote', ...opts }); },
         set(patch, opts = {}) {
-            const next = normalize({ ...state, ...(typeof patch === 'function' ? patch(state) : patch) });
+            const { v, ...p } = (typeof patch === 'function' ? patch(state) : patch) || {};
+            const next = normalize({ ...state, ...p });
             if (same(next, state)) return;
             state = next;
             const source = opts.source || 'local';
@@ -155,7 +173,7 @@ export function defineViz(spec) {
         setUI(patch) { const next = { ...ui, ...patch }; if (same(next, ui)) return; ui = next; schedule(); },
         on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return () => { listeners[ev] = listeners[ev].filter(f => f !== fn); }; },
         render: () => schedule(),
-        url() { return location.origin + location.pathname + '?state=' + encodeState({ v: spec.version || 1, ...state }); },
+        url() { return location.origin + location.pathname + '?state=' + encodeState(viz.get()); },
         parts: Object.keys(views),
         embed: query.embed,
     };
@@ -171,6 +189,11 @@ export function defineViz(spec) {
             if (v.controls) controlSets[name] = renderControls(el, v.controls, viz);
         }
         bindInfoTabs(document);
+        // ?readonly=1: a mirror (the projector copy of the iPad's controls) shows everything but takes no input
+        if (query.readonly) {
+            document.documentElement.setAttribute('data-readonly', '');
+            (document.getElementById('main-content') || document.body).inert = true;
+        }
         if (query.embed === 'part') {
             document.documentElement.setAttribute('data-embed', 'part');
             const want = (query.parts.length ? query.parts : [Object.keys(views).find(n => views[n].figure) || Object.keys(views)[0]]).filter(n => els[n]);
@@ -209,7 +232,7 @@ export function defineViz(spec) {
         urlTimer = setTimeout(() => {
             const p = new URLSearchParams(location.search);
             Object.keys(spec.legacy || {}).forEach(k => p.delete(k));
-            p.set('state', encodeState({ v: spec.version || 1, ...state }));
+            p.set('state', encodeState(viz.get()));
             history.replaceState(history.state, '', location.pathname + '?' + p.toString() + location.hash);
         }, 250);
     }
@@ -272,7 +295,7 @@ export function defineViz(spec) {
         if (!d || typeof d !== 'object' || d.page !== undefined) return;    // our own posts carry page
         if (d.type === 'eai-get-state') post({ type: 'eai-state', url: viz.url(), full: true, state: viz.get() }, e.source, e.origin);
         else if (d.type === 'eai-set-state' && d.state && typeof d.state === 'object') {
-            if (ready) viz.set(d.state, { source: 'remote' }); else queue.push(d.state);
+            if (ready) viz.load(d.state); else queue.push(d.state);
         } else if (d.type === 'eai-snapshot') {
             await viz.ready;
             post({ type: 'eai-snapshot', ...(await snapshot(d.part)) }, e.source, e.origin);
@@ -280,7 +303,7 @@ export function defineViz(spec) {
     });
 
     // EAIFigure.url() and older callers still work through register
-    if (F.register) F.register(() => viz.get(), s => viz.set(s, { source: 'remote' }));
+    if (F.register) F.register(() => viz.get(), s => viz.load(s));
 
     viz.ready = (async () => {
         if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
@@ -288,7 +311,7 @@ export function defineViz(spec) {
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
         renderNow();
         ready = true;
-        while (queue.length) viz.set(queue.shift(), { source: 'remote' });
+        while (queue.length) viz.load(queue.shift());
         if (window.ResizeObserver) {
             const ro = new ResizeObserver(() => schedule());
             Object.values(els).forEach(el => ro.observe(el));

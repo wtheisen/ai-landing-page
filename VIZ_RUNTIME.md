@@ -164,3 +164,15 @@ Changes from the plan above:
 - base.njk: `isViz` (extraScript or extraModule) drives the shared CSS, Open Graph and JSON-LD.
 
 KNN parts: `plot`, `tools` (Classify/Add/Delete/Clear), `controls`, `neighbors`, `compare`.
+
+### Saved states and read-only mirrors (added 2026-12-04, at the editor side's request)
+
+- Every state that leaves a page (`?state=`, `eai-state`, `eai-changed`, `eai-ready`) carries `v`, the page's
+  `version`. A state with no `v` is version 0.
+- `viz.load(raw)` (used for `?state=`, `eai-set-state` and `EAIFigure.set`) runs `migrate(state, from)` when `from` is
+  older than the page's version, keeps only known keys, and takes defaults for the rest. It never rejects a state:
+  bad JSON, arrays and future versions all load as far as they can.
+- KNN: its state definition (`STATE_VERSION`, `STATE_DEFAULTS`, `LEGACY_PARAMS`, `migrateState`, `normalizeState`)
+  lives in knn-model.js, and `tests/knn-saved-states.test.cjs` freezes the forms the page has produced.
+- `?readonly=1`: `#main-content` is `inert`. Controls and plot draw as usual (no dimming), take no input, and send
+  no `eai-changed`. This is the projector copy, driven by `eai-set-state` from the iPad.

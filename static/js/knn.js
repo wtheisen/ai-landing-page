@@ -5,7 +5,8 @@
  * Parts: plot, tools, controls, neighbors, compare.  e.g. knn.html?embed=part&parts=plot,controls
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
-import { DATASETS, METRICS, MAX_K, classify, boundaryGrid, stepCount, pointsOf, derive } from './knn-model.js';
+import { DATASETS, METRICS, MAX_K, classify, boundaryGrid, stepCount, pointsOf, derive,
+         STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState } from './knn-model.js';
 
 const col = (name, a) => window.EAIColor(name, a);
 const classColor = (c, a) => col('class-' + c, a);
@@ -220,19 +221,12 @@ const datasetOptions = Object.entries(DATASETS).map(([value, d]) => ({ value, la
 
 const viz = defineViz({
     id: 'knn',
-    version: 1,
-    state: { dataset: 'moons', seed: 1, n: 100, points: null, k: 3, metric: 'euclidean', weighted: false, boundaries: false, query: null, step: null },
+    version: STATE_VERSION,
+    state: STATE_DEFAULTS,
     ui: { mode: 'classify', addClass: 0, hover: null, playing: false, speed: 5 },
-    // links from before the rebuild: knn.html?dataset-select=xor&distance-metric=manhattan&...
-    legacy: { 'dataset-select': 'dataset', dataset: 'dataset', 'distance-metric': 'metric', 'show-boundaries': 'boundaries', 'weighted-knn': 'weighted' },
-    normalize(s) {
-        const q = Array.isArray(s.query) && s.query.length === 2 && s.query.every(Number.isFinite) ? s.query.map(v => r3(Math.max(0, Math.min(1, v)))) : null;
-        const points = Array.isArray(s.points) ? s.points.filter(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)).map(p => [r3(p[0]), r3(p[1]), Math.max(0, Math.min(9, Math.round(p[2])))]) : null;
-        const n = Math.max(10, Math.min(400, Math.round(s.n) || 100));
-        const count = stepCount(Math.min(s.k, (points || []).length || n));
-        const step = q && Number.isInteger(s.step) && s.step >= 0 && s.step < count ? s.step : null;
-        return { ...s, n, seed: Math.max(1, Math.round(s.seed) || 1), points, query: q, step };
-    },
+    legacy: LEGACY_PARAMS,
+    migrate: migrateState,
+    normalize: normalizeState,
     derive,
     views: {
         plot: { el: '#knn-plot', figure: true, render: renderPlot },

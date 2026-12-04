@@ -509,7 +509,15 @@ Read `VIZ_RUNTIME.md` first; `static/js/knn.js` + `static/js/knn-model.js` are t
   Mark the main figure view `figure: true`.
 - Seeded data (`static/js/lib/datasets.js`): store `(dataset, seed)` in state, not point lists, unless the user edited them.
 - Keep old links working: map old URLStateManager params through `legacy`, and keep `?embed=viz|fig` rendering.
-- Check in the browser: the full page, each part alone, `?state=` round trip, and `/dev/viz-sync.html?page={name}&mirror=1`.
+- **Saved states must keep loading forever.** Published notes and chapters link to `?state=` addresses. Each page
+  has `STATE_VERSION` (written as `v` in every state that leaves it; no `v` = version 0, the pre-runtime format) and
+  `migrateState(state, from)`. Never reject a state: unknown fields drop, missing or bad ones take defaults
+  (`normalizeState`). When the state's shape changes, bump the version, add a migrate step, and add the old state to
+  `tests/{name}-saved-states.test.cjs`. When rebuilding a page that already saved states (regularization and
+  linear-regression write `"v":1` today), its current format is that page's v1: collect real addresses from the
+  chapters and freeze them in the test.
+- `?readonly=1` makes a mirror (the projector copy): inputs are inert but drawn at full strength.
+- Check in the browser: the full page, each part alone, `?state=` round trip, and `/dev/viz-sync.html?page={name}&mirror=1&ro=1`.
 
 ## 8. VizLib Module Reference
 

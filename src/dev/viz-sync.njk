@@ -18,12 +18,13 @@ eleventyExcludeFromCollections: true
 </head>
 <body>
 <!-- A host like the Deck editor: each frame's eai-changed is forwarded to the other frame as eai-set-state.
-     Not linked from the site. Use: dev/viz-sync.html?page=knn&a=plot,controls&b=plot -->
+     Not linked from the site. Use: dev/viz-sync.html?page=knn&a=plot,controls&b=plot,controls&mirror=1&ro=1 -->
 <form>
   <label>page <input name="page" value="knn" size="12"></label>
   <label>frame A parts <input name="a" value="plot,controls" size="18"></label>
   <label>frame B parts <input name="b" value="plot" size="18"></label>
   <label><input type="checkbox" name="mirror" value="1" checked> mirror</label>
+  <label><input type="checkbox" name="ro" value="1"> B read-only (the projector copy)</label>
   <button>Load</button>
 </form>
 <div class="frames"><iframe id="A" title="Frame A"></iframe><iframe id="B" title="Frame B"></iframe></div>
@@ -31,10 +32,10 @@ eleventyExcludeFromCollections: true
 <script>
   var q = new URLSearchParams(location.search), f = document.forms[0];
   ['page', 'a', 'b'].forEach(function (k) { if (q.has(k)) f[k].value = q.get(k); });
-  if (q.has('page')) f.mirror.checked = q.get('mirror') === '1';
+  if (q.has('page')) { f.mirror.checked = q.get('mirror') === '1'; f.ro.checked = q.get('ro') === '1'; }
   var A = document.getElementById('A'), B = document.getElementById('B'), log = document.getElementById('log'), n = { A: 0, B: 0 };
   function src(parts) { return '../' + f.page.value + '.html?embed=part&parts=' + encodeURIComponent(parts); }
-  A.src = src(f.a.value); B.src = src(f.b.value);
+  A.src = src(f.a.value); B.src = src(f.b.value) + (f.ro.checked ? '&readonly=1' : '');
   window.syncLog = [];
   addEventListener('message', function (e) {
     var from = e.source === A.contentWindow ? 'A' : e.source === B.contentWindow ? 'B' : null, d = e.data;

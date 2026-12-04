@@ -57,3 +57,16 @@ test('flatControls walks rows', async () => {
     const views = { a: { controls: [{ key: 'x' }, [{ key: 'y' }, { key: 'z' }]] }, b: { render() {} } };
     assert.deepEqual(flatControls(views).map(c => c.key), ['x', 'y', 'z']);
 });
+
+test('adoptState: migrate runs for older versions only, unknown keys drop, missing keys default', async () => {
+    const { adoptState } = await load();
+    const base = { a: 1, b: 2 };
+    const calls = [];
+    const migrate = (s, from) => { calls.push(from); if (from < 2) { s.b = s.oldB; delete s.oldB; } return s; };
+    assert.deepEqual(adoptState(base, { oldB: 5, junk: 1 }, { version: 2, migrate }), { a: 1, b: 5 });
+    assert.deepEqual(adoptState(base, { v: 1, a: 9, oldB: 6 }, { version: 2, migrate }), { a: 9, b: 6 });
+    assert.deepEqual(adoptState(base, { v: 2, b: 7 }, { version: 2, migrate }), { a: 1, b: 7 });
+    assert.deepEqual(calls, [0, 1]);
+    assert.deepEqual(adoptState(base, null), base);
+    assert.deepEqual(adoptState(base, { v: 0, a: 3 }, { version: 2, migrate: () => { throw new Error('x'); } }), { a: 3, b: 2 });
+});

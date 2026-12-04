@@ -95,3 +95,51 @@ export function derive(state) {
     const result = state.query && points.length ? classify(state.query, points, opts) : null;
     return { points, classes: classCount(state, points), opts, result, view: result ? stepView(result, state.step) : null };
 }
+
+// ---- the page's state: its shape, its versions, and the links it must keep reading ----
+
+/**
+ * Version history (a saved state's v; none = 0):
+ *   0  the page before the runtime. It never saved ?state=; its links carry URLStateManager params instead
+ *      (?dataset=moons&distance-metric=euclidean&show-boundaries=1&weighted-knn=1), read through LEGACY_PARAMS.
+ *      A ?state= without v is read field by field like v1.
+ *   1  2026-12-04, the runtime rebuild.
+ * When the shape changes: bump STATE_VERSION, add a step to migrateState, and add the old state to the tests.
+ */
+export const STATE_VERSION = 1;
+
+export const STATE_DEFAULTS = Object.freeze({
+    dataset: 'moons', seed: 1, n: 100, points: null, k: 3, metric: 'euclidean', weighted: false, boundaries: false, query: null, step: null,
+});
+
+export const LEGACY_PARAMS = Object.freeze({
+    dataset: 'dataset', 'dataset-select': 'dataset', 'distance-metric': 'metric', 'show-boundaries': 'boundaries', 'weighted-knn': 'weighted',
+});
+
+/** Map an older saved state up to STATE_VERSION. Never throws away a state: unknown fields are dropped later. */
+export function migrateState(s, from) {
+    // 0 -> 1: nothing to rename (no ?state= existed before 1)
+    return s;
+}
+
+const r3 = v => Math.round(v * 1000) / 1000;
+const num = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d);
+
+/** Repair any state into a valid one: bad or missing fields take defaults; nothing is rejected. */
+export function normalizeState(s) {
+    const D = STATE_DEFAULTS;
+    const dataset = Object.prototype.hasOwnProperty.call(DATASETS, s.dataset) ? s.dataset : D.dataset;
+    const metric = Object.prototype.hasOwnProperty.call(METRICS, s.metric) ? s.metric : D.metric;
+    const k = Math.max(1, Math.min(MAX_K, Math.round(num(s.k, D.k))));
+    const n = Math.max(10, Math.min(400, Math.round(num(s.n, D.n))));
+    const seed = Math.max(1, Math.round(num(s.seed, D.seed)));
+    const query = Array.isArray(s.query) && s.query.length === 2 && s.query.every(v => Number.isFinite(Number(v)) && v !== null)
+        ? s.query.map(v => r3(Math.max(0, Math.min(1, Number(v))))) : null;
+    const points = Array.isArray(s.points)
+        ? s.points.filter(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)).map(p => [r3(p[0]), r3(p[1]), Math.max(0, Math.min(9, Math.round(p[2])))])
+        : null;
+    const count = stepCount(Math.min(k, points ? points.length : n));
+    const step = query && Number.isInteger(s.step) && s.step >= 0 && s.step < count ? s.step : null;
+    const bool = (v, d) => (typeof v === 'boolean' ? v : v === 1 || v === '1' || v === 'true' ? true : v === 0 || v === '0' || v === 'false' ? false : d);
+    return { dataset, seed, n, points, k, metric, weighted: bool(s.weighted, D.weighted), boundaries: bool(s.boundaries, D.boundaries), query, step };
+}
