@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "linear-transform.html"
-extraScript: "static/js/linear-transform.js"
+extraModule: "static/js/linear-transform.js?v=runtime-1"
 tags: visualization
 cardTitle: "Linear Transformations"
 cardIcon: fa-arrows-alt
@@ -20,139 +20,56 @@ cardOrder: 12
 cardImage: static/img/vis_cards/linear-transform.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/metrics-panel.njk" import metricsPanel %}
 
-<link rel="stylesheet" href="static/css/linear-transform.css">
+<link rel="stylesheet" href="static/css/linear-transform.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...):
+   plot (the canvas, its caption and legend), matrix (presets and the four entries), layers, chain, analysis.
+   Group: controls = matrix + layers. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Canvas + Controls -->
     <div class="col-md-7">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-arrows-alt"></i> Transformation Space</span>
-                    <span class="viz-badge det-badge" id="det-badge">det(W) = 1.00</span>
-                </div>
+                <span class="panel-title-text"><i class="fa fa-arrows-alt"></i> The plane under W</span>
             </div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="transform-canvas" width="560" height="400"></canvas>
-                </div>
-            </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'basis-e1', label: 'e₁ [1,0]', type: 'line'},
-                        {class: 'basis-e2', label: 'e₂ [0,1]', type: 'line'},
-                        {class: 'unit-circle', label: 'Unit Circle', type: 'line'},
-                        {class: 'eigen-line', label: 'Eigenvectors', type: 'line'},
-                        {class: 'data-point', label: 'Data Points', type: 'dot'}
-                    ]
-                ) }}
+                <figure id="lt-plot" class="lt-plot">
+                    <canvas id="lt-canvas" data-fig-canvas aria-label="The plane before and after the matrix W"></canvas>
+                    <figcaption class="lt-caption"></figcaption>
+                    <div class="lt-legend" aria-hidden="true"></div>
+                </figure>
             </div>
         </div>
-
-        <!-- Controls Panel -->
         <div class="panel panel-default">
             <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-sliders"></i> Controls</h3>
+                <h3 class="panel-title"><i class="fa fa-sliders"></i> Matrix W</h3>
             </div>
-            <div class="panel-body compact-panel lt-controls-panel">
-                <div class="lt-matrix-col">
-                    <label class="control-label-sm">Weight Matrix W</label>
-                    <div class="matrix-editor">
-                        <span class="matrix-bracket bracket-left">[</span>
-                        <div class="matrix-grid">
-                            <input type="number" id="w00" class="matrix-input" value="1" step="0.1">
-                            <input type="number" id="w01" class="matrix-input" value="0" step="0.1">
-                            <input type="number" id="w10" class="matrix-input" value="0" step="0.1">
-                            <input type="number" id="w11" class="matrix-input" value="1" step="0.1">
-                        </div>
-                        <span class="matrix-bracket bracket-right">]</span>
-                    </div>
-                    <div class="option-row">
-                        <label>Preset:</label>
-                        <select id="preset-select" class="form-control input-sm">
-                            <option value="identity" selected>Identity</option>
-                            <option value="rotate45">Rotation 45°</option>
-                            <option value="rotate90">Rotation 90°</option>
-                            <option value="scale2x">Scale 2×</option>
-                            <option value="scaleNonUni">Scale Non-uniform</option>
-                            <option value="shearX">Shear X</option>
-                            <option value="shearY">Shear Y</option>
-                            <option value="reflectX">Reflect X</option>
-                            <option value="reflectY">Reflect Y</option>
-                            <option value="projection">Projection (singular)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="lt-toggles-col">
-                    <label class="checkbox-label"><input type="checkbox" id="toggle-grid" checked> Grid</label>
-                    <label class="checkbox-label"><input type="checkbox" id="toggle-basis" checked> Basis vectors</label>
-                    <label class="checkbox-label"><input type="checkbox" id="toggle-circle" checked> Unit circle</label>
-                    <label class="checkbox-label"><input type="checkbox" id="toggle-eigen"> Eigenvectors</label>
-                    <label class="checkbox-label"><input type="checkbox" id="toggle-data"> Data points</label>
-                </div>
-
-                <div class="lt-actions-col">
-                    <div class="btn-toolbar" role="toolbar">
-                        <button id="btn-transform" class="btn btn-sm btn-success" title="Apply Transform">
-                            <i class="fa fa-play"></i> Transform
-                        </button>
-                        <button id="btn-reset" class="btn btn-sm btn-danger" title="Reset">
-                            <i class="fa fa-refresh"></i> Reset
-                        </button>
-                    </div>
-                    <div class="speed-control">
-                        <i class="fa fa-tachometer"></i>
-                        <input type="range" id="speed-slider" min="1" max="10" value="5">
-                        <span id="speed-value" class="range-value">5</span>
-                    </div>
-                </div>
+            <div class="panel-body compact-panel">
+                <div id="lt-matrix"></div>
+                <div id="lt-layers" class="lt-layers"></div>
             </div>
         </div>
-
-        <!-- Composition Demo Panel -->
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-link"></i> Composition</span>
-                    <span class="viz-badge low-loss" id="chain-count-badge">0 transforms</span>
-                </div>
+                <h3 class="panel-title"><i class="fa fa-link"></i> Composition</h3>
             </div>
-            <div class="panel-body compact-panel lt-compose-panel">
-                <p class="chain-hint">Build a chain of transforms, then compare step-by-step vs. a single composed matrix — they always reach the same result.</p>
-                <div class="chain-display" id="chain-display">
-                    <div class="chain-empty">No transforms in chain yet</div>
-                </div>
-                <div class="chain-composed" id="chain-composed" style="display:none">
-                    <label class="control-label-sm">Composed Result</label>
-                    <div class="composed-equation" id="composed-equation"></div>
-                </div>
-                <div class="chain-actions">
-                    <button id="btn-add-chain" class="btn btn-sm btn-primary" title="Add current matrix to chain">
-                        <i class="fa fa-plus"></i> Add to Chain
-                    </button>
-                    <button id="btn-chain-step" class="btn btn-sm btn-success" title="Apply each transform sequentially" disabled>
-                        <i class="fa fa-step-forward"></i> Step-by-Step
-                    </button>
-                    <button id="btn-chain-composed" class="btn btn-sm btn-warning" title="Apply single composed transform" disabled>
-                        <i class="fa fa-compress"></i> Composed
-                    </button>
-                    <button id="btn-chain-clear" class="btn btn-sm btn-danger" title="Clear chain" disabled>
-                        <i class="fa fa-trash-o"></i> Clear
-                    </button>
-                </div>
+            <div class="panel-body compact-panel">
+                <div id="lt-chain"></div>
             </div>
         </div>
     </div>
 
-    <!-- Right Column: Info + Metrics -->
     <div class="col-md-5">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-bar-chart"></i> Matrix analysis</h3>
+            </div>
+            <div class="panel-body compact-panel">
+                <div id="lt-analysis"></div>
+            </div>
+        </div>
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
@@ -164,10 +81,10 @@ cardImage: static/img/vis_cards/linear-transform.png
                     </p>
                     <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
                     <ul class="interaction-list">
-                        <li><strong>Edit the matrix</strong> or pick a preset to set the target</li>
-                        <li><strong>Press Transform</strong> to animate the change</li>
-                        <li><strong>Toggle layers</strong> to show/hide grid, vectors, circle</li>
-                        <li><strong>Watch the metrics</strong> update during animation</li>
+                        <li><strong>Drag the sliders</strong> for the four entries of W, or pick a preset: a preset animates from where you were.</li>
+                        <li><strong>The red and blue arrows</strong> are where e&#8321; and e&#8322; land: the columns of W.</li>
+                        <li><strong>Turn on Eigenvectors</strong> to see the directions W only stretches.</li>
+                        <li><strong>Composition</strong> plays a chain of matrices one at a time, or as their product.</li>
                     </ul>
                 '},
                 {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
@@ -212,10 +129,10 @@ cardImage: static/img/vis_cards/linear-transform.png
                     </p>
                     <h4><i class="fa fa-mouse-pointer"></i> Try It</h4>
                     <ul class="interaction-list">
-                        <li>Pick a preset above, click <strong>Add to Chain</strong></li>
-                        <li>Repeat with a different preset</li>
-                        <li>Click <strong>Step-by-Step</strong> to watch each transform apply</li>
-                        <li>Click <strong>Composed</strong> to see the single-matrix shortcut reach the same result</li>
+                        <li>Pick a preset, then <strong>Add W</strong> in the Composition panel.</li>
+                        <li>Repeat with a different preset.</li>
+                        <li><strong>One at a time</strong> applies each matrix in turn.</li>
+                        <li><strong>Product</strong> applies the single product matrix: it ends in the same place.</li>
                     </ul>
                 '},
                 {id: 'concepts', icon: 'fa-key', label: 'Concepts', content: '
@@ -228,18 +145,6 @@ cardImage: static/img/vis_cards/linear-transform.png
                         <li><strong>Rank</strong> — dimension of the output space. Rank &lt; 2 means information loss.</li>
                     </ul>
                 '}
-            ]
-        ) }}
-
-        {{ metricsPanel(
-            title='Matrix Analysis',
-            icon='fa-bar-chart',
-            metrics=[
-                {icon: 'fa-calculator', label: 'Determinant', id: 'metric-det', default: '1.00'},
-                {icon: 'fa-tag', label: 'Type', id: 'metric-type', default: 'Identity'},
-                {icon: 'fa-bars', label: 'Rank', id: 'metric-rank', default: '2'},
-                {icon: 'fa-diamond', label: 'Eigenvalues', id: 'metric-eigenvalues', default: '1, 1'},
-                {icon: 'fa-expand', label: 'Singular Values', id: 'metric-svd', default: '1.00, 1.00'}
             ]
         ) }}
     </div>
