@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "cross-entropy.html"
-extraScript: "static/js/cross-entropy.js"
+extraModule: "static/js/cross-entropy.js?v=runtime-1"
 tags: visualization
 cardTitle: "Cross-Entropy Loss"
 cardIcon: fa-calculator
@@ -22,179 +22,78 @@ cardImage: static/img/vis_cards/cross-entropy.png
 
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/cross-entropy.css">
+<link rel="stylesheet" href="static/css/cross-entropy.css?v=runtime-1">
 
-<!-- Loading indicator -->
-<div id="loading-overlay" class="loading-overlay loading-overlay--fullscreen">
-    <div class="loading-content">
-        <i class="fa fa-spinner fa-spin fa-3x"></i>
-        <p>Loading training data...</p>
-    </div>
-</div>
-
-<!-- Main Content: 2-column layout -->
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, mode, plot, samples, timeline
+   (group: controls = mode + samples + timeline), curve, math. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Histogram -->
-    <div class="col-md-8">
+    <div class="col-md-7">
         <div class="panel panel-default">
-            <!-- Header with mode toggle and loss badge -->
             <div class="panel-heading">
                 <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-bar-chart"></i> Distribution Comparison</span>
-                    <div class="header-controls">
-                        <div class="btn-group btn-group-sm mode-toggle" role="group">
-                            <button type="button" class="btn btn-default active" id="btn-mode-mnist">
-                                MNIST
-                            </button>
-                            <button type="button" class="btn btn-default" id="btn-mode-cifar10">
-                                CIFAR-10
-                            </button>
-                            <button type="button" class="btn btn-default" id="btn-mode-text">
-                                Text
-                            </button>
-                            <button type="button" class="btn btn-default" id="btn-mode-manual">
-                                Manual
-                            </button>
-                        </div>
-                        <span class="viz-badge loss-badge" id="loss-value">L = 2.302</span>
-                    </div>
+                    <span class="panel-title-text"><i class="fa fa-bar-chart"></i> Label against prediction</span>
+                    <span class="viz-badge ce-badge" id="ce-badge"></span>
                 </div>
             </div>
-
-            <!-- Canvas -->
+            <div class="ce-toolbar" id="ce-mode"></div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="histogram-canvas"></canvas>
-                </div>
-                <div class="histogram-legend">
-                    <span class="legend-item legend-expected"><span class="legend-box"></span> True Label</span>
-                    <span class="legend-item legend-correct"><span class="legend-box"></span> Correct</span>
-                    <span class="legend-item legend-incorrect"><span class="legend-box"></span> Incorrect</span>
-                    <span class="legend-item legend-predicted-label">Predicted: <strong id="predicted-label">?</strong></span>
-                </div>
+                <figure id="ce-plot" class="ce-plot">
+                    <canvas data-fig-canvas tabindex="0" aria-label="The true label (dashed) over the network's predicted distribution (filled) for ten classes, with each class's share of the loss."></canvas>
+                    <figcaption><span class="ce-readout" role="status"></span> <span class="ce-hint"></span></figcaption>
+                </figure>
+            </div>
+        </div>
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-sliders"></i> Sample and training</h3>
+            </div>
+            <div class="panel-body compact-panel ce-controls-body">
+                <div id="ce-samples"></div>
+                <div id="ce-timeline"></div>
             </div>
         </div>
     </div>
 
-    <!-- Right Column: Tabs -->
-    <div class="col-md-4">
-        {% set controlsContent %}
-                        <!-- Training Mode Controls -->
-                        <div id="training-controls-panel">
-                            <h4><i class="fa fa-th"></i> <span id="samples-section-title">MNIST Samples</span></h4>
-                            <div class="sample-gallery-grid" id="sample-gallery">
-                                <!-- Filled dynamically -->
-                            </div>
+    <div class="col-md-5">
+        {% set aboutContent %}
+            <h4>Cross-entropy loss</h4>
+            <p>A classifier outputs a probability for every class (ŷ). Training needs one number saying how bad that is, given the right answer (y). <strong>Cross-entropy</strong> is that number: L = −Σ y<sub>i</sub> ln ŷ<sub>i</sub>.</p>
+            <ul class="interaction-list">
+                <li><strong>Confident and right</strong> (ŷ of the true class near 1): L near 0.</li>
+                <li><strong>Unsure</strong> (10% on every class): L = ln 10 = 2.303.</li>
+                <li><strong>Confident and wrong</strong> (ŷ of the true class near 0): L grows without limit.</li>
+            </ul>
+            <h4>The three runs</h4>
+            <p>Each is a small network trained for 25 epochs, with its predictions for 10 samples saved along the way: handwritten digits (<strong>MNIST</strong>), small photos (<strong>CIFAR-10</strong>, a harder task) and next-word prediction on a tiny corpus (<strong>Text</strong>). Text labels are <em>soft</em>: “the cat sat on” is followed by “the” half the time and “a” the other half.</p>
+            <h4>Try this</h4>
+            <ol class="ce-try">
+                <li>MNIST: press Train and watch the loss fall. Which digit stays hardest?</li>
+                <li>CIFAR-10: find a sample whose loss goes <em>up</em> late in training. Is its top guess right?</li>
+                <li>Text: how low can the loss go? Compare it with the dashed floor in the Training tab.</li>
+                <li>Manual: put 90% on a wrong class. How large is the loss?</li>
+            </ol>
+        {% endset %}
 
-                            <h4><i class="fa fa-clock-o"></i> Training Timeline</h4>
-                            <div class="timeline-section" id="timeline-panel">
-                                <div class="timeline-header">
-                                    <span class="epoch-display">Epoch: <strong id="current-epoch">0</strong>/<span id="total-epochs">25</span></span>
-                                    <div class="timeline-buttons">
-                                        <button class="btn btn-xs btn-default" id="btn-reset-timeline" title="Reset">
-                                            <i class="fa fa-fast-backward"></i>
-                                        </button>
-                                        <button class="btn btn-sm btn-primary" id="btn-play" title="Play/Pause">
-                                            <i class="fa fa-play" id="play-icon"></i>
-                                        </button>
-                                        <button class="btn btn-xs btn-default" id="btn-step" title="Step">
-                                            <i class="fa fa-step-forward"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                                <input type="range" id="epoch-slider" class="epoch-slider-full" min="0" max="10" value="0">
-                                <div class="speed-control-row">
-                                    <label>Speed:</label>
-                                    <select id="playback-speed" class="form-control input-sm">
-                                        <option value="2000">0.5x</option>
-                                        <option value="1000" selected>1x</option>
-                                        <option value="500">2x</option>
-                                        <option value="250">4x</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Manual Mode Controls (hidden by default) -->
-                        <div id="manual-panel" style="display: none;">
-                            <h4><i class="fa fa-sliders"></i> Manual Controls</h4>
-                            <div class="manual-control-group">
-                                <label>True Class:</label>
-                                <div class="class-selector" id="expected-class-selector">
-                                    <!-- Buttons 0-9 filled dynamically -->
-                                </div>
-                            </div>
-                            <div class="manual-control-group">
-                                <p class="control-hint">Drag bars in the chart to adjust predicted distribution</p>
-                                <div class="manual-buttons">
-                                    <button class="btn btn-sm btn-default" id="btn-uniform">
-                                        <i class="fa fa-equals"></i> Uniform
-                                    </button>
-                                    <button class="btn btn-sm btn-default" id="btn-random">
-                                        <i class="fa fa-random"></i> Random
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
+        {% set curveContent %}
+            <div id="ce-curve"></div>
         {% endset %}
 
         {% set mathContent %}
-                        <h4><i class="fa fa-superscript"></i> The Formula</h4>
-                        <div class="math-formula-display">
-                            <code>L = -&Sigma;<sub>i</sub> y<sub>i</sub> &middot; log(p<sub>i</sub>)</code>
-                        </div>
-                        <p class="formula-note">
-                            For one-hot labels (single true class k):
-                        </p>
-                        <div class="math-formula-display">
-                            <code>L = -log(p<sub>k</sub>)</code>
-                        </div>
-
-                        <h4><i class="fa fa-lightbulb-o"></i> Intuition</h4>
-                        <ul class="formula-list">
-                            <li><strong>p<sub>k</sub> = 1</strong>: L = 0 (perfect)</li>
-                            <li><strong>p<sub>k</sub> = 0.5</strong>: L = 0.69</li>
-                            <li><strong>p<sub>k</sub> = 0.1</strong>: L = 2.30</li>
-                            <li><strong>p<sub>k</sub> &rarr; 0</strong>: L &rarr; &infin;</li>
-                        </ul>
-
-                        <h4><i class="fa fa-calculator"></i> Loss Breakdown</h4>
-                        <div class="loss-breakdown" id="loss-breakdown">
-                            <!-- Filled dynamically -->
-                        </div>
-        {% endset %}
-
-        {% set aboutContent %}
-                        <h4><i class="fa fa-crosshairs"></i> Cross-Entropy Loss</h4>
-                        <p>
-                            Cross-entropy measures the difference between two probability distributions:
-                            the <strong>expected</strong> (true labels) and the <strong>predicted</strong> (model output).
-                        </p>
-
-                        <h4><i class="fa fa-key"></i> Key Insights</h4>
-                        <ul class="insight-list">
-                            <li><strong>Lower is better</strong> - Loss of 0 means perfect prediction</li>
-                            <li><strong>Confident &amp; wrong</strong> - Highest loss scenario</li>
-                            <li><strong>Uniform prediction</strong> - Loss = log(n) for n classes</li>
-                        </ul>
-
-                        <h4><i class="fa fa-play-circle"></i> How to Use</h4>
-                        <ul class="interaction-list">
-                            <li><strong>Training mode</strong>: Watch predictions evolve during training</li>
-                            <li><strong>Click digits</strong> to see different samples</li>
-                            <li><strong>Play button</strong> animates through epochs</li>
-                            <li><strong>Manual mode</strong>: Drag bars to explore loss</li>
-                        </ul>
+            <div class="ce-formula">L = −Σ<sub>i</sub> y<sub>i</sub> ln ŷ<sub>i</sub></div>
+            <p class="ce-note">For a one-hot label (class k): L = −ln ŷ<sub>k</sub>. In nats; divide by ln 2 for bits.</p>
+            <div id="ce-math"></div>
+            <h4>Why ln?</h4>
+            <p>Minimising cross-entropy is maximising the likelihood the network gives the training labels: the log turns the product of probabilities into a sum. Its gradient through softmax is simply ŷ − y.</p>
+            <table class="table table-condensed ce-table ce-ref"><thead><tr><th>ŷ of the true class</th><th>L</th></tr></thead>
+                <tbody><tr><td>1</td><td>0</td></tr><tr><td>0.5</td><td>0.693</td></tr><tr><td>0.1</td><td>2.303</td></tr><tr><td>0.01</td><td>4.605</td></tr></tbody></table>
         {% endset %}
 
         {{ infoTabs(
-            variant='nav-tabs',
-            panelClass='panel-full-height',
             tabs=[
-                {id: 'controls', icon: 'fa-sliders', label: 'Controls', active: true, content: controlsContent},
-                {id: 'math', icon: 'fa-superscript', label: 'Math', content: mathContent},
-                {id: 'about', icon: 'fa-info-circle', label: 'About', content: aboutContent}
+                {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: aboutContent},
+                {id: 'curve', icon: 'fa-line-chart', label: 'Training', content: curveContent},
+                {id: 'math', icon: 'fa-superscript', label: 'Math', content: mathContent}
             ]
         ) }}
     </div>
