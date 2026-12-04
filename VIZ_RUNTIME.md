@@ -469,3 +469,22 @@ saved; it searched only when Solve was pressed.
   `step`, `lists`, `log`, `compare`.
 - Changed from the old page: the search reruns on every edit, and the finished search shows at once (playback steps
   through it). A path costlier than the cheapest is called out. Compare runs every algorithm on the current space.
+
+## Entropy (rebuilt 2026-12-04)
+
+Rebuilt: 1,900 lines saving only the preset; its add/remove, normalize and uniform handlers were wired to buttons
+the page no longer had, and its entropy gauge was drawn below the canvas.
+
+- `static/js/entropy-model.js` (tests: `tests/entropy-model.test.cjs`, `tests/entropy-saved-states.test.cjs`): the old
+  presets; `entropy`, `setLinked` (drag one bar, the rest rescale), `resize`, `huffman` (the old page's tree, ties
+  in the same order, so the same codes) and `draws` (seeded, by the inverse CDF on a fixed stream of uniforms, so
+  editing the distribution redraws the same samples from it).
+- Fixed: a bar dragged to 100% can come down again (the rest is shared evenly when the others are all 0).
+- State v1: `preset`, `p` (bars, once edited) or `counts` (the bag, once edited), `n` (kept by normalize from them;
+  the stepper's patch is `withOutcomes`), `draws`, `seed`. Hover, drag and the colour being added are ui.
+  Up to 10 outcomes; the bag has up to 6 colours (in the dark theme class-3 and class-7 are the same colour) and 20
+  balls of each.
+- Old links: `preset-select`.
+- Parts: `badge`, `plot` (figure: drag a bar; in the bag pick a colour, tap the bag to add, tap a ball to remove),
+  `settings` (group `controls`), `math` (the sum, with each outcome's Huffman code), `sampling` (draws, a histogram
+  against p, and the running average surprise against H).
