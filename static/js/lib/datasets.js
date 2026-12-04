@@ -12,6 +12,8 @@ export const DATASETS = {
     linear: { label: 'Linear', classes: 2, info: 'Two classes split by a line, with a gap between them.' },
     xor: { label: 'XOR', classes: 2, info: 'Opposite corners share a class: no single line separates them.' },
     spiral: { label: 'Spiral', classes: 2, info: 'Two interleaved spirals: neighbours along the arm matter.' },
+    overlap: { label: 'Overlap', classes: 2, info: 'Two classes either side of a line, mixed near it: no line separates them all.' },
+    blobs5: { label: '5 clusters', classes: 5, info: 'Five Gaussian clusters: a five-class problem.' },
     custom: { label: 'Custom', classes: 3, info: 'Empty: add your own points.' },
 };
 
@@ -65,6 +67,15 @@ export function generate(name, { n = 100, seed = 1 } = {}) {
         const quads = [[0.25, 0.75, 0], [0.75, 0.75, 1], [0.25, 0.25, 1], [0.75, 0.25, 0]];
         const per = Math.floor(n / 4);
         quads.forEach(([cx, cy, c]) => { for (let i = 0; i < per; i++) push(cx + (R() - 0.5) * 0.35 + noise(0.05), cy + (R() - 0.5) * 0.35 + noise(0.05), c); });
+    } else if (name === 'overlap') {
+        for (let i = 0; i < n; i++) {
+            const x = 0.05 + 0.9 * R(), y = 0.05 + 0.9 * R();
+            push(x, y, y > x + (R() - 0.5) * 0.4 ? 1 : 0);
+        }
+    } else if (name === 'blobs5') {
+        const centers = [[0.2, 0.78], [0.8, 0.78], [0.5, 0.5], [0.2, 0.22], [0.8, 0.22]];
+        const per = Math.floor(n / 5);
+        centers.forEach(([cx, cy], c) => { for (let i = 0; i < per; i++) push(cx + gauss() * 0.07, cy + gauss() * 0.07, c); });
     } else if (name === 'spiral') {
         for (let i = 0; i < half; i++) {
             const t = i / half, a = 1.5 * 2 * Math.PI * t, rad = 0.05 + 0.4 * t;

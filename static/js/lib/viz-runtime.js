@@ -164,7 +164,8 @@ export function defineViz(spec) {
     const views = spec.views || {};
     const controls = flatControls(views);
     const uiKeys = new Set(Object.keys(spec.ui || {}));
-    const normalize = s => { const c = clampByControls(s, controls.filter(c => !uiKeys.has(c.key))); return spec.normalize ? spec.normalize(c) : c; };
+    // the page's normalize first (it may map an old value, e.g. dataset blobs3 -> blobs), then the controls clamp their keys
+    const normalize = s => clampByControls(spec.normalize ? spec.normalize(s) : s, controls.filter(c => !uiKeys.has(c.key)));
 
     const version = spec.version || 1, versioning = { version, migrate: spec.migrate };
     const page = spec.page || null;                     // a page that keeps its own state (see the top of this file)
