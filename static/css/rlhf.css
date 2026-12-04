@@ -1,286 +1,67 @@
-/**
- * RLHF Training Pipeline Visualizer Styles
- * Visualization-specific styles only. Common styles are in visualizations.css.
- */
+/* RLHF visualizer. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
-/* ============================================
-   CSS Custom Properties
-   ============================================ */
-:root {
-    /* Pipeline stages */
-    --rlhf-sft-color: var(--book-green);
-    --rlhf-sft-bg: rgba(var(--book-green-rgb), 0.12);
-    --rlhf-sft-glow: rgba(var(--book-green-rgb), 0.4);
-    --rlhf-rm-color: var(--book-blue);
-    --rlhf-rm-bg: rgba(var(--book-blue-rgb), 0.12);
-    --rlhf-rm-glow: rgba(var(--book-blue-rgb), 0.4);
-    --rlhf-ppo-color: var(--book-purple);
-    --rlhf-ppo-bg: rgba(var(--book-purple-rgb), 0.12);
-    --rlhf-ppo-glow: rgba(var(--book-purple-rgb), 0.4);
-    --rlhf-inactive-color: var(--book-axis);
-    --rlhf-inactive-bg: rgba(158, 158, 158, 0.08);
-    --rlhf-complete-color: var(--book-green);
+.rh-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
+.rh-badge { font-family: var(--viz-mono-font); font-size: 0.82em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
-    /* Response cards */
-    --rlhf-preferred-border: var(--book-green);
-    --rlhf-preferred-bg: rgba(var(--book-green-rgb), 0.08);
-    --rlhf-rejected-border: var(--book-red);
-    --rlhf-rejected-bg: rgba(var(--book-red-rgb), 0.08);
-    --rlhf-card-bg: rgba(var(--book-blue-rgb), 0.06);
-    --rlhf-card-border: var(--book-blue-mid);
-    --rlhf-card-text: var(--book-ink-soft);
+/* the stages */
+.rh-stages { display: flex; align-items: center; gap: 0.4em; flex-wrap: wrap; }
+.rh-stage { border: 1px solid var(--book-grid); background: var(--book-surface); color: var(--book-ink-soft); padding: 0.3em 0.7em; font-size: 0.88em; cursor: pointer; }
+.rh-stage.done { color: var(--book-ink); }
+.rh-stage.active { border: 2px solid var(--book-ink); color: var(--book-ink); font-weight: 600; }
+.rh-stage-sft.active { background: rgba(var(--book-blue-rgb), 0.12); }
+.rh-stage-rm.active { background: rgba(var(--book-purple-rgb), 0.12); }
+.rh-stage-rl.active { background: rgba(var(--book-green-rgb), 0.12); }
+html[data-readonly] .rh-stage { cursor: default; }
+.rh-arrow { color: var(--book-muted); }
+.rh-stage-say { margin: 0.5em 0 0; font-size: 0.85em; color: var(--book-ink-soft); }
+.rh-prompt { color: var(--book-ink); font-style: italic; }
 
-    /* Reward bars */
-    --rlhf-reward-low: var(--book-red);
-    --rlhf-reward-mid: var(--book-gold-strong);
-    --rlhf-reward-high: var(--book-green);
-    --rlhf-reward-bar-bg: var(--book-grid);
+/* the responses */
+#rh-policy { overflow-x: auto; }
+.rh-policy-body, .rh-play-body, .rh-curves-body { border-top: 1px solid var(--book-grid); padding-top: 0.5em; padding-bottom: 0.5em; }
+.rh-table { font-size: 0.85em; margin: 0; }
+.rh-table th { font-weight: 600; vertical-align: bottom !important; }
+.rh-th-sub { font-weight: normal; font-size: 0.85em; color: var(--book-muted); }
+.rh-table tbody tr { cursor: pointer; }
+html[data-readonly] .rh-table tbody tr { cursor: default; }
+.rh-table tbody tr.rh-picked td { background: rgba(var(--book-gold-rgb), 0.15); }
+.rh-table tfoot td { border-top: 2px solid var(--book-grid) !important; color: var(--book-ink-soft); }
+.rh-resp { min-width: 9em; }
+.rh-flag { display: inline-block; font-size: 0.78em; padding: 0 0.35em; border: 1px solid var(--book-gold-strong); color: var(--book-gold-strong); white-space: nowrap; }
+.rh-prob { min-width: 8em; }
+.rh-pbar { position: relative; display: inline-block; width: calc(100% - 4.2em); height: 0.9em; vertical-align: -0.1em; }
+.rh-pbar-ref { position: absolute; left: 0; top: 0; bottom: 0; border: 1px solid var(--book-muted); }
+.rh-pbar-now { position: absolute; left: 0; top: 0.15em; bottom: 0.15em; background: var(--book-blue); }
+.rh-num { font-family: var(--viz-mono-font); font-size: 0.92em; white-space: nowrap; margin-left: 0.3em; }
+.rh-up { color: var(--book-green); }
+.rh-down { color: var(--book-red); }
+.rh-score { min-width: 7em; white-space: nowrap; }
+.rh-sbar { position: relative; display: inline-block; width: calc(100% - 3.6em); height: 0.8em; vertical-align: -0.05em; }
+.rh-sbar-zero { position: absolute; left: 50%; top: -0.15em; bottom: -0.15em; border-left: 1px solid var(--book-axis); }
+.rh-sbar-fill { position: absolute; top: 0; bottom: 0; }
+.rh-muted { color: var(--book-muted); }
 
-    /* Advantage */
-    --rlhf-advantage-pos: var(--book-green);
-    --rlhf-advantage-neg: var(--book-red);
+/* curves */
+.rh-curves canvas { display: block; width: 100%; aspect-ratio: 3.6; max-height: 200px; cursor: pointer; }
+html[data-readonly] .rh-curves canvas { cursor: default; }
+.rh-curve-note { font-size: 0.8em; color: var(--book-ink-soft); margin-top: 0.3em; }
+.rh-key { display: inline-block; width: 1em; height: 0.2em; vertical-align: 0.25em; margin-right: 0.25em; }
+.rh-key-dash { height: 0; border-top: 2px dashed; background: none !important; }
 
-    /* Training curves */
-    --rlhf-reward-line: var(--book-green);
-    --rlhf-reward-fill: rgba(var(--book-green-rgb), 0.1);
-    --rlhf-kl-line: var(--book-gold-strong);
-    --rlhf-kl-fill: rgba(var(--book-gold-strong-rgb), 0.1);
-    --rlhf-threshold-line: var(--book-red);
-    --rlhf-grid-color: rgba(0, 0, 0, 0.08);
+/* the labelers */
+.rh-hint { margin: 0; font-size: 0.85em; color: var(--book-muted); }
+.rh-prefs-head { font-size: 0.85em; margin: 0 0 0.3em; }
+.rh-pairs { font-size: 0.82em; padding-left: 1.2em; margin-bottom: 0.6em; }
+.rh-wins { font-size: 0.82em; margin-bottom: 0.5em; }
+.rh-wins tr.rh-picked td { background: rgba(var(--book-gold-rgb), 0.15); }
+.rh-pick-line, .rh-acc { font-size: 0.85em; margin: 0.3em 0 0; }
 
-    /* Policy bars */
-    --rlhf-ref-policy: var(--book-blue);
-    --rlhf-cur-policy: var(--book-green);
-    --rlhf-policy-bar-bg: rgba(0, 0, 0, 0.06);
-
-    /* KL indicator */
-    --rlhf-kl-low: var(--book-green);
-    --rlhf-kl-mid: var(--book-gold-strong);
-    --rlhf-kl-high: var(--book-red);
-
-    /* General */
-    --rlhf-section-title: var(--book-muted);
-    --rlhf-label-color: var(--book-muted);
-    --rlhf-canvas-text: var(--book-ink-soft);
-    --rlhf-arrow-color: var(--book-muted);
-    --rlhf-prompt-bg: rgba(0, 0, 0, 0.04);
-    --rlhf-prompt-border: var(--book-grid);
-}
-
-[data-theme="gruvbox-dark"] {
-    /* Pipeline stages */
-    --rlhf-sft-color: #b8bb26;
-    --rlhf-sft-bg: rgba(184, 187, 38, 0.15);
-    --rlhf-sft-glow: rgba(184, 187, 38, 0.4);
-    --rlhf-rm-color: #83a598;
-    --rlhf-rm-bg: rgba(131, 165, 152, 0.15);
-    --rlhf-rm-glow: rgba(131, 165, 152, 0.4);
-    --rlhf-ppo-color: #d3869b;
-    --rlhf-ppo-bg: rgba(211, 134, 155, 0.15);
-    --rlhf-ppo-glow: rgba(211, 134, 155, 0.4);
-    --rlhf-inactive-color: #928374;
-    --rlhf-inactive-bg: rgba(146, 131, 116, 0.1);
-    --rlhf-complete-color: #b8bb26;
-
-    /* Response cards */
-    --rlhf-preferred-border: #b8bb26;
-    --rlhf-preferred-bg: rgba(184, 187, 38, 0.1);
-    --rlhf-rejected-border: #fb4934;
-    --rlhf-rejected-bg: rgba(251, 73, 52, 0.1);
-    --rlhf-card-bg: rgba(131, 165, 152, 0.08);
-    --rlhf-card-border: #83a598;
-    --rlhf-card-text: #ebdbb2;
-
-    /* Reward bars */
-    --rlhf-reward-low: #fb4934;
-    --rlhf-reward-mid: #fe8019;
-    --rlhf-reward-high: #b8bb26;
-    --rlhf-reward-bar-bg: rgba(168, 153, 132, 0.2);
-
-    /* Advantage */
-    --rlhf-advantage-pos: #b8bb26;
-    --rlhf-advantage-neg: #fb4934;
-
-    /* Training curves */
-    --rlhf-reward-line: #b8bb26;
-    --rlhf-reward-fill: rgba(184, 187, 38, 0.1);
-    --rlhf-kl-line: #fe8019;
-    --rlhf-kl-fill: rgba(254, 128, 25, 0.1);
-    --rlhf-threshold-line: #fb4934;
-    --rlhf-grid-color: rgba(235, 219, 178, 0.08);
-
-    /* Policy bars */
-    --rlhf-ref-policy: #83a598;
-    --rlhf-cur-policy: #b8bb26;
-    --rlhf-policy-bar-bg: rgba(235, 219, 178, 0.06);
-
-    /* KL indicator */
-    --rlhf-kl-low: #b8bb26;
-    --rlhf-kl-mid: #fe8019;
-    --rlhf-kl-high: #fb4934;
-
-    /* General */
-    --rlhf-section-title: #a89984;
-    --rlhf-label-color: #a89984;
-    --rlhf-canvas-text: #ebdbb2;
-    --rlhf-arrow-color: #a89984;
-    --rlhf-prompt-bg: rgba(235, 219, 178, 0.06);
-    --rlhf-prompt-border: #665c54;
-}
-
-/* ============================================
-   Canvas
-   ============================================ */
-#rlhf-canvas {
-    display: block;
-    width: 100%;
-    cursor: default;
-    background: var(--viz-canvas-bg);
-}
-
-/* ============================================
-   Controls Panel
-   ============================================ */
-.rlhf-controls-panel {
-    display: flex;
-    gap: 20px;
-}
-
-.rlhf-options-col {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.rlhf-actions-col {
-    width: 150px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    justify-content: center;
-}
-
-.rlhf-actions-col .btn-toolbar {
-    display: flex;
-    gap: 6px;
-    flex-direction: column;
-}
-
-.rlhf-input-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.rlhf-input-row label {
-    white-space: nowrap;
-    margin: 0;
-    font-weight: 600;
-    font-size: 12px;
-    min-width: 85px;
-}
-
-.rlhf-input-row .form-control {
-    flex: 1;
-}
-
-.rlhf-stepper {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.rlhf-stepper .btn {
-    padding: 2px 8px;
-    font-size: 11px;
-    line-height: 1.4;
-}
-
-.rlhf-stepper .stepper-value {
-    min-width: 28px;
-    text-align: center;
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.rlhf-beta-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.rlhf-beta-row label {
-    white-space: nowrap;
-    margin: 0;
-    font-weight: 600;
-    font-size: 12px;
-    min-width: 85px;
-}
-
-.rlhf-beta-row input[type="range"] {
-    flex: 1;
-}
-
-.rlhf-beta-row .range-value {
-    min-width: 36px;
-    text-align: right;
-    font-weight: 600;
-    font-size: 12px;
-    font-family: monospace;
-}
-
-/* ============================================
-   Speed Control
-   ============================================ */
-.speed-control {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--viz-text-muted);
-}
-
-/* ============================================
-   Legend Overrides
-   ============================================ */
-.legend-color.rlhf-sft-stage {
-    background-color: var(--rlhf-sft-bg);
-    border: 2px solid var(--rlhf-sft-color);
-}
-
-.legend-color.rlhf-rm-stage {
-    background-color: var(--rlhf-rm-bg);
-    border: 2px solid var(--rlhf-rm-color);
-}
-
-.legend-color.rlhf-ppo-stage {
-    background-color: var(--rlhf-ppo-bg);
-    border: 2px solid var(--rlhf-ppo-color);
-}
-
-.legend-dot.rlhf-reward-dot {
-    background-color: var(--rlhf-reward-line);
-}
-
-.legend-dot.rlhf-kl-dot {
-    background-color: var(--rlhf-kl-line);
-}
-
-/* ============================================
-   Responsive
-   ============================================ */
-@media (max-width: 992px) {
-    .rlhf-controls-panel {
-        flex-direction: column;
-    }
-
-    .rlhf-actions-col {
-        width: 100%;
-    }
-
-    .rlhf-actions-col .btn-toolbar {
-        flex-direction: row;
-        justify-content: center;
-    }
+@media (max-width: 600px) {
+    .rh-badge { white-space: normal; }
+    .rh-curves canvas { aspect-ratio: 2.4; }
+    .rh-table th:nth-child(4) .rh-th-sub { display: none; }
+    .rh-sbar { display: none; }
+    .rh-score, .rh-resp { min-width: 0; }
+    .rh-prob { min-width: 5.5em; }
+    .rh-table { font-size: 0.8em; }
 }
