@@ -42,14 +42,19 @@ test('real data: CNN features separate the classes better after training than at
     }
 });
 
-test('alignment: every epoch is moved toward the last one, never away', async () => {
+test('alignment: every epoch gets the last one\'s spread and the turn that brings it closest', async () => {
     const m = await model();
     const data = load(m.files('mnist', 'cnn').points);
     const v = m.views(data, 'cnn', 'pca');
     const last = v.sets.at(-1), d2 = (P) => P.reduce((s, p, i) => s + (p[0] - last[i][0]) ** 2 + (p[1] - last[i][1]) ** 2, 0);
+    const centre = P => [P.reduce((s, p) => s + p[0], 0) / P.length, P.reduce((s, p) => s + p[1], 0) / P.length];
+    const rms = P => { const c = centre(P); return Math.sqrt(P.reduce((s, p) => s + (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2, 0) / P.length); };
     data.snapshots.forEach((sn, k) => {
-        const raw = sn.embeddings.map(e => e.pca);
-        assert.ok(d2(v.sets[k]) <= d2(raw) + 1e-6, `epoch ${sn.epoch}`);
+        close(rms(v.sets[k]), rms(last), 1e-6);
+        // the same points scaled and shifted, not turned, are never closer
+        const raw = sn.embeddings.map(e => e.pca), cr = centre(raw), cl = centre(last), f = rms(last) / rms(raw);
+        const plain = raw.map(p => [(p[0] - cr[0]) * f + cl[0], (p[1] - cr[1]) * f + cl[1]]);
+        assert.ok(d2(v.sets[k]) <= d2(plain) + 1e-6, `epoch ${sn.epoch}`);
     });
     // the frame holds every epoch
     for (const P of v.sets) for (const [x, y] of P) assert.ok(x >= v.bounds.x0 && x <= v.bounds.x1 && y >= v.bounds.y0 && y <= v.bounds.y1);

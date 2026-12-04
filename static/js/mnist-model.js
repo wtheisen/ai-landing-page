@@ -29,8 +29,10 @@ export function files(dataset, source) {
 // ---- geometry ----
 
 /**
- * Align point set A to B (same length, same order) with a rotation or reflection, a uniform scale and a shift:
- * minimize Σ |s R aᵢ + t − bᵢ|². Returns the moved copy of A.
+ * Align point set A to B (same length, same order): the rotation or reflection R that minimizes Σ |s R aᵢ + t − bᵢ|²,
+ * with the scale s that gives A the same spread (root-mean-square radius) as B and the shift t that matches their
+ * centres. (The least-squares scale would shrink a layout that matches B poorly, such as an untrained network's, to a
+ * dot.) Returns the moved copy of A.
  */
 export function procrustes(A, B) {
     const n = A.length, mean = P => [P.reduce((s, p) => s + p[0], 0) / n, P.reduce((s, p) => s + p[1], 0) / n];
@@ -46,8 +48,8 @@ export function procrustes(A, B) {
         return { flip, theta: Math.atan2(S, C), value: Math.hypot(C, S) };
     };
     const r = [best(false), best(true)].sort((x, y) => y.value - x.value)[0];
-    const norm = a.reduce((s, p) => s + p[0] * p[0] + p[1] * p[1], 0) || 1;
-    const sc = r.value / norm, c = Math.cos(r.theta), s = Math.sin(r.theta);
+    const sq = P => P.reduce((s, p) => s + p[0] * p[0] + p[1] * p[1], 0);
+    const sc = Math.sqrt(sq(b) / (sq(a) || 1)), c = Math.cos(r.theta), s = Math.sin(r.theta);
     return a.map(([x, y0]) => {
         const y = r.flip ? -y0 : y0;
         return [sc * (c * x - s * y) + mb[0], sc * (s * x + c * y) + mb[1]];

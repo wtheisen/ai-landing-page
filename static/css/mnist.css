@@ -1,473 +1,57 @@
-/**
- * MNIST Dimensionality Reduction Visualizer Styles
- *
- * Visualization-specific styles only. Common styles are in visualizations.css.
- * Digit colors use shared --viz-class-* variables (0-9).
- */
-
-/* ============================================
-   MNIST-Specific CSS Custom Properties
-   ============================================ */
-:root {
-    /* Digit colors use shared --viz-class-* variables directly */
-
-    /* Tooltip */
-    --mnist-tooltip-bg: var(--book-surface);
-    --mnist-tooltip-border: var(--book-ink-soft);
-    --mnist-tooltip-shadow: rgba(0, 0, 0, 0.15);
-}
-
-[data-theme="gruvbox-dark"] {
-    --mnist-tooltip-bg: var(--gruvbox-bg-dim);
-    --mnist-tooltip-border: var(--gruvbox-fg);
-    --mnist-tooltip-shadow: rgba(0, 0, 0, 0.4);
-}
-
-/* ============================================
-   Scatter Plot Container
-   ============================================ */
-.scatter-panel-body {
-    padding: 0 !important;
-    text-align: center;
-}
-
-.scatter-wrapper {
-    position: relative;
-    display: block;
-    width: 100%;
-}
-
-#scatter-canvas {
-    display: block;
-    width: 100%;
-    height: auto;
-    background-color: var(--viz-canvas-bg);
-    border: none;
-    border-radius: 0;
-    cursor: crosshair;
-}
-
-/* ============================================
-   Algorithm Tabs
-   ============================================ */
-.algorithm-tabs {
-    display: flex;
-    width: 100%;
-}
-
-.algorithm-tabs .btn {
-    flex: 1;
-    border-radius: 0;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.algorithm-tabs .btn.active {
-    background-color: var(--viz-active-bg);
-    border-color: var(--viz-active-border);
-    color: var(--viz-text);
-}
-
-[data-theme="gruvbox-dark"] .algorithm-tabs .btn.active {
-    background-color: rgba(250, 189, 47, 0.3);
-    border-color: var(--gruvbox-yellow);
-    color: var(--gruvbox-fg);
-}
-
-/* ============================================
-   Digit Legend
-   ============================================ */
-.digit-legend {
-    margin-top: 15px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 12px;
-    font-size: 12px;
-}
-
-.digit-legend .legend-item {
-    cursor: pointer;
-    padding: 2px 6px;
-    border-radius: 3px;
-    transition: background-color 0.15s ease;
-}
-
-.digit-legend .legend-item:hover {
-    background-color: var(--viz-hover-bg);
-}
-
-.digit-legend .legend-item.dimmed {
-    opacity: 0.4;
-}
-
-.digit-legend .legend-color {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-}
-
-/* ============================================
-   Tooltip for Digit Image
-   ============================================ */
-.digit-tooltip {
-    position: fixed;
-    z-index: 1000;
-    padding: 10px;
-    background-color: var(--mnist-tooltip-bg);
-    border: 2px solid var(--mnist-tooltip-border);
-    border-radius: 6px;
-    box-shadow: 0 4px 12px var(--mnist-tooltip-shadow);
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.15s ease;
-}
-
-.digit-tooltip.visible {
-    opacity: 1;
-}
-
-#tooltip-canvas {
-    display: block;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
-    border: 1px solid var(--viz-border);
-    background-color: var(--book-ink);
-}
-
-.tooltip-label {
-    margin-top: 8px;
-    text-align: center;
-    color: var(--viz-text);
-}
-
-.tooltip-digit {
-    display: block;
-    font-size: 14px;
-    font-weight: bold;
-}
-
-.tooltip-coords {
-    display: block;
-    font-family: var(--viz-mono-font);
-    font-size: 10px;
-    color: var(--viz-text-muted);
-    margin-top: 4px;
-}
-
-/* ============================================
-   Metrics Panel
-   ============================================ */
-.metrics-panel-body {
-    padding: 8px 15px !important;
-}
-
-/* ============================================
-   Display Options Panel
-   ============================================ */
-.size-control {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1;
-}
-
-.size-control input[type="range"] {
-    flex: 1;
-    height: 4px;
-}
-
-.size-control span {
-    min-width: 32px;
-    font-size: 12px;
-    font-weight: bold;
-    color: var(--viz-text);
-    text-align: right;
-}
-
-/* ============================================
-   Digit Filter Panel
-   ============================================ */
-.digit-filter-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 6px;
-    margin-bottom: 10px;
-}
-
-.digit-toggle {
-    font-weight: bold;
-    color: var(--book-surface) !important;
-    border: 2px solid transparent;
-    transition: all 0.15s ease;
-    padding: 4px 0;
-}
-
-.digit-toggle:not(.active) {
-    opacity: 0.3;
-    background-color: var(--viz-text-muted) !important;
-    border-color: var(--viz-text-muted) !important;
-}
-
-.digit-toggle.active {
-    opacity: 1;
-}
-
-.digit-toggle:hover {
-    opacity: 1;
-    transform: scale(1.05);
-}
-
-.filter-actions {
-    display: flex;
-    justify-content: center;
-    gap: 10px;
-}
-
-/* ============================================
-   Highlight State
-   ============================================ */
-.highlight-info {
-    margin-top: 10px;
-    padding: 8px 12px;
-    background-color: var(--viz-hover-bg);
-    border-radius: 4px;
-    font-size: 12px;
-    text-align: center;
-    display: none;
-}
-
-.highlight-info.visible {
-    display: block;
-}
-
-.highlight-info .highlight-digit {
-    font-weight: bold;
-    font-size: 14px;
-}
-
-.highlight-info .btn-clear-highlight {
-    margin-left: 10px;
-}
-
-/* ============================================
-   Data Source Panel
-   ============================================ */
-.data-source-panel {
-    padding: 12px 15px !important;
-}
-
-/* Dataset Selector */
-.dataset-selector {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    margin-bottom: 12px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--viz-border);
-}
-
-.dataset-selector > label {
-    margin: 0;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.dataset-selector .btn-group .btn {
-    font-size: 12px;
-}
-
-.dataset-selector .btn-group .btn.active {
-    background-color: var(--viz-active-bg);
-    border-color: var(--viz-active-border);
-    color: var(--viz-text);
-}
-
-[data-theme="gruvbox-dark"] .dataset-selector .btn-group .btn.active {
-    background-color: rgba(184, 187, 38, 0.3);
-    border-color: var(--gruvbox-green);
-    color: var(--gruvbox-fg);
-}
-
-.data-source-toggle {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    flex-wrap: wrap;
-}
-
-.data-source-toggle > label {
-    margin: 0;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.data-source-toggle .btn-group .btn {
-    font-size: 12px;
-}
-
-.data-source-toggle .btn-group .btn.active {
-    background-color: var(--viz-active-bg);
-    border-color: var(--viz-active-border);
-    color: var(--viz-text);
-}
-
-[data-theme="gruvbox-dark"] .data-source-toggle .btn-group .btn.active {
-    background-color: rgba(250, 189, 47, 0.3);
-    border-color: var(--gruvbox-yellow);
-    color: var(--gruvbox-fg);
-}
-
-.data-source-info {
-    font-size: 11px;
-    color: var(--viz-text-muted);
-}
-
-/* ============================================
-   Training Timeline
-   ============================================ */
-.training-timeline {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--viz-border);
-}
-
-.timeline-header {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    margin-bottom: 10px;
-    flex-wrap: wrap;
-}
-
-.timeline-label {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--viz-text);
-}
-
-.epoch-display,
-.accuracy-display {
-    font-size: 12px;
-    color: var(--viz-text-muted);
-}
-
-.epoch-display strong,
-.accuracy-display strong {
-    color: var(--viz-text);
-    font-family: var(--viz-mono-font);
-}
-
-.timeline-controls {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    position: relative;
-}
-
-.timeline-controls .btn {
-    padding: 4px 10px;
-}
-
-.epoch-slider {
-    flex: 1;
-    min-width: 200px;
-    height: 6px;
-    cursor: pointer;
-}
-
-.epoch-markers {
-    position: absolute;
-    left: 50px;
-    right: 0;
-    top: 28px;
-    display: flex;
-    justify-content: space-between;
-    padding: 0 8px;
-}
-
-.epoch-marker {
-    font-size: 10px;
-    color: var(--viz-text-muted);
-    cursor: pointer;
-    padding: 2px 4px;
-    border-radius: 3px;
-    transition: all 0.15s ease;
-    font-family: var(--viz-mono-font);
-}
-
-.epoch-marker:hover {
-    background-color: var(--viz-hover-bg);
-    color: var(--viz-text);
-}
-
-.epoch-marker.active {
-    background-color: var(--viz-active-bg);
-    color: var(--viz-active-border);
-    font-weight: bold;
-}
-
-[data-theme="gruvbox-dark"] .epoch-marker.active {
-    background-color: rgba(250, 189, 47, 0.3);
-    color: var(--gruvbox-yellow);
-}
-
-.timeline-hint {
-    margin-top: 20px;
-    font-size: 11px;
-    color: var(--viz-text-muted);
-    font-style: italic;
-}
-
-.timeline-hint i {
-    color: var(--viz-active-border);
-}
-
-/* ============================================
-   Responsive Adjustments
-   ============================================ */
-@media (max-width: 992px) {
-    #scatter-canvas {
-        width: 100%;
-        max-width: 600px;
-        height: auto;
-    }
-
-    .digit-legend {
-        gap: 8px;
-        font-size: 11px;
-    }
-}
-
-@media (max-width: 768px) {
-    .algorithm-tabs .btn {
-        font-size: 11px;
-        padding: 5px 8px;
-    }
-
-    .digit-filter-grid {
-        grid-template-columns: repeat(5, 1fr);
-        gap: 4px;
-    }
-
-    .digit-toggle {
-        font-size: 12px;
-        padding: 3px 0;
-    }
-
-    .digit-legend {
-        font-size: 10px;
-        gap: 6px;
-    }
-
-    .digit-legend .legend-color {
-        width: 12px;
-        height: 12px;
-    }
-}
-
-@media (max-width: 480px) {
-    .digit-filter-grid {
-        grid-template-columns: repeat(5, 1fr);
-    }
-}
+/* Embeddings visualizer. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
+
+.mn-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
+.mn-badge { font-family: var(--viz-mono-font); font-size: 0.82em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+.mn-plot { margin: 0; }
+.mn-plot canvas { display: block; width: 100%; aspect-ratio: 1.25; touch-action: manipulation; }
+.mn-plot figcaption { padding: 0 0.7em 0.3em; font-size: 0.8em; color: var(--book-muted); }
+
+/* the legend */
+.mn-legend-body, .mn-train-body { border-top: 1px solid var(--book-grid); padding-top: 0.5em; padding-bottom: 0.5em; }
+.mn-legend { display: flex; flex-wrap: wrap; gap: 0.3em; }
+.mn-chip { display: inline-flex; align-items: stretch; border: 1px solid var(--book-grid); background: var(--book-surface); }
+.mn-chip button { border: 0; background: none; padding: 0.15em 0.45em; font-size: 0.82em; color: var(--book-ink); cursor: pointer; }
+.mn-chip .mn-eye { color: var(--book-muted); border-left: 1px solid var(--book-grid); }
+.mn-chip:hover { border-color: var(--book-axis); }
+.mn-chip.active { border: 2px solid var(--book-ink); }
+.mn-chip.mn-off .mn-chip-main { opacity: 0.4; text-decoration: line-through; }
+.mn-dot { display: inline-block; width: 0.75em; height: 0.75em; border-radius: 50%; margin-right: 0.35em; vertical-align: -0.05em; }
+html[data-readonly] .mn-chip button { cursor: default; }
+
+/* training */
+.mn-train-body { display: flex; flex-direction: column; gap: 0.4em; }
+.mn-timeline canvas { display: block; width: 100%; aspect-ratio: 5; max-height: 180px; cursor: pointer; }
+.mn-timeline canvas[hidden] { display: none; }
+html[data-readonly] .mn-timeline canvas { cursor: default; }
+.mn-tl-note { font-size: 0.8em; color: var(--book-ink-soft); }
+.mn-key { display: inline-block; width: 1em; height: 0.2em; vertical-align: 0.25em; margin-right: 0.3em; }
+.mn-key-train { background: var(--book-gold-strong); }
+.mn-key-knn { background: var(--book-blue); }
+
+/* the picked image */
+.mn-empty { margin: 0.3em 0; color: var(--book-muted); font-size: 0.88em; }
+.mn-pick { display: flex; flex-wrap: wrap; gap: 1em 1.4em; align-items: flex-start; }
+.mn-pick-main { display: flex; flex-direction: column; align-items: center; gap: 0.3em; }
+.mn-pick-main img { width: clamp(5em, 18vw, 8em); image-rendering: pixelated; border: 1px solid var(--book-axis); }
+.mn-pick-label { font-weight: 600; font-size: 0.9em; }
+.mn-pick-nb { flex: 1 1 16em; min-width: 0; }
+.mn-sub { font-size: 0.82em; color: var(--book-ink-soft); margin-bottom: 0.4em; }
+.mn-nb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6em, 1fr)); gap: 0.4em; }
+.mn-nb { display: flex; flex-direction: column; align-items: center; padding: 2px; background: var(--book-surface); border: 2px solid var(--book-grid); cursor: pointer; }
+.mn-nb img { width: 100%; image-rendering: pixelated; }
+.mn-nb span { font-size: 0.7em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--book-ink-soft); }
+.mn-nb.mn-same { border-color: var(--book-green); }
+.mn-nb.mn-diff { border-color: var(--book-red); }
+.mn-noimg { display: block; width: 100%; aspect-ratio: 1; background: var(--book-sunken); }
+html[data-readonly] .mn-nb { cursor: default; }
+
+/* the tabs */
+.mn-classes { font-size: 0.85em; }
+.mn-classes tr { cursor: pointer; }
+.mn-classes tr.active td { background: rgba(var(--book-gold-rgb), 0.18); }
+.mn-bar-cell { position: relative; width: 60%; }
+.mn-bar { position: absolute; left: 0; top: 20%; bottom: 20%; }
+.mn-bar-num { position: relative; font-family: var(--viz-mono-font); }
+html[data-readonly] .mn-classes tr { cursor: default; }
+@media (max-width: 600px) { .mn-timeline canvas { aspect-ratio: 3; } }
