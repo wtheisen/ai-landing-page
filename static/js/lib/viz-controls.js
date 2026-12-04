@@ -44,10 +44,11 @@ function holdRepeat(btn, fn) {
 export function renderControls(root, specs, viz) {
     const binds = [];
     const read = key => (key in viz.ui ? viz.ui : viz.state)[key];
-    const write = (key, value) => (key in viz.ui ? viz.setUI({ [key]: value }) : viz.set({ [key]: value }));
     const box = h('div', { class: 'viz-controls' });
 
     function build(c) {
+        // c.patch(value, state) can turn one control's value into a wider change (a new dataset drops edited points)
+        const write = (key, value) => (key in viz.ui ? viz.setUI({ [key]: value }) : viz.set(c.patch ? c.patch(value, viz.state) : { [key]: value }));
         const id = 'vc-' + (c.key || c.type) + '-' + (++uid);
         let el, sync;
         if (c.type === 'select') {
@@ -123,8 +124,8 @@ export function renderControls(root, specs, viz) {
         };
         const btn = (ic, title, fn, cls) => { const b = h('button', { type: 'button', class: 'btn btn-sm ' + cls, title, 'aria-label': title }, icon(ic)); b.addEventListener('click', fn); return b; };
         const bPlay = btn('fa-play', 'Play the steps', () => (viz.ui.playing ? stop() : play()), 'btn-success');
-        const bBack = btn('fa-step-backward', 'Step back', () => { stop(); const s = viz.state[c.key]; go(s === null ? count() - 1 : Math.max(0, s - 1)); }, 'btn-info');
-        const bFwd = btn('fa-step-forward', 'Step forward', () => { stop(); const s = viz.state[c.key], n = count(); go(s === null ? 0 : s + 1 >= n ? null : s + 1); }, 'btn-info');
+        const bBack = btn('fa-step-backward', 'Step back', () => { stop(); const s = viz.state[c.key]; go(s === null ? count() - 1 : Math.max(0, s - 1)); }, 'btn-default');
+        const bFwd = btn('fa-step-forward', 'Step forward', () => { stop(); const s = viz.state[c.key], n = count(); go(s === null ? 0 : s + 1 >= n ? null : s + 1); }, 'btn-default');
         const bDone = btn('fa-forward-fast', 'Show the answer', () => { stop(); go(null); }, 'btn-default');
         const label = h('span', { class: 'vc-step-label', 'aria-live': 'polite' });
         const el = h('div', { class: 'vc vc-playback', role: 'group', 'aria-label': 'Steps' }, h('div', { class: 'btn-group btn-group-sm' }, bBack, bPlay, bFwd, bDone), label);

@@ -103,6 +103,21 @@ export function fitCanvas(canvas) {
     return { ctx, width: r.width, height: r.height };
 }
 
+/** The infoTabs() macro's button tabs (each page used to wire these itself). */
+export function bindInfoTabs(root) {
+    root.querySelectorAll('.info-panel-tabs').forEach(group => {
+        if (group.dataset.bound) return;
+        group.dataset.bound = '1';
+        const body = group.closest('.panel').querySelector('.info-panel-body');
+        group.addEventListener('click', e => {
+            const btn = e.target.closest('[data-tab]');
+            if (!btn) return;
+            group.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === btn));
+            body.querySelectorAll(':scope > .info-tab-content').forEach(p => p.classList.toggle('active', p.id === 'tab-' + btn.dataset.tab));
+        });
+    });
+}
+
 // ---- the runtime ----
 
 export function defineViz(spec) {
@@ -151,9 +166,11 @@ export function defineViz(spec) {
             const el = typeof v.el === 'string' ? document.querySelector(v.el) : v.el;
             if (!el) { console.warn('[viz-runtime] no element for part', name); continue; }
             el.setAttribute('data-viz-part', name);
+            if (v.figure) el.setAttribute('data-viz-figure', '');
             els[name] = el;
             if (v.controls) controlSets[name] = renderControls(el, v.controls, viz);
         }
+        bindInfoTabs(document);
         if (query.embed === 'part') {
             document.documentElement.setAttribute('data-embed', 'part');
             const want = (query.parts.length ? query.parts : [Object.keys(views).find(n => views[n].figure) || Object.keys(views)[0]]).filter(n => els[n]);
@@ -162,6 +179,14 @@ export function defineViz(spec) {
             box.setAttribute('data-layout', query.layout);
             want.forEach(n => { const w = document.createElement('div'); w.className = 'viz-part-slot'; w.setAttribute('data-slot', n); w.appendChild(els[n]); box.appendChild(w); });
             (document.getElementById('main-content') || document.body).appendChild(box);
+            // the figure's canvas may use the height the other parts leave: --viz-rest is the page down to the parts' end, less that canvas
+            const fig = want.find(n => views[n].figure);
+            const cv = fig && els[fig].querySelector('canvas');
+            if (cv && window.ResizeObserver) {
+                const fit = () => box.style.setProperty('--viz-rest', Math.ceil(box.getBoundingClientRect().bottom + window.scrollY - cv.getBoundingClientRect().height) + 'px');
+                new ResizeObserver(fit).observe(box);
+                fit();
+            }
         }
     }
 
@@ -189,10 +214,12 @@ export function defineViz(spec) {
         }, 250);
     }
 
-    // eai-changed: at most one per frame, the last state wins
+    // eai-changed: one per task (a burst of sets from one event coalesces), the last state wins. Not tied to
+    // animation frames, which a hidden page or a backgrounded pane throttles to about one a second.
     function sendChanged() {
         if (window.parent === window || changedFrame) return;
-        changedFrame = requestAnimationFrame(() => { changedFrame = 0; post({ type: 'eai-changed', state: viz.get() }); });
+        changedFrame = 1;
+        queueMicrotask(() => { changedFrame = 0; post({ type: 'eai-changed', state: viz.get() }); });
     }
 
     function post(msg, to, origin) {
@@ -207,9 +234,12 @@ export function defineViz(spec) {
         if (!el) return { png: null, width: 0, height: 0 };
         if (v.snapshot) return v.snapshot(el, state, viz.derived());
         renderNow();
-        const box = el.getBoundingClientRect();
         const layers = [...el.querySelectorAll('canvas, svg')].filter(n => !(n.ownerSVGElement) && n.getClientRects().length);
-        if (!layers.length) return { png: null, width: box.width, height: box.height };
+        if (!layers.length) { const r = el.getBoundingClientRect(); return { png: null, width: r.width, height: r.height }; }
+        // the picture is the drawn layers' bounding box (HTML text around them, like a caption, is left out)
+        const rs = layers.map(n => n.getBoundingClientRect());
+        const left = Math.min(...rs.map(r => r.left)), top = Math.min(...rs.map(r => r.top));
+        const box = { left, top, width: Math.max(...rs.map(r => r.right)) - left, height: Math.max(...rs.map(r => r.bottom)) - top };
         const first = layers.find(n => n.tagName === 'CANVAS');
         const k = first ? first.width / (first.getBoundingClientRect().width || 1) : (window.devicePixelRatio || 1);
         const out = document.createElement('canvas');

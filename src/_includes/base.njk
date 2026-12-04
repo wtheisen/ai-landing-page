@@ -1,3 +1,4 @@
+{%- set isViz = extraScript or extraModule -%}
 <!DOCTYPE html>
 <html lang="en" data-theme="bluegold">
     <head>
@@ -17,7 +18,7 @@
 	<link rel="canonical" href="{{ canonicalUrl }}">
 
 	<!-- Open Graph -->
-	<meta property="og:type" content="{% if extraScript %}article{% else %}website{% endif %}">
+	<meta property="og:type" content="{% if isViz %}article{% else %}website{% endif %}">
 	<meta property="og:title" content="{{ pageTitle }}">
 	<meta property="og:description" content="{{ metaDesc }}">
 	<meta property="og:url" content="{{ canonicalUrl }}">
@@ -31,7 +32,7 @@
 	<meta name="twitter:image" content="{{ ogImageUrl }}">
 
 	<!-- JSON-LD Structured Data -->
-	{% if extraScript %}
+	{% if isViz %}
 	<script type="application/ld+json">
 	{
 		"@context": "https://schema.org",
@@ -267,7 +268,7 @@
             (dark ? 'gruvbox-dark.css?v=20261014-contrast2' : 'bluegold.css');
     })();
     </script>
-	{% if extraScript %}
+	{% if isViz %}
 	<!-- Shared visualization styles -->
 	<link rel="stylesheet" href="{{ prefix | default('') }}static/css/visualizations.css">
 	{% endif %}
@@ -1020,7 +1021,7 @@
 	<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.3/jquery.min.js"></script>
 	<script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
 	<!-- Shared visualization library modules (load before visualization scripts) -->
-	{% if extraScript or extraModule %}
+	{% if isViz %}
 	<script type="module">
 		// Load shared modules and expose them globally for IIFE-based visualizations
 		import { PlaybackController } from './static/js/lib/playback-controller.js';
