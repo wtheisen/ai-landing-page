@@ -248,3 +248,26 @@ one scale on both axes, so the angles drawn are the angles measured.
   variance that keeping PC1 alone loses. Points can now be moved and deleted. Snap to PCA turns at most a quarter
   turn (an axis and its reverse are the same line).
 
+## Decision tree (rebuilt 2026-12-04)
+
+Rebuilt rather than moved in page mode: no state functions, random datasets, and a prediction panel that never
+showed. Its script wrote the query, class, path and leaf counts into element ids (`metric-prediction`,
+`class-distribution`, ...) that were not in the page, so a classified point showed only a popup on the canvas.
+
+- `static/js/dtree-model.js` (tests: `tests/dtree-model.test.cjs`, `tests/dtree-saved-states.test.cjs`): Gini and
+  entropy, CART growth (best split by sorting, ties to x then the lower threshold), a spec built against the points
+  (regions, counts, impurity, gain), classification, and the state.
+- State v1: `dataset, seed, n, points, build, criterion, depth, tree, regions, query, pick`. `tree` is null for a grown
+  tree, which is regrown from the points (deterministic); a moved threshold or a designed tree stores the spec
+  (`{}` a leaf, `{f, t, l, r}` a split). `cleanSpec` keeps each threshold inside its region; a region narrowed below
+  0.02 loses its split. Node ids are root paths: `n`, `nl`, `nlr`. The query and the picked node are in the state, so
+  a mirror shows the same prediction and the same node's numbers.
+- Old params `dataset-select`, `criterion-select`, `max-depth-value` (1 to 15) and `show-boundaries` still apply.
+- Parts: `plot`, `tools` (Classify / Add / Delete, class to add, Clear), `controls`, `tree` (the diagram; tap a node to
+  pick it), `predict` (each question on the query's way down, and its leaf's counts), `node` (the picked node's
+  impurities and gain; in Design, buttons to split a leaf at its best threshold or remove a split).
+- Changed from the old page: the split dialog with its slider is gone (Design splits a leaf at the best threshold for
+  the feature you choose; then drag its line); the classification animation and its speed are gone (the Prediction
+  tab lists the steps instead); an empty leaf takes its parent's class rather than class 1. Datasets Overlap and
+  5 clusters are offered.
+
