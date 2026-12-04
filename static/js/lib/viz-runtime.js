@@ -99,7 +99,7 @@ export function clampByControls(state, controls) {
             let n = Number(v);
             if (!Number.isFinite(n)) n = c.default ?? c.min ?? 0;
             if (c.min !== undefined) n = Math.max(c.min, n);
-            if (c.max !== undefined) n = Math.min(c.max, n);
+            if (typeof c.max === 'number') n = Math.min(c.max, n);   // a max(state) is the page's normalize's to keep
             if (c.type === 'stepper') n = Math.round(n);
             s[c.key] = n;
         } else if ((c.type === 'select' || c.type === 'segmented') && c.options) {
