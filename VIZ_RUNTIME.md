@@ -623,6 +623,25 @@ new word, which is what a tokenizer is for.
 - Parts: `badge`, `corpus` (figure; click a word to tokenize it), `play`, `pairs`, `rules`, `encode`, `words`,
   `settings` (group `controls` = play + words + settings), `vocab` (Vocabulary tab), `math` (Math tab).
 
+## Markov babbler (rebuilt 2026-12-04)
+
+Rebuilt: punctuation was stripped before sentence ends were looked for, so starts were never found and sentences never
+ended; generation used Math.random, so no link could show the same text twice; a metrics panel and a candidates panel
+sat outside the info tabs.
+
+- `static/js/markov-babbler-corpora.js`: the five corpora, moved unchanged from the old script.
+- `static/js/markov-babbler-model.js` (tests: `tests/markov-babbler-model.test.cjs`,
+  `tests/markov-babbler-saved-states.test.cjs`): `tokenize` ('.' is a token), `build` (tables for every context length
+  up to the order, and sentence starts), `candidates`, `entropy`, `draw`, `generate` (the word at position i is drawn
+  with a generator seeded by (roll, i); a pick replaces the draw; backoff to shorter contexts), `longestCopy`.
+- State v1: `corpus, text (custom), order (1–4), start (a first word or ''), length (10–100), roll, picks ({position:
+  word}), at (the word explained, null = the last), sweep (words after at are not written yet)`. The default opens on
+  word 7 of the nursery rhymes, 'clock', one of 25 words seen after 'the'.
+- Old params (base.njk's URLStateManager, rewritten on every load): `corpus` and `seed` (the seed word, `__random__` =
+  none) → `start`. The order, length and custom text were never saved.
+- Parts: `badge`, `graph` (figure; click a candidate to choose it), `text` (click a word), `play`, `table`
+  (Candidates tab), `source`, `settings` (group `controls` = play + source + settings), `stats` (Math tab).
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
