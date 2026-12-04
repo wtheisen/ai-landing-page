@@ -565,6 +565,24 @@ averages over positions too. Raw and normalized histograms had separate axes, wh
   groups + settings), `axes` (the reduction table, current layer marked), `math`.
 - A view that can hide must hide an inner element: the runtime skips rendering views whose own element has no box.
 
+## CNN (rebuilt 2026-12-04)
+
+Rebuilt: the only way to see a computation was to animate or step; the blur kernel summed (outputs near 2300); there
+was no ReLU; pooling and metrics sat in panels outside the info tabs; the feature map coloured negatives red.
+
+- `static/js/cnn-model.js` (tests: `tests/cnn-model.test.cjs`, `tests/cnn-saved-states.test.cjs`): an 8 × 8 input in
+  0–1 (`IMAGES`: seven, square, x, cross (a plus, the old page's), diagonal, stripes, checker, gradient), `KERNELS` in
+  3 × 3 and 5 × 5 (blur averages), `padImage`, `windowAt` (products and sum), `convolve`, `relu`, `pool`, `receptive`
+  (a pool cell's patch of the padded input), `sizeText` (the output-size arithmetic written out).
+- State v1: `image, pixels (64 values or null), kernel (a preset or custom), weights (k² or null), ksize, stride, pad
+  ('valid' | 'same'), relu, pool ('max' | 'avg' | 'none'), at (['conv' | 'pool', r, c] or null), sweep`. `sweep`
+  means the kernel is mid-slide: feature cells after `at` are drawn as not yet computed. Custom weights resize about
+  their centre when the kernel size changes.
+- Old params (base.njk's URLStateManager, rewritten on every load): `input` (checkerboard → checker, random → the
+  default), `filter-size`, `stride`, `padding` (none → valid). The kernel was never saved.
+- Parts: `badge`, `pipe` (figure; click an output cell, paint input pixels), `calc`, `play`, `kernel`, `settings`
+  (group `controls` = play + kernel + settings), `sizes` (Math tab).
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
