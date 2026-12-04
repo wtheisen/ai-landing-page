@@ -44,7 +44,8 @@
 .viz-part-slot > [data-viz-part] { display: block !important; }
 
 /* the figure's canvas fills what the other parts leave of the frame (the view keeps its own aspect inside) */
-[data-embed="part"] [data-viz-figure] canvas { max-height: calc(100vh - var(--viz-rest, 0px)); }
+/* …but never under half the frame: when the other parts are taller than the frame, the page scrolls instead */
+[data-embed="part"] [data-viz-figure] canvas { max-height: max(50vh, calc(100vh - var(--viz-rest, 0px))); }
 
 /* ?readonly=1: a mirrored copy. Inputs are inert but drawn at full strength, so a projector shows them clearly. */
 [data-readonly] [data-viz-part], [data-readonly] [data-viz-part] * { cursor: default !important; }
