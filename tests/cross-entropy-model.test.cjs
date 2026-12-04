@@ -46,8 +46,12 @@ test('derive: a sample at a snapshot, and its curve', async () => {
     assert.ok(d.curve[10].mean < d.curve[0].mean);                  // training lowers the mean loss
     near(d.curve[0].mean, Math.log(10), 0.15);                      // an untrained network is near uniform
     const t = derive(normalizeState({ ...STATE_DEFAULTS, mode: 'text', sample: 2, snap: 10 }));
-    assert.deepEqual([t.soft, t.labels[t.top]], [true, 'mat']);     // the recorded model gets this one wrong
+    // "the cat sat on": the → 50%, a → 50%. Retrained 2026-12-04 (it read a padding position and guessed "mat").
+    assert.equal(t.soft, true);
+    assert.ok(['the', 'a'].includes(t.labels[t.top]));
+    assert.equal(t.correct, true);
     near(t.Hy, Math.log(2)); near(t.kl, t.L - t.Hy);
+    assert.ok(t.kl < 0.02, 'close to the floor H(y)');
 });
 
 test('manual: uniform, then a dragged bar', async () => {

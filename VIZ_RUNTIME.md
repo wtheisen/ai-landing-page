@@ -495,8 +495,13 @@ Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the 
 
 - `static/js/cross-entropy-model.js` (tests: `tests/cross-entropy-model.test.cjs`, `tests/cross-entropy-saved-states.test.cjs`):
   the loss (nats), `topGuess` (null on a tie), `isCorrect` (with soft labels, any of the label's best classes), and
-  `derive`. The three recorded runs (`static/json/cross-entropy-*.json`, unchanged) reach the model through
+  `derive`. The three recorded runs (`static/json/cross-entropy-*.json`) reach the model through
   `setData(mode, json)`: the page fetches them, the tests read them from disk. The model never fetches.
+- Text run retrained 2026-12-04 (Eric): `scripts/generate_text_data.py` read the guess at the last position of a
+  right-padded row, a padding position for any context shorter than the longest, so "X sat on" guessed "mat" (0.58).
+  It now reads each row's last real token, with a fixed seed. Same corpus, soft labels and hard training targets.
+  Final losses: "X sat on" 1.57–1.61 → 0.697 (floor ln 2 = 0.693); "the"/"a" 0.70 → 0.71; "X sat" 0.67–0.68 →
+  0.64. Mean 1.045 → 0.678. MNIST and CIFAR-10 runs unchanged.
 - New: with soft labels (Text) the readout, the Math tab and the Training tab show the floor H(y) and the gap, the KL
   divergence; the old page said a loss of 0 was always possible. The Training tab plots this sample's loss and the
   mean of the 10 at each snapshot (tap a point to go there). A uniform guess no longer counts as a correct top guess.

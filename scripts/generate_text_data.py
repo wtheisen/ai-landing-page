@@ -31,6 +31,7 @@ TOTAL_EPOCHS = 25
 BATCH_SIZE = 32
 LEARNING_RATE = 0.01
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+SEED = 0  # fixed so the recorded run can be reproduced
 
 # Minimum entropy threshold for "interesting" samples
 MIN_ENTROPY = 0.5  # Only select samples with meaningful ambiguity
@@ -200,8 +201,8 @@ class TinyTransformer(nn.Module):
         self.fc_out = nn.Linear(d_model, vocab_size)
         self.max_len = max_len
 
-    def forward(self, x):
-        # x: (batch, seq_len) - token IDs
+    def forward(self, x, lengths):
+        # x: (batch, seq_len) - token IDs, right-padded; lengths: the real length of each row
         # Create causal mask
         seq_len = x.size(1)
         mask = nn.Transformer.generate_square_subsequent_mask(seq_len).to(x.device)
@@ -213,13 +214,16 @@ class TinyTransformer(nn.Module):
         # Transform
         x = self.transformer(x, mask=mask, is_causal=True)
 
-        # Output logits for last position
-        logits = self.fc_out(x[:, -1, :])
+        # Output logits at each row's last real token. (Reading position -1 read a padding position for any
+        # context shorter than the longest: "the cat sat on" then guessed "mat", the token that follows at that
+        # position in the longest sentences.) The causal mask keeps real tokens from attending to the padding.
+        idx = (lengths - 1).clamp(min=0)
+        logits = self.fc_out(x[torch.arange(x.size(0), device=x.device), idx, :])
         return logits
 
-    def predict_proba(self, x):
+    def predict_proba(self, x, lengths):
         """Get softmax probabilities for next token."""
-        logits = self.forward(x)
+        logits = self.forward(x, lengths)
         return F.softmax(logits, dim=1)
 
 
@@ -294,7 +298,8 @@ def get_predictions(model, samples, device, max_len):
         for sample in samples:
             ctx = pad_sequence(sample['context_ids'], max_len)
             ctx_tensor = torch.tensor([ctx], dtype=torch.long).to(device)
-            probs = model.predict_proba(ctx_tensor)
+            lengths = torch.tensor([len(sample['context_ids'])], dtype=torch.long).to(device)
+            probs = model.predict_proba(ctx_tensor, lengths)
             predictions.append(probs.cpu().numpy()[0])
 
     return predictions
@@ -324,17 +329,20 @@ def train_epoch(model, contexts, targets, optimizer, device, max_len):
         # Prepare batch
         batch_ctx = []
         batch_tgt = []
+        batch_len = []
         for idx in batch_indices:
             ctx = pad_sequence(contexts[idx], max_len)
             batch_ctx.append(ctx)
             batch_tgt.append(targets[idx])
+            batch_len.append(len(contexts[idx]))
 
         batch_ctx = torch.tensor(batch_ctx, dtype=torch.long).to(device)
         batch_tgt = torch.tensor(batch_tgt, dtype=torch.long).to(device)
+        batch_len = torch.tensor(batch_len, dtype=torch.long).to(device)
 
         # Forward pass
         optimizer.zero_grad()
-        logits = model(batch_ctx)
+        logits = model(batch_ctx, batch_len)
         loss = F.cross_entropy(logits, batch_tgt)
 
         # Backward pass
@@ -363,6 +371,8 @@ def main():
     print(f"Training tiny transformer for next-token prediction with SOFT LABELS")
     print(f"Minimum entropy threshold: {MIN_ENTROPY}")
     print()
+
+    torch.manual_seed(SEED)
 
     # Create training data with soft labels
     contexts, targets, soft_labels, context_counts = create_training_data()
