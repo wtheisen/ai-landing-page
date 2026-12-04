@@ -223,3 +223,28 @@ trainer that chose pairs with Math.random(), so two mirrored copies could disagr
   deep inside their class were marked as support vectors).
 - Runtime change: a page's `normalize` now runs before the controls clamp their keys, so it can map an old value
   (the select would otherwise replace `blobs3` with its first option).
+
+## PCA Explorer (rebuilt 2026-12-04)
+
+Rebuilt rather than moved in page mode: its datasets came from Math.random(), and its plot was wrong. It drew each
+feature divided by its own standard deviation but measured variance on the raw data, so whenever the two features had
+different spreads the axes it drew (and the "true" PC1) pointed elsewhere than the cloud it drew. The rebuilt plot uses
+one scale on both axes, so the angles drawn are the angles measured.
+
+- `static/js/pca-explorer-model.js` (tests: `tests/pca-explorer-model.test.cjs`, `tests/pca-explorer-saved-states.test.cjs`):
+  seeded datasets, mean and covariance, the 2×2 eigendecomposition, variance along a direction, and the state.
+- State v1: `dataset, seed, noise1, noise2, points, t1, t2, lock, show, ellipse, answer`. `points` is null for a
+  generated dataset; editing points makes them `custom`. Angles are radians, y up, in the points' own coordinates.
+- v0 (`{pts, t1, t2, lock, proj, p1, p2}`) maps across: `pts` become custom points; `proj` 0 or both steps off is
+  `show: none`, "PC1 only" is `project`, both steps is `rotate`. Old params `pce-dataset`, `pce-noise-x1/x2`,
+  `pce-lock-ortho` still apply. The two chapter links (in the PCA chapter's pre-split backup) are frozen in the tests.
+- Parts: `plot`, `tools` (Move / Add / Delete, Clear), `controls`, `variance` (bars with the best possible marked),
+  `math` (covariance, eigenvectors, your axes), `spread` (each axis's scores under a normal curve).
+- Other changes from the old page: changing the data no longer turns your axes onto the eigenvectors (it did on every
+  added point, and on load, so the page opened on the answer); your axes now start on x₁ and x₂. The Projection /
+  PC1 only / PC1+PC2 buttons and the two step checkboxes (the buttons only switched the drawing on or off) are one
+  Show choice; "Projection onto PC1" draws each point's distance to the PC1 line, which the About text already
+  described. "Combined" (100% whenever the axes are at right angles in 2D) is replaced by "Lost": the share of the
+  variance that keeping PC1 alone loses. Points can now be moved and deleted. Snap to PCA turns at most a quarter
+  turn (an axis and its reverse are the same line).
+
