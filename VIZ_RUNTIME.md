@@ -700,6 +700,26 @@ class, and nothing said how well the classes separate.
   `pick` (the image, its 8 nearest neighbours, the vote), `settings` (group `controls` = play + settings),
   `classes` (Classes tab), `math` (Math tab).
 
+## Diffusion (rebuilt 2026-12-04)
+
+Rebuilt: 780 lines. Its linear β from 10⁻⁴ to 0.02 was DDPM's 1,000-step schedule used for 10–100 steps, so the data
+never became noise (ᾱ ≈ 0.6 after 50 steps); its "reverse" replayed the forward frames backwards; the points were
+random on every load and only the controls were saved.
+
+- `static/js/diffusion-model.js` (tests: `tests/diffusion-model.test.cjs`, `tests/diffusion-saved-states.test.cjs`):
+  `schedule` (linear or cosine, defined in continuous time so any T ends at ᾱ_T < 10⁻⁴), `forward` (the real chain),
+  `denoise` (the exact E[x₀ | x_t] for the 300 points blurred by h = 0.1: what a perfectly trained network would
+  output), `reverse` (DDPM ancestral sampling from the forward chain's last frame), `run` (memoized). Seeded: a saved
+  state shows the same points. At T = 50, 97–100% of samples land within 0.15 of a data point (pure noise: 15–40%),
+  and few are copies of a data point.
+- State v1: `dist (swiss-roll, two-moons, gaussian-mixture, ring), steps (10–200), schedule (linear, cosine), mode
+  (forward, reverse, both), k (playback frame; null = finished), seed, pick (point index), field (denoiser arrows),
+  data (show the data)`. Playback speed is ui, not saved.
+- Old params: `distribution-select` → `dist`, `steps-slider` → `steps`, `process-select` → `mode`; `speed-slider` is
+  dropped from the address.
+- Parts: `badge`, `plot` (click a point to follow its path), `play`, `schedule` (click a step), `settings` (group
+  `controls` = play + settings), `math` (Math tab).
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
