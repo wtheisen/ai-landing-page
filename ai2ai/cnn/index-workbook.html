@@ -11558,11 +11558,11 @@ L 368.2908 183.9528
 <section class="page" id="lec-cnn-pytorch" data-view="slides workbook" data-topic="architecture" style="--gap: 22pt;">
   <h2 data-b="io72l">CNNs in PyTorch</h2>
   <p data-b="ui6k5">The convolutional block: two rounds of <u class="fill blank" style="width: 294.1pt;">&nbsp;</u>.</p>
-  <b-code lang="python" data-b="reuqq"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div><div>11</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"><span class="kw">from</span> torch <span class="kw">import</span> nn</div><div class="ln"></div><div class="ln">cnn = nn.Sequential(</div><div class="ln">    <span class="cm"># the convolutional block</span></div><div class="ln">    nn.Conv2d(<span class="nu">3</span>, <span class="nu">32</span>, kernel_size=<span class="nu">3</span>, padding=<span class="nu">1</span>),</div><div class="ln">    nn.ReLU(),</div><div class="ln">    nn.MaxPool2d(<span class="nu">2</span>),</div><div class="ln">    nn.Conv2d(<span class="nu">32</span>, <span class="nu">64</span>, kernel_size=<span class="nu">3</span>, padding=<span class="nu">1</span>),</div><div class="ln">    nn.ReLU(),</div><div class="ln">    nn.MaxPool2d(<span class="nu">2</span>),</div></div></b-code>
-<p data-b="hlsnz" data-wb-from="lec-cnn-pytorch-c">Then the fully connected block, which <u class="fill blank" style="width: 300pt;">&nbsp;</u>:</p><b-code lang="python" chain="" data-b="tnreq" data-wb-from="lec-cnn-pytorch-c"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div></div><div class="src"><div class="ln">    <span class="cm"># the fully connected block</span></div><div class="ln">    nn.Flatten(),</div><div class="ln">    nn.Linear(<span class="nu">64</span> * <span class="nu">8</span> * <span class="nu">8</span>, <span class="nu">512</span>), nn.ReLU(),</div><div class="ln">    nn.Linear(<span class="nu">512</span>, <span class="nu">256</span>), nn.ReLU(),</div><div class="ln">    nn.Linear(<span class="nu">256</span>, <span class="nu">10</span>),</div><div class="ln">)</div><div class="ln">x = torch.zeros(<span class="nu">5</span>, <span class="nu">3</span>, <span class="nu">32</span>, <span class="nu">32</span>)  <span class="cm"># 5 blank photos</span></div><div class="ln"><span class="bi">print</span>(cnn(x).shape)</div><div class="ln"><span class="bi">print</span>(<span class="bi">sum</span>(p.numel() <span class="ctl">for</span> p <span class="kw">in</span> cnn.parameters()))</div></div></b-code><b-out data-b="fmbre" data-wb-from="lec-cnn-pytorch-c"><div class="label">Output</div><pre>torch.Size([<span class="nu nn">5</span>, <span class="nu nn">10</span>])
-<span class="nu nn">2250954</span></pre></b-out><div class="foot" data-rt=""><span>Convolutional Neural Networks · CNNs</span><span>36</span></div></section>
-
-
+  <p data-b="hlsnz">Then the fully connected block, which <u class="fill blank" style="width: 300pt;">&nbsp;</u>.</p>
+  <b-code lang="python" data-b="reuqq"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div><div>11</div><div>12</div><div>13</div><div>14</div><div>15</div><div>16</div><div>17</div><div>18</div><div>19</div><div>20</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"><span class="kw">from</span> torch <span class="kw">import</span> nn</div><div class="ln"></div><div class="ln">cnn = nn.Sequential(</div><div class="ln">    <span class="cm"># the convolutional block</span></div><div class="ln">    nn.Conv2d(<span class="nu">3</span>, <span class="nu">32</span>, kernel_size=<span class="nu">3</span>, padding=<span class="nu">1</span>),</div><div class="ln">    nn.ReLU(),</div><div class="ln">    nn.MaxPool2d(<span class="nu">2</span>),</div><div class="ln">    nn.Conv2d(<span class="nu">32</span>, <span class="nu">64</span>, kernel_size=<span class="nu">3</span>, padding=<span class="nu">1</span>),</div><div class="ln">    nn.ReLU(),</div><div class="ln">    nn.MaxPool2d(<span class="nu">2</span>),</div><div class="ln">    <span class="cm"># the fully connected block</span></div><div class="ln">    nn.Flatten(),</div><div class="ln">    nn.Linear(<span class="nu">64</span> * <span class="nu">8</span> * <span class="nu">8</span>, <span class="nu">512</span>), nn.ReLU(),</div><div class="ln">    nn.Linear(<span class="nu">512</span>, <span class="nu">256</span>), nn.ReLU(),</div><div class="ln">    nn.Linear(<span class="nu">256</span>, <span class="nu">10</span>),</div><div class="ln">)</div><div class="ln">x = torch.zeros(<span class="nu">5</span>, <span class="nu">3</span>, <span class="nu">32</span>, <span class="nu">32</span>)  <span class="cm"># 5 blank photos</span></div><div class="ln"><span class="bi">print</span>(cnn(x).shape)</div><div class="ln"><span class="bi">print</span>(<span class="bi">sum</span>(p.numel() <span class="ctl">for</span> p <span class="kw">in</span> cnn.parameters()))</div></div></b-code>
+  <b-out data-b="fmbre"><div class="label">Output</div><pre>torch.Size([<span class="nu nn">5</span>, <span class="nu nn">10</span>])
+<span class="nu nn">2250954</span></pre></b-out>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · CNNs</span><span>36</span></div></section>
 
 <section class="page" id="lec-where-weights" data-view="slides workbook" data-topic="architecture" style="--gap: 22pt;">
   <h2 data-b="ng4d0">Where the Weights Are</h2>
@@ -13238,18 +13238,10 @@ L 377.088 136.58
 
 
 
-
-
-
-
-
-
 <section class="page" id="lec-training" data-view="slides workbook" data-topic="training" style="--gap: 22pt;">
   <h2 data-b="fafbh">Training CNNs (homework bonus)</h2>
   <p data-b="vcpzi">We could ask the same four questions I asked at the start of class for a CNN too!</p>
 <div class="foot" data-rt=""><span>Convolutional Neural Networks · Implementation</span><span>45</span></div></section>
-
-
 
 
 
