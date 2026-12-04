@@ -10,7 +10,7 @@ test('the heuristic and finished games match the old pre-computed trees', async 
     const W = { win: 100, two: 10, one: 1, center: 3, corner: 2 };
     assert.equal(m.heuristic(m.parseBoard('X...O....'), W), -2);   // the early position's stored heuristicValue
     assert.equal(m.heuristic(m.parseBoard('X.O.X.O..'), W), 11);   // mid
-    // early, plain minimax: the root's children at depth 1 and 2 (values read from static/data/tictactoe-early.json)
+    // early, plain minimax: the root's children at depth 1 and 2 (values checked against the old page's static/data/tictactoe-early.json, since removed)
     const kids = async depth => (await m.search(await cfgOf({ position: 'early', alphabeta: false, depth }), new Set(['']))).root.children.map(c => [c.move, c.value]);
     assert.deepEqual(await kids(1), [['1', 8], ['2', 11], ['3', 8], ['5', 0], ['6', 11], ['7', 0], ['8', 2]]);
     assert.deepEqual(await kids(2), [['1', -14], ['2', -8], ['3', -14], ['5', -13], ['6', -8], ['7', -13], ['8', -11]]);

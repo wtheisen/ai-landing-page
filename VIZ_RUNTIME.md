@@ -432,7 +432,7 @@ that renormalized the whole row (a typed 0.9 could show as 0.69).
 
 ## Minimax (rebuilt 2026-12-04)
 
-Rebuilt rather than moved in page mode. The old page drew pre-computed tic-tac-toe trees (`static/data/tictactoe-*.bin.gz`,
+Rebuilt rather than moved in page mode. The old page drew pre-computed tic-tac-toe trees (`static/data/tictactoe-*.bin.gz`, removed 2026-12-04,
 through a worker and Sigma.js from a CDN). It had no state functions, and most of its controls did nothing: the
 Alpha-Beta checkbox, Move Order, the heuristic weights and the cutoff counts were never wired, and Nim only showed an alert.
 
