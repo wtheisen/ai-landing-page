@@ -444,3 +444,28 @@ Alpha-Beta checkbox, Move Order, the heuristic weights and the cutoff counts wer
   the cut marked; Search compares the node count against plain minimax. The tree is drawn on a canvas, with no CDN.
 - The runtime's `clampByControls` now leaves a stepper's `max(state)` function to the page's normalize (before, it
   would have produced NaN).
+
+## A* (rebuilt 2026-12-04)
+
+Rebuilt rather than moved in page mode: 3,500 lines with no state functions; drawn walls and graphs were never
+saved; it searched only when Solve was pressed.
+
+- `static/js/astar-model.js` (tests: `tests/astar-model.test.cjs`, `tests/astar-saved-states.test.cjs`): the old maps
+  (20 × 15) and graphs (Simple, Trap), `gridProblem` / `graphProblem`, and `search` (A*, Dijkstra, BFS, DFS) kept as
+  one step per expansion, with the frontier in the order it will be taken. As before: the frontier is sorted by f
+  (stable; ties by the tie-break), a node is expanded once and never reopened, the goal is tested on expansion,
+  a diagonal costs √2 and may not cut a wall's corner, and graph edges are directed. `heuristicQuality` checks a
+  graph's h: admissible (against the true costs to the goal) and consistent.
+- DFS now records a node's parent when it is expanded. The old page overwrote it when the node was pushed again,
+  so its path could disagree with the search.
+- State v1: `mode` (`grid` | `graph`); `map`, with `walls`, `start` and `goal` once drawn (map `custom`); `graph`,
+  with `net` (`{ nodes: [[id, x, y, h]], edges: [[from, to, cost]], start, goal }`) once edited (graph `custom`);
+  `algo` (astar, dijkstra, bfs, dfs), `heur` (the grid's heuristic), `moves` (`grid` 4 directions | `free` 8), `tie`,
+  `weight` (on h, 1 to 3), `values`, `step` (null: the finished search). Tools, playback and hover are ui.
+- Old links: `sample-select` (a `graph-` value switches to the graph), `heuristic-select` (a heuristic means A* with
+  it), `movement-mode`, `tiebreaker-select`, `heuristic-weight`, `show-values`. `speed` is dropped.
+- Parts: `badge`, `tools`, `plot` (figure: paint walls, or move, add, link and delete nodes; tap a cost to change it),
+  `settings`, `play` (group `controls` = tools + settings + play), `hvalues` (a graph's h table, with the checks),
+  `step`, `lists`, `log`, `compare`.
+- Changed from the old page: the search reruns on every edit, and the finished search shows at once (playback steps
+  through it). A path costlier than the cheapest is called out. Compare runs every algorithm on the current space.
