@@ -321,3 +321,30 @@ ratio, because the scores were exponentiated from −∞ − (−∞).
   shared datasets fix their noise); the prior → posterior canvas became bars beside each other; "Show log
   probabilities" now switches the table to log P rather than appending a breakdown (the Math tab has it); the
   scatter shows the decision regions, which the old About text promised but the page never drew; the data are seeded.
+
+## Logistic regression (rebuilt 2026-12-04)
+
+Rebuilt rather than moved in page mode: no state functions, random data on every load, and its step count was a
+text input, which the old URL manager never saved, so a shared link always opened before training. The 2D view's
+probability shading also showed cell seams.
+
+- `static/js/logistic-regression-model.js` (tests: `tests/logistic-regression-model.test.cjs`, which carries over the
+  old `tests/logistic-regression.test.cjs` checks, and `tests/logistic-regression-saved-states.test.cjs`): sigmoid,
+  stable log loss, the mean gradient, batch steps, `boundaryHits`; `project` (the 3D scene) and `blendCamera` (preset
+  transitions) are here too, so their geometry is tested without a canvas.
+- The run is a replay. State keeps the starting weights `w1, w2, b`, the rate `lr`, the `limit` and the step `iter`;
+  the weights shown are `iter` steps replayed from the start (`trajectory`, cached and extended). A link or a mirror
+  lands on the same step of the same run, and the loss curve and the latest update come from that replay. Editing a
+  weight or the rate starts a new run from the weights shown (`iter` 0), as the old page did.
+- State v1: `dataset, seed, n, points` (null for the seeded set; `custom` keeps its own, at most 200), the run fields,
+  `view` (`2d`, `score`, `probability`), the camera `camera, yaw, pitch, zoom, pan, corner` (pan is a fraction of the
+  canvas, so it survives resizing), `extent` (the score view's fixed scale), `shading, boundary, construction, sel`.
+  Training playback (`playing`, `speed`) is ui: each copy runs its own timer; the steps travel through the state.
+- Old links: `geometry-view`, `geometry-w1`, `geometry-w2`, `geometry-bias`, `show-construction`, `selected-point`,
+  `dataset`, `lr`, `show-probability`, `show-boundary` (and the full ids). The old data were random, so
+  `selected-point` can name a different point now. The chapters do not link the page.
+- Parts: `tools` (inspect / add / delete, class, Clear), `camera` (view and presets), `plot` (figure), `weights`,
+  `sigmoid`, `train`, `play` (group `controls` = train + play), `progress` (metrics, the latest update, loss curve),
+  `math` (the Math tab's four stages for the followed point).
+- Changed from the old page: seeded data with a points stepper and New sample; the step limit is a stepper; speed is
+  − / + rather than a slider; the 2D shading is one smooth image (no seams); canvases fill their panels at any width.
