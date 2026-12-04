@@ -54,5 +54,5 @@ test('v1, frozen: custom text', async () => {
 
 test('a state with unknown fields and missing ones still opens', async () => {
     const s = await loadFrom(stateParam({ v: 1, corpus: 'tech', extra: 7 }));
-    assert.deepEqual([s.corpus, s.order, s.length, s.roll, s.at, 'extra' in s], ['tech', 2, 50, 1, null, false]);
+    assert.deepEqual([s.corpus, s.order, s.length, s.roll, s.at, 'extra' in s], ['tech', 1, 50, 1, 6, false]);
 });

@@ -107,7 +107,7 @@ export function asText(words) {
 // ---- state ----
 
 export const STATE_VERSION = 1;
-export const STATE_DEFAULTS = { corpus: 'nursery', text: '', order: 2, start: '', length: 50, roll: 1, picks: {}, at: null, sweep: false };
+export const STATE_DEFAULTS = { corpus: 'nursery', text: '', order: 1, start: '', length: 50, roll: 1, picks: {}, at: 6, sweep: false };   // word 7: 'clock', one of 25 words seen after 'the'
 
 /**
  * The old page's params: base.njk's URLStateManager saved its two selects (id minus -select), rewriting the URL on

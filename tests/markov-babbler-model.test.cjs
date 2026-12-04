@@ -81,6 +81,7 @@ test('normalize: bad values take defaults; picks must be words of the corpus; at
     const s = m.normalizeState({ corpus: 'x', order: 9, length: 3, roll: -4, start: 'zzz', picks: { 3: 'jack', 4: 'zzz', x: 'jack' }, at: 500, sweep: true });
     assert.deepEqual([s.corpus, s.order, s.length, s.roll, s.start, s.picks, s.at, s.sweep], ['nursery', 4, 10, 1, '', { 3: 'jack' }, 9, true]);
     assert.equal(m.normalizeState({ at: null, sweep: true }).sweep, false);
+    assert.equal(m.derive(m.normalizeState(m.STATE_DEFAULTS)).step.cands.length, 25);   // the default opens on a word with many candidates
     assert.equal(m.normalizeState({ corpus: 'custom', text: 'too short' }).text, 'too short');
 });
 
