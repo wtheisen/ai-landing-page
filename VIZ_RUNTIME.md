@@ -583,6 +583,29 @@ was no ReLU; pooling and metrics sat in panels outside the info tabs; the featur
 - Parts: `badge`, `pipe` (figure; click an output cell, paint input pixels), `calc`, `play`, `kernel`, `settings`
   (group `controls` = play + kernel + settings), `sizes` (Math tab).
 
+## RNN (rebuilt 2026-12-04)
+
+Rebuilt: the old page ran random untrained weights, so its predictions meant nothing; its example menu's labels did not
+match the texts it ran; its task and Inference/Training switches only changed which cells showed an output; its size
+selects only regenerated random matrices.
+
+- A real network: `scripts/train_rnn.mjs` trains a 17-character, 16-unit tanh RNN (one-hot input, softmax output,
+  BPTT with Adam, seeded) on `static/js/rnn-corpus.js` and writes `static/js/rnn-weights.js`. The corpus makes memory
+  matter: after "the cat sat on the " it says m, after "the dog sat on the " l. Change the corpus, rerun the script,
+  run the tests.
+- `static/js/rnn-model.js` (tests: `tests/rnn-model.test.cjs`, `tests/rnn-saved-states.test.cjs`): `cellStep` (every
+  intermediate: hPrev, W_xh x, W_hh h, z, h, y, p), `run` (read: teacher forcing, each step scored against the next
+  character; generate: the text is a prompt, then predictions are fed back until a '.' or 36 steps), `context`
+  (the probability step t gives its target when the network starts fresh at step k), `needed`, `cleanText` (only
+  characters the network knows, at most 28).
+- State v1: `text, mode ('read' | 'generate'), t (the picked step, 0-based), cut (null, or the step whose incoming
+  hidden state is zeroed)`.
+- Old params (base.njk's URLStateManager, rewritten on every load): `rnn-example` (0, 1, 2) lands in `text` and becomes
+  that example's old label as a prompt (hello world, the cat sat, abcabc); any `rnn-task` lands in `mode` and means
+  generate. `rnn-hidden-dim` and `rnn-embed-dim` drop. The timestep and the mode buttons were never saved.
+- Parts: `badge`, `unroll` (figure; click a step, click the arrow between cells or a context bar to cut), `cell`
+  (inside the picked step), `text`, `steps`, `settings` (group `controls` = text + steps + settings), `math` (Math tab).
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
