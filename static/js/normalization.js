@@ -7,8 +7,8 @@
  * table), math. The picked cell travels in the state; hovering shows another cell's group locally.
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
-import { NORMS, LAYOUTS, LIMITS, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
-         describe, members, divisors } from './normalization-model.js';
+import { NORMS, LAYOUTS, LIMITS, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, legacyDefaults, migrateState, normalizeState,
+         derive, describe, members, divisors } from './normalization-model.js';
 
 const col = (name, a) => window.EAIColor(name, a);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -287,7 +287,7 @@ const sizeSlider = (key, label, layout) => ({ type: 'slider', key, label, min: L
 const viz = defineViz({
     id: 'normalization',
     version: STATE_VERSION,
-    state: STATE_DEFAULTS,
+    state: { ...STATE_DEFAULTS, ...legacyDefaults(new URLSearchParams(location.search)) },
     ui: { hover: null },
     legacy: LEGACY_PARAMS,
     migrate: migrateState,

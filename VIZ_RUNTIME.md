@@ -556,7 +556,10 @@ averages over positions too. Raw and normalized histograms had separate axes, wh
   BN, LN, RMS, with LN and RMS over one token's D features. In sequence, `c` is the feature and `s` the token.
 - State v1: `norm, layout, N, C, S, G, eps (log10), spread, affine, seed, pick ([n, c, s]), show ('x' | 'y')`.
   `G` snaps to the largest divisor of C not above it; `pick` is moved inside a smaller tensor rather than dropped.
-- Old params: none (the old page had no URLStateManager). The bare page and `?embed=viz` open the defaults.
+- Old params: base.njk binds a URLStateManager to every `extraScript` page, so the old page saved `norm-n`, `norm-c`,
+  `norm-s`, `norm-g`, `norm-eps`, `norm-noise` (→ `spread`) and `norm-affine-cb` ('1'; absent when unchecked), and
+  rewrote the URL on every load. `legacyDefaults(params)` turns affine off for an old link without the checkbox param.
+  An old G that does not divide C snaps down.
 - Parts: `norm` (layer buttons), `badge`, `say`, `show`, `tensor` (figure; click a cell, arrow keys move it),
   `strip` (the group before and after on one axis), `groups` (G, divisors of C only), `settings` (group `controls` =
   groups + settings), `axes` (the reduction table, current layer marked), `math`.

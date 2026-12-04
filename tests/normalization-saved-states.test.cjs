@@ -1,6 +1,7 @@
-// The old page (before the runtime) saved no state: no URLStateManager, no params, and its tensor was random on every
-// load. No chapter links to it with params (checked 2026-12-04). So its old addresses are the bare page and ?embed=viz;
-// the v1 states below are frozen so later versions keep opening them.
+// The old page (before the runtime): base.njk's URLStateManager saved its sliders and checkbox as norm-n, norm-c,
+// norm-s, norm-g, norm-eps (log10), norm-noise and norm-affine-cb ('1', or absent when unchecked), rewriting the URL on
+// every load. Its tensor was random and its layer buttons unsaved. No chapter links to it with params (checked
+// 2026-12-04); the links below are the formats it wrote. The v1 states are frozen so later versions keep opening them.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -10,13 +11,24 @@ const model = () => import('../static/js/normalization-model.js');
 async function loadFrom(search) {
     const { initialState, parseQuery } = await rt();
     const m = await model();
-    return m.normalizeState(initialState(m.STATE_DEFAULTS, parseQuery(search), m.LEGACY_PARAMS, { version: m.STATE_VERSION, migrate: m.migrateState }));
+    const base = { ...m.STATE_DEFAULTS, ...m.legacyDefaults(new URLSearchParams(search)) };   // as the page does
+    return m.normalizeState(initialState(base, parseQuery(search), m.LEGACY_PARAMS, { version: m.STATE_VERSION, migrate: m.migrateState }));
 }
 const stateParam = obj => '?state=' + Buffer.from(JSON.stringify(obj)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 test('old addresses: the bare page and ?embed=viz open the defaults', async () => {
     const m = await model();
     for (const q of ['', '?embed=viz', '?embed=fig&theme=dark']) assert.deepEqual(await loadFrom(q), m.normalizeState(m.STATE_DEFAULTS));
+});
+
+test('the old default link: the defaults, affine on', async () => {
+    const s = await loadFrom('?norm-n=2&norm-c=4&norm-s=4&norm-g=2&norm-eps=-5&norm-noise=1.5&norm-affine-cb=1');
+    assert.deepEqual([s.norm, s.N, s.C, s.S, s.G, s.eps, s.spread, s.affine], ['batch', 2, 4, 4, 2, -5, 1.5, true]);
+});
+
+test('an old link with other sizes and the affine box unchecked; its G = 3 of C = 8 snaps to 2', async () => {
+    const s = await loadFrom('?norm-n=4&norm-c=8&norm-s=6&norm-g=3&norm-eps=-3&norm-noise=2.4');
+    assert.deepEqual([s.N, s.C, s.S, s.G, s.eps, s.spread, s.affine], [4, 8, 6, 2, -3, 2.4, false]);
 });
 
 test('v1, frozen: GroupNorm on a 3 × 6 × 5 tensor, 3 groups, cell [2, 4, 1] picked', async () => {

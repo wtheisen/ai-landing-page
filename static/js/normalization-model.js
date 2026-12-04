@@ -108,8 +108,18 @@ export const STATE_VERSION = 1;
 export const STATE_DEFAULTS = {
     norm: 'batch', layout: 'image', N: 2, C: 4, S: 4, G: 2, eps: -5, spread: 1, affine: true, seed: 1, pick: [0, 0, 0], show: 'x',
 };
-/** The old page saved nothing: no URLStateManager, no params. */
-export const LEGACY_PARAMS = {};
+/**
+ * The old page's params: base.njk bound a URLStateManager to its sliders (id minus -slider) and its checkbox
+ * (norm-affine-cb, '1' when checked, absent when not). It rewrote the URL on every load, so an old link carries all of
+ * them. Its layer buttons were not saved (the link opens BatchNorm); its noise multiplied each channel's spread, as
+ * `spread` does.
+ */
+export const LEGACY_PARAMS = { 'norm-n': 'N', 'norm-c': 'C', 'norm-s': 'S', 'norm-g': 'G', 'norm-eps': 'eps', 'norm-noise': 'spread', 'norm-affine-cb': 'affine' };
+/** An unchecked box wrote no param: an old link with the sliders but no norm-affine-cb had affine off. */
+export function legacyDefaults(params) {
+    const has = k => params.has ? params.has(k) : k in params;
+    return has('norm-n') && !has('norm-affine-cb') && !has('state') ? { affine: false } : {};
+}
 export function migrateState(s) { return s; }
 
 export function normalizeState(s) {
