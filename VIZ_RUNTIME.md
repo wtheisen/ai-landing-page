@@ -248,6 +248,16 @@ one scale on both axes, so the angles drawn are the angles measured.
   variance that keeping PC1 alone loses. Points can now be moved and deleted. Snap to PCA turns at most a quarter
   turn (an axis and its reverse are the same line).
 
+### pca merged into the Explorer (2026-12-04)
+
+Eric's decision. `pca.html` is now a redirect (`src/visualizations/pca.njk`, noindex, out of the collections, so its
+card is gone); `static/js/pca-legacy-link.js` maps its query (tests: `tests/pca-legacy-link.test.cjs`). The old page
+kept only URLStateManager params: `dataset` keeps its data (custom, its empty default, and unknown names open the
+Explorer's default); the axes open on the eigenvectors with True PCs on, since the old page drew the PCs;
+`show-projections=1` is "Projection onto PC1", otherwise Nothing; `show-mean` and `show-pc-axes` are dropped.
+`embed`, `theme`, `readonly` and `dpr` pass through. The Explorer gained the raw reconstruction MSE beside Lost (the
+old page's metric). `static/js/pca.js` and `static/css/pca.css` are no longer loaded.
+
 ## Decision tree (rebuilt 2026-12-04)
 
 Rebuilt rather than moved in page mode: no state functions, random datasets, and a prediction panel that never
