@@ -204,3 +204,22 @@ Saved states: every regularization and linear-regression `?state=` in the chapte
 `static/js/dev/saved-states.js`. `tests/chapter-saved-states.test.cjs` checks they decode and reach the page whole;
 `/dev/saved-states.html` loads each into the real page and checks it comes back (but for fields the page works out
 again: regularization's zoom, and λ or t, whichever is not driving) and that loading it twice changes nothing.
+
+## SVM (rebuilt 2026-12-04)
+
+Rebuilt on the KNN template rather than moved in page mode: it had no state functions, random datasets, and a
+trainer that chose pairs with Math.random(), so two mirrored copies could disagree about the support vectors.
+
+- `static/js/svm-model.js` (tests: `tests/svm-model.test.cjs`, `tests/svm-saved-states.test.cjs`): kernels, an SMO
+  solver with maximal-violating-pair selection (LIBSVM's first-order rule; deterministic, converges to tol 1e-3), one
+  machine for two classes and one-vs-rest beyond, the decision grid, and the state definition.
+- State v1: `dataset, seed, n, points, kernel, cLog, gammaLog, degree, margin, regions, sv, pick`. C and γ travel as
+  log₁₀, as the old sliders had them, so the old `?c=` and `?gamma=` params map straight across. Old `blobs3` is `blobs`.
+- Parts: `plot`, `tools` (Move / Add / Delete, class to add), `controls`, `model` (parameters, accuracy, margin, each
+  machine), `point` (how the picked point's score adds up). `pick` is in the state, so a mirror shows the same point.
+- Datasets `overlap` and `blobs5` were added to `lib/datasets.js` (KNN's menu lists them too).
+- Fixed from the old page: added points cycled through classes on their own; the γ slider showed for the polynomial
+  kernel, which ignores it; the trainer often stopped short (on Linear data a point was misclassified and points
+  deep inside their class were marked as support vectors).
+- Runtime change: a page's `normalize` now runs before the controls clamp their keys, so it can map an old value
+  (the select would otherwise replace `blobs3` with its first option).
