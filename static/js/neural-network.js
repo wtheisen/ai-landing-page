@@ -261,14 +261,17 @@ function renderPlay(el, s, d, viz) {
             + '<span class="nn-speed" role="group" aria-label="Epochs per frame"><span>Speed</span><button type="button" class="btn btn-default btn-sm" data-act="slower" aria-label="Slower">−</button><output></output><button type="button" class="btn btn-default btn-sm" data-act="faster" aria-label="Faster">+</button></span></div>'
             + `<label class="nn-epoch"><span>Epoch</span><input type="range" min="0" max="${MAX_EPOCHS}" step="1"><output></output></label>`;
         el.addEventListener('click', e => {
-            const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
+            const a = e.target.closest('[data-act]')?.dataset.act; if (!a || readonly()) return;
             if (a === 'play') return play(viz);
             if (a === 'slower' || a === 'faster') { const i = SPEEDS.indexOf(viz.ui.speed); return viz.setUI({ speed: SPEEDS[clamp(i + (a === 'faster' ? 1 : -1), 0, SPEEDS.length - 1)] }); }
             stop(viz);
             const e0 = viz.state.epoch;
             viz.set({ epoch: a === 'back' ? Math.max(0, e0 - 1) : a === 'step' ? Math.min(MAX_EPOCHS, e0 + 1) : 0 });
         });
-        el.querySelector('input').addEventListener('input', e => { stop(viz); viz.set({ epoch: +e.target.value }); });
+        el.querySelector('input').addEventListener('input', e => {
+            if (readonly()) { e.target.value = viz.state.epoch; return; }
+            stop(viz); viz.set({ epoch: +e.target.value });
+        });
     }
     const ui = viz.ui, pb = el.querySelector('[data-act="play"]');
     pb.innerHTML = ui.playing ? '<i class="fa fa-pause"></i> Pause' : '<i class="fa fa-play"></i> Train';
