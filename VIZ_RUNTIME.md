@@ -542,6 +542,26 @@ numerical check.
 - Gradient edge widths use a fixed log scale (10⁻⁵ to 10⁻¹), not the largest gradient, so the saturated preset's
   vanishing gradients draw as hairlines.
 
+## Normalization (rebuilt 2026-12-04)
+
+Rebuilt: the tensor was random on every load and nothing was saved. GroupNorm allowed any G up to C, so groups could
+be unequal (C = 5, G = 2). The page called LayerNorm the transformer choice but only showed the CNN layout, where LN
+averages over positions too. Raw and normalized histograms had separate axes, which hid the rescaling.
+
+- `static/js/normalization-model.js` (tests: `tests/normalization-model.test.cjs`, `tests/normalization-saved-states.test.cjs`):
+  a seeded tensor `x[n][c][s]` (per-channel means and spreads, plus a shift per sample in image layout or per token in
+  sequence layout, so BN and LN visibly differ) and γ, β per channel. `groupOf(norm, layout, …)` names a cell's group;
+  `members`, `stats`, `normalizeValue`, `applyNorm`, `describe` (what a group spans, in words). RMSNorm has γ and no β.
+- Layouts: `image` [N, C, S] offers BN, LN, IN, GN, RMS (the GroupNorm paper's figure); `sequence` [B, T, D] offers
+  BN, LN, RMS, with LN and RMS over one token's D features. In sequence, `c` is the feature and `s` the token.
+- State v1: `norm, layout, N, C, S, G, eps (log10), spread, affine, seed, pick ([n, c, s]), show ('x' | 'y')`.
+  `G` snaps to the largest divisor of C not above it; `pick` is moved inside a smaller tensor rather than dropped.
+- Old params: none (the old page had no URLStateManager). The bare page and `?embed=viz` open the defaults.
+- Parts: `norm` (layer buttons), `badge`, `say`, `show`, `tensor` (figure; click a cell, arrow keys move it),
+  `strip` (the group before and after on one axis), `groups` (G, divisors of C only), `settings` (group `controls` =
+  groups + settings), `axes` (the reduction table, current layer marked), `math`.
+- A view that can hide must hide an inner element: the runtime skips rendering views whose own element has no box.
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
