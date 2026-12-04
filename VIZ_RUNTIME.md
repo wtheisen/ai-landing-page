@@ -348,3 +348,35 @@ probability shading also showed cell seams.
   `math` (the Math tab's four stages for the followed point).
 - Changed from the old page: seeded data with a points stepper and New sample; the step limit is a stepper; speed is
   − / + rather than a slider; the 2D shading is one smooth image (no seams); canvases fill their panels at any width.
+
+## Perceptron (rebuilt 2026-12-04)
+
+Rebuilt rather than moved in page mode: no state functions, random data and random starting weights on every load,
+and a shared link never carried the run. All seven of the old views and the whole walkthrough are kept.
+
+- `static/js/perceptron-model.js` (tests: `tests/perceptron-model.test.cjs`, which carries over the old
+  `tests/perceptron.test.cjs` checks, and `tests/perceptron-saved-states.test.cjs`): seeded data (`makePoints`; Linear
+  and Blobs are the old page's own generators, so Linear stays separable), `teachingStart` (the old "random" start,
+  made deterministic: a line crossing the data with five to ten mistakes), `train` (seeded shuffles, cached),
+  `stepAt` / `nextStep` (Next by calculation, sample, mistake or epoch), `boundaryHandles`, the cameras.
+- `static/js/perceptron-teaching.js`: the Math tab's markup as pure functions (neuron picture, mat mul, pseudocode,
+  update equations, numerical working, mistakes-per-epoch chart), so the walkthrough is tested in node.
+- The run is a replay. State keeps the starting weights (`start`, or `init` when none were set by hand), `lr`,
+  `epochs`, `shuffle`, `seed` and the phase step `step` (four per sample: activation, prediction, update, redraw).
+  A link or a mirror lands on the same phase of the same run. Dragging the boundary or a weight handle, typing a
+  weight, or adding / relabelling a point sets `start` to the weights shown and goes back before training.
+- State v1: `dataset, seed, n, points` (null for the seeded set; `custom` keeps its own, at most 200), the run fields,
+  `view` (`2d`, `projection`, `3d`, `weights`, `shared-box`, `shared-score`), `construction` (the old Construction
+  view, now a toggle on 3D score), `camera` (orbit / side / top) and `cam` (once turned), the display toggles
+  `boundary, vector, margin, components, direct`, `sel` (−1 follows the step's point) and `mathView`.
+  Playback (`playing`, `speed`, `stepBy`) and the plot tool are ui.
+- Old links: `dataset`, `pc-dimension` (its `construction` maps to 3D score with the toggle on), `pc-view`, `init`,
+  `lr`, `shuffle`, `show-boundary`, `show-vector`, `show-components`, `show-projection`, `show-margin`,
+  `pc-camera-view`, and the full ids. `weight-x / -y / -bias` are dropped: they were weights for random data that no
+  longer exist. The chapters do not link the page.
+- Parts: `badge`, `display` (data, view, camera, construction), `plot` (figure), `play`, `history`, `tool`,
+  `weights`, `settings` (group `controls` = play + settings), `steps`, `metrics`, `math`.
+- Local motion, never in state: the camera blends between presets, the boundary slides on an update with the old one
+  dashed, and the walkthrough's values fly between the neuron's nodes.
+- Changed from the old page: seeded data with a points stepper and New data; speed is − / +; Next has a Step by
+  select. The default rate η = 0.005 is the old one: Linear needs many epochs to converge at it (raise η to see it).
