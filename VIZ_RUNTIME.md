@@ -720,6 +720,24 @@ random on every load and only the controls were saved.
 - Parts: `badge`, `plot` (click a point to follow its path), `play`, `schedule` (click a step), `settings` (group
   `controls` = play + settings), `math` (Math tab).
 
+## Reinforcement learning (rebuilt 2026-12-04)
+
+Rebuilt: 835 lines. Training ran on Math.random and was never saved (a link opened untrained); ties in a fresh
+Q-table always went "up"; the Q-table panel showed only grids of 30 cells or fewer.
+
+- `static/js/reinforcement-learning-model.js` (tests: `tests/reinforcement-learning-model.test.cjs`,
+  `tests/reinforcement-learning-saved-states.test.cjs`): `world`, `move` (the old rewards: −1 a step or bump, +100 goal,
+  −100 pit; deterministic), `train` (Q-learning or SARSA, ε-greedy with random tie-breaks, seeded; snapshots at
+  `checkpoints`: every episode to 20, every 5 to 100, every 25 after; can record a cell's last updates), `greedyPath`,
+  `run` (memoized). On the cliff walk at the defaults Q-learning's greedy path is the 13-move edge, SARSA's 15 moves a
+  row away, and SARSA's return while training is higher (about 75 against 39); the tests hold this for three seeds.
+- State v1: `env (cliff, frozen, custom), algo (qlearning, sarsa), epsilon, alpha, gamma, episodes (100, 200, 500,
+  1000), frame (checkpoint; null = trained), seed, q, policy, greedy, pick ([row, col])`. Speed is ui.
+- Old params: `env-select`, `algo-select`, `epsilon-slider`, `lr-slider` → `alpha`, `gamma-slider`, `toggle-qvalues`
+  → `q`, `toggle-policy` → `policy`; `speed-slider` is dropped from the address.
+- Parts: `badge`, `grid` (click a cell), `play`, `returns` (click an episode), `cell`, `settings` (group `controls` =
+  play + settings).
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
