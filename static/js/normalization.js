@@ -1,787 +1,321 @@
-(function() {
-    'use strict';
+/**
+ * Normalization visualizer, on the viz runtime (see VIZ_RUNTIME.md). The tensor, the five layers and the state are in
+ * normalization-model.js.
+ *
+ * Parts: norm (the layer buttons), badge, say (what a group spans), tensor (figure), strip (one group, before and
+ * after, on one axis), groups (GroupNorm's G), settings (group controls = groups + settings), axes (the reduction-axes
+ * table), math. The picked cell travels in the state; hovering shows another cell's group locally.
+ */
+import { defineViz, fitCanvas } from './lib/viz-runtime.js';
+import { NORMS, LAYOUTS, LIMITS, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
+         describe, members, divisors } from './normalization-model.js';
 
-    // ========== State ==========
-    var state = {
-        N: 2, C: 4, S: 4, G: 2,
-        eps: 1e-5,
-        noise: 1.5,
-        affine: true,
-        normType: 'batch',
-        tensor: null,       // Float64Array [N * C * S]
-        gamma: null,        // Float64Array [C]
-        beta: null,         // Float64Array [C]
-        hoveredCell: null,   // {n, c, s} or null
-        lockedCell: null,    // {n, c, s} or null
-        cellLayout: null     // precomputed pixel rects
-    };
+const col = (name, a) => window.EAIColor(name, a);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const readonly = () => document.documentElement.hasAttribute('data-readonly');
+const mono = () => getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim() || 'monospace';
+const f2 = v => (Math.abs(v) < 0.005 ? '0.00' : v.toFixed(2));
+const f4 = v => (Math.abs(v) < 5e-5 ? '0.0000' : v.toFixed(4));
+const signed = v => (v < 0 ? `(−${f4(-v)})` : f4(v));
+const DIM = { n: 'blue', c: 'green', s: 'gold-strong' };   // the three axes, the same colour everywhere
 
-    var tensorCanvas, tensorCtx;
-    var distCanvas, distCtx;
-    var isDark = false;
+/** Axis names for the layout: [batch, the c axis, the s axis]. In sequence, c is the feature d and s the token t. */
+const names = s => (s.layout === 'sequence' ? ['b', 'd', 't'] : ['n', 'c', 's']);
+const cellName = (s, [n, c, t]) => { const [a, b, d] = names(s); return `[${a}=${n}, ${b}=${c}, ${d}=${t}]`; };
 
-    // ========== Helpers ==========
-    function idx(n, c, s) {
-        return n * state.C * state.S + c * state.S + s;
+// ---- the tensor figure ----
+// One block per batch item, side by side. Image: rows are channels, columns positions. Sequence: rows are tokens,
+// columns features (the way a transformer's activations are usually drawn).
+
+let geo = null;
+function grid(s) { return s.layout === 'sequence' ? { rows: s.S, cols: s.C } : { rows: s.C, cols: s.S }; }
+const rc = (s, c, t) => (s.layout === 'sequence' ? { row: t, col: c } : { row: c, col: t });
+
+function layoutTensor(s, width, height) {
+    const { rows, cols } = grid(s), padL = 30, padT = 34, padR = 8, padB = 8, gap = 0.9;   // gap in cells
+    const cell = Math.min((width - padL - padR) / (s.N * cols + (s.N - 1) * gap), (height - padT - padB) / rows);
+    const w = cell * (s.N * cols + (s.N - 1) * gap), x0 = padL + (width - padL - padR - w) / 2;
+    geo = { cell, rows, cols, x0, y0: padT, blockX: n => x0 + n * (cols + gap) * cell };
+}
+
+function cellRect(s, n, c, t) {
+    const { row, col: k } = rc(s, c, t);
+    return { x: geo.blockX(n) + k * geo.cell, y: geo.y0 + row * geo.cell, w: geo.cell, h: geo.cell };
+}
+
+function hitCell(s, canvas, e) {
+    if (!geo) return null;
+    const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    for (let n = 0; n < s.N; n++) {
+        const bx = geo.blockX(n);
+        if (x < bx || x >= bx + geo.cols * geo.cell || y < geo.y0 || y >= geo.y0 + geo.rows * geo.cell) continue;
+        const k = Math.floor((x - bx) / geo.cell), row = Math.floor((y - geo.y0) / geo.cell);
+        return s.layout === 'sequence' ? [n, k, row] : [n, row, k];
     }
-
-    function gaussRandom() {
-        var u = 0, v = 0;
-        while (u === 0) u = Math.random();
-        while (v === 0) v = Math.random();
-        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
-    }
-
-    function generateTensor() {
-        var size = state.N * state.C * state.S;
-        state.tensor = new Float64Array(size);
-        // Per-channel mean/variance offsets for realism
-        for (var c = 0; c < state.C; c++) {
-            var channelMean = (c - state.C / 2) * 1.5;
-            var channelStd = 0.5 + Math.random() * 1.5;
-            for (var n = 0; n < state.N; n++) {
-                for (var s = 0; s < state.S; s++) {
-                    state.tensor[idx(n, c, s)] = channelMean + gaussRandom() * channelStd * state.noise;
-                }
-            }
-        }
-        // gamma=1, beta=0 per channel
-        state.gamma = new Float64Array(state.C);
-        state.beta = new Float64Array(state.C);
-        for (var ci = 0; ci < state.C; ci++) {
-            state.gamma[ci] = 0.8 + Math.random() * 0.4;
-            state.beta[ci] = (Math.random() - 0.5) * 0.5;
-        }
-    }
-
-    // ========== Group Computation (core logic) ==========
-    function getGroupId(normType, n, c, s, N, C, S, G) {
-        switch (normType) {
-            case 'batch':
-                // Same channel across all batch & spatial -> one group per channel
-                return c;
-            case 'layer':
-                // All channels + spatial for one batch item -> one group per batch item
-                return n;
-            case 'instance':
-                // One channel, one batch item, all spatial -> one group per (n, c)
-                return n * C + c;
-            case 'group':
-                // G groups of C/G channels, per batch item
-                var groupIdx = Math.floor(c / (C / G));
-                return n * G + groupIdx;
-            case 'rms':
-                // Same grouping as LayerNorm (but different normalization formula)
-                return n;
-            default:
-                return 0;
-        }
-    }
-
-    function getGroupMembers(normType, groupId, N, C, S, G) {
-        var members = [];
-        for (var n = 0; n < N; n++) {
-            for (var c = 0; c < C; c++) {
-                for (var s = 0; s < S; s++) {
-                    if (getGroupId(normType, n, c, s, N, C, S, G) === groupId) {
-                        members.push({n: n, c: c, s: s});
-                    }
-                }
-            }
-        }
-        return members;
-    }
-
-    function computeGroupStats(members) {
-        var sum = 0;
-        var sumSq = 0;
-        var count = members.length;
-        for (var i = 0; i < count; i++) {
-            var val = state.tensor[idx(members[i].n, members[i].c, members[i].s)];
-            sum += val;
-            sumSq += val * val;
-        }
-        var mean = sum / count;
-        var variance = sumSq / count - mean * mean;
-        return {mean: mean, variance: variance, meanSq: sumSq / count, count: count};
-    }
-
-    function normalizeValue(val, stats, c) {
-        var normed;
-        if (state.normType === 'rms') {
-            normed = val / Math.sqrt(stats.meanSq + state.eps);
-        } else {
-            normed = (val - stats.mean) / Math.sqrt(stats.variance + state.eps);
-        }
-        if (state.affine) {
-            normed = state.gamma[c] * normed + state.beta[c];
-        }
-        return normed;
-    }
-
-    // ========== Color Mapping ==========
-    function getCS() {
-        var style = getComputedStyle(document.documentElement);
-        return {
-            neg: style.getPropertyValue('--norm-neg-color').trim(),
-            zero: style.getPropertyValue('--norm-zero-color').trim(),
-            pos: style.getPropertyValue('--norm-pos-color').trim(),
-            highlight: style.getPropertyValue('--norm-highlight-color').trim(),
-            highlightBorder: style.getPropertyValue('--norm-highlight-border').trim(),
-            lockedBorder: style.getPropertyValue('--norm-locked-border').trim(),
-            batchColor: style.getPropertyValue('--norm-batch-color').trim(),
-            channelColor: style.getPropertyValue('--norm-channel-color').trim(),
-            spatialColor: style.getPropertyValue('--norm-spatial-color').trim(),
-            text: style.getPropertyValue('--viz-text').trim(),
-            textMuted: style.getPropertyValue('--viz-text-muted').trim(),
-            bg: style.getPropertyValue('--viz-canvas-bg').trim(),
-            border: style.getPropertyValue('--viz-border').trim(),
-            rawBar: style.getPropertyValue('--norm-raw-bar').trim(),
-            normedBar: style.getPropertyValue('--norm-normed-bar').trim()
-        };
-    }
-
-    function hexToRgb(hex) {
-        hex = hex.replace('#', '');
-        if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
-        return {
-            r: parseInt(hex.substring(0,2), 16),
-            g: parseInt(hex.substring(2,4), 16),
-            b: parseInt(hex.substring(4,6), 16)
-        };
-    }
-
-    function lerpColor(hex1, hex2, t) {
-        var c1 = hexToRgb(hex1);
-        var c2 = hexToRgb(hex2);
-        var r = Math.round(c1.r + (c2.r - c1.r) * t);
-        var g = Math.round(c1.g + (c2.g - c1.g) * t);
-        var b = Math.round(c1.b + (c2.b - c1.b) * t);
-        return 'rgb(' + r + ',' + g + ',' + b + ')';
-    }
-
-    function valueToDivergingColor(val, colors) {
-        // Map value to color. Assume typical range [-3, 3]
-        var clamped = Math.max(-3, Math.min(3, val));
-        var t = (clamped + 3) / 6; // 0..1
-        if (t < 0.5) {
-            return lerpColor(colors.neg, colors.zero, t * 2);
-        } else {
-            return lerpColor(colors.zero, colors.pos, (t - 0.5) * 2);
-        }
-    }
-
-    // ========== Tensor Canvas Rendering ==========
-    function computeCellLayout() {
-        var canvas = tensorCanvas;
-        var w = canvas.width;
-        var h = canvas.height;
-        var dpr = window.devicePixelRatio || 1;
-        var pw = w / dpr;
-        var ph = h / dpr;
-
-        // Layout: N stacked blocks, each is C rows x S cols
-        // Reserve margins for labels
-        var marginLeft = pw * 0.1;
-        var marginRight = pw * 0.04;
-        var marginTop = pw * 0.06;
-        var marginBottom = pw * 0.04;
-        var blockGap = pw * 0.04;
-
-        var usableW = pw - marginLeft - marginRight;
-        var usableH = ph - marginTop - marginBottom - (state.N - 1) * blockGap;
-        var blockH = usableH / state.N;
-
-        var cellW = usableW / state.S;
-        var cellH = blockH / state.C;
-        // Keep cells roughly square
-        var cellSize = Math.min(cellW, cellH) * 0.92;
-        var cellGap = cellSize * 0.08;
-
-        // Recalculate to center
-        var gridW = state.S * (cellSize + cellGap) - cellGap;
-        var gridH = state.C * (cellSize + cellGap) - cellGap;
-        var fullGridH = state.N * gridH + (state.N - 1) * blockGap;
-
-        var startX = marginLeft + (usableW - gridW) / 2;
-        var startY = marginTop + (usableH - fullGridH) / 2;
-
-        var layout = {
-            cells: [], // [{n, c, s, x, y, w, h}]
-            blockRects: [], // [{x, y, w, h}] per batch item
-            cellSize: cellSize,
-            cellGap: cellGap,
-            gridW: gridW,
-            gridH: gridH,
-            startX: startX,
-            startY: startY,
-            blockGap: blockGap,
-            marginLeft: marginLeft,
-            marginTop: marginTop,
-            pw: pw,
-            ph: ph
-        };
-
-        for (var n = 0; n < state.N; n++) {
-            var blockY = startY + n * (gridH + blockGap);
-            layout.blockRects.push({x: startX, y: blockY, w: gridW, h: gridH});
-            for (var c = 0; c < state.C; c++) {
-                for (var s = 0; s < state.S; s++) {
-                    layout.cells.push({
-                        n: n, c: c, s: s,
-                        x: startX + s * (cellSize + cellGap),
-                        y: blockY + c * (cellSize + cellGap),
-                        w: cellSize,
-                        h: cellSize
-                    });
-                }
-            }
-        }
-
-        state.cellLayout = layout;
-        return layout;
-    }
-
-    function drawTensorCanvas() {
-        if (!state.tensor) return;
-        var colors = getCS();
-        var dpr = window.devicePixelRatio || 1;
-        var layout = state.cellLayout;
-
-        tensorCtx.save();
-        tensorCtx.scale(dpr, dpr);
-        tensorCtx.clearRect(0, 0, layout.pw, layout.ph);
-
-        // Determine active cell and group
-        var activeCell = state.lockedCell || state.hoveredCell;
-        var activeGroupId = null;
-        var activeMembers = null;
-        if (activeCell) {
-            activeGroupId = getGroupId(state.normType, activeCell.n, activeCell.c, activeCell.s, state.N, state.C, state.S, state.G);
-            activeMembers = getGroupMembers(state.normType, activeGroupId, state.N, state.C, state.S, state.G);
-        }
-
-        // Build set for quick lookup
-        var memberSet = {};
-        if (activeMembers) {
-            for (var m = 0; m < activeMembers.length; m++) {
-                var key = activeMembers[m].n + ',' + activeMembers[m].c + ',' + activeMembers[m].s;
-                memberSet[key] = true;
-            }
-        }
-
-        // Draw batch labels
-        for (var n = 0; n < state.N; n++) {
-            var br = layout.blockRects[n];
-            tensorCtx.save();
-            tensorCtx.font = '600 ' + Math.max(10, layout.cellSize * 0.45) + 'px ' + getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim();
-            tensorCtx.fillStyle = colors.batchColor;
-            tensorCtx.textAlign = 'right';
-            tensorCtx.textBaseline = 'middle';
-            tensorCtx.fillText('n=' + n, layout.startX - layout.cellGap * 2, br.y + br.h / 2);
-            tensorCtx.restore();
-        }
-
-        // Draw column headers (spatial) above first block
-        if (layout.blockRects.length > 0) {
-            tensorCtx.save();
-            tensorCtx.font = '600 ' + Math.max(9, layout.cellSize * 0.4) + 'px ' + getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim();
-            tensorCtx.fillStyle = colors.spatialColor;
-            tensorCtx.textAlign = 'center';
-            tensorCtx.textBaseline = 'bottom';
-            for (var s = 0; s < state.S; s++) {
-                var cx = layout.startX + s * (layout.cellSize + layout.cellGap) + layout.cellSize / 2;
-                tensorCtx.fillText('s' + s, cx, layout.blockRects[0].y - 3);
-            }
-            tensorCtx.restore();
-        }
-
-        // Draw row labels (channels) beside first block
-        if (layout.blockRects.length > 0) {
-            tensorCtx.save();
-            tensorCtx.font = '600 ' + Math.max(9, layout.cellSize * 0.4) + 'px ' + getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim();
-            tensorCtx.fillStyle = colors.channelColor;
-            tensorCtx.textAlign = 'left';
-            tensorCtx.textBaseline = 'middle';
-            for (var c = 0; c < state.C; c++) {
-                var cy = layout.blockRects[0].y + c * (layout.cellSize + layout.cellGap) + layout.cellSize / 2;
-                tensorCtx.fillText('c' + c, layout.startX + layout.gridW + layout.cellGap * 2, cy);
-            }
-            tensorCtx.restore();
-        }
-
-        // Draw cells
-        for (var i = 0; i < layout.cells.length; i++) {
-            var cell = layout.cells[i];
-            var val = state.tensor[idx(cell.n, cell.c, cell.s)];
-            var cellKey = cell.n + ',' + cell.c + ',' + cell.s;
-            var inGroup = memberSet[cellKey];
-
-            // Dim cells not in group when group is active
-            var alpha = 1.0;
-            if (activeCell && !inGroup) {
-                alpha = 0.25;
-            }
-
-            tensorCtx.save();
-            tensorCtx.globalAlpha = alpha;
-
-            // Cell fill
-            tensorCtx.fillStyle = valueToDivergingColor(val, colors);
-            tensorCtx.fillRect(cell.x, cell.y, cell.w, cell.h);
-
-            // Value text
-            tensorCtx.font = '600 ' + Math.max(8, layout.cellSize * 0.32) + 'px ' + getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim();
-            tensorCtx.fillStyle = (Math.abs(val) < 1) ? colors.text : EAIColor('surface');
-            tensorCtx.textAlign = 'center';
-            tensorCtx.textBaseline = 'middle';
-            tensorCtx.fillText(val.toFixed(1), cell.x + cell.w / 2, cell.y + cell.h / 2);
-
-            tensorCtx.restore();
-
-            // Highlight border for group members
-            if (inGroup) {
-                tensorCtx.save();
-                tensorCtx.strokeStyle = colors.highlightBorder;
-                tensorCtx.lineWidth = 2;
-                tensorCtx.strokeRect(cell.x, cell.y, cell.w, cell.h);
-                tensorCtx.restore();
-            }
-
-            // Extra border for active cell
-            if (activeCell && cell.n === activeCell.n && cell.c === activeCell.c && cell.s === activeCell.s) {
-                tensorCtx.save();
-                tensorCtx.strokeStyle = state.lockedCell ? colors.lockedBorder : colors.highlightBorder;
-                tensorCtx.lineWidth = 3;
-                tensorCtx.strokeRect(cell.x - 1, cell.y - 1, cell.w + 2, cell.h + 2);
-                tensorCtx.restore();
-            }
-        }
-
-        // Draw block outlines (dashed) for batch items
-        tensorCtx.save();
-        tensorCtx.strokeStyle = colors.border;
-        tensorCtx.lineWidth = 1;
-        tensorCtx.setLineDash([4, 3]);
-        for (var bn = 0; bn < state.N; bn++) {
-            var rect = layout.blockRects[bn];
-            tensorCtx.strokeRect(rect.x - 2, rect.y - 2, rect.w + 4, rect.h + 4);
-        }
-        tensorCtx.restore();
-
-        // Draw norm type label
-        var normLabels = {batch: 'BatchNorm', layer: 'LayerNorm', instance: 'InstanceNorm', group: 'GroupNorm', rms: 'RMSNorm'};
-        tensorCtx.save();
-        tensorCtx.font = 'bold ' + Math.max(12, layout.pw * 0.028) + 'px sans-serif';
-        tensorCtx.fillStyle = colors.textMuted;
-        tensorCtx.textAlign = 'left';
-        tensorCtx.textBaseline = 'top';
-        tensorCtx.fillText(normLabels[state.normType], 6, 6);
-        tensorCtx.restore();
-
-        tensorCtx.restore(); // dpr scale
-    }
-
-    // ========== Distribution Canvas ==========
-    function drawDistCanvas() {
-        var colors = getCS();
-        var dpr = window.devicePixelRatio || 1;
-        var w = distCanvas.width / dpr;
-        var h = distCanvas.height / dpr;
-
-        distCtx.save();
-        distCtx.scale(dpr, dpr);
-        distCtx.clearRect(0, 0, w, h);
-
-        var activeCell = state.lockedCell || state.hoveredCell;
-        if (!activeCell || !state.tensor) {
-            tensorCtx.save();
-            distCtx.font = '13px sans-serif';
-            distCtx.fillStyle = colors.textMuted;
-            distCtx.textAlign = 'center';
-            distCtx.textBaseline = 'middle';
-            distCtx.fillText('Hover or click a cell to see distributions', w / 2, h / 2);
-            tensorCtx.restore();
-            distCtx.restore();
-            return;
-        }
-
-        var groupId = getGroupId(state.normType, activeCell.n, activeCell.c, activeCell.s, state.N, state.C, state.S, state.G);
-        var members = getGroupMembers(state.normType, groupId, state.N, state.C, state.S, state.G);
-        var stats = computeGroupStats(members);
-
-        // Get raw and normalized values
-        var rawVals = [];
-        var normVals = [];
-        for (var i = 0; i < members.length; i++) {
-            var m = members[i];
-            var val = state.tensor[idx(m.n, m.c, m.s)];
-            rawVals.push(val);
-            normVals.push(normalizeValue(val, stats, m.c));
-        }
-
-        // Draw side-by-side histograms
-        var halfW = w / 2 - 8;
-        var padTop = 18;
-        var padBottom = 20;
-        var padSide = 12;
-        var barAreaH = h - padTop - padBottom;
-
-        // Helper: draw histogram
-        function drawHist(vals, startX, areaW, color, label) {
-            var numBins = Math.max(5, Math.min(15, Math.ceil(Math.sqrt(vals.length) * 1.5)));
-            var min = Infinity, max = -Infinity;
-            for (var j = 0; j < vals.length; j++) {
-                if (vals[j] < min) min = vals[j];
-                if (vals[j] > max) max = vals[j];
-            }
-            if (max === min) { max = min + 1; }
-            var range = max - min;
-            var binW = range / numBins;
-            var bins = new Array(numBins).fill(0);
-            for (var j = 0; j < vals.length; j++) {
-                var bi = Math.min(numBins - 1, Math.floor((vals[j] - min) / binW));
-                bins[bi]++;
-            }
-            var maxBin = Math.max.apply(null, bins);
-            if (maxBin === 0) maxBin = 1;
-
-            // Label
-            distCtx.font = 'bold 11px sans-serif';
-            distCtx.fillStyle = colors.text;
-            distCtx.textAlign = 'center';
-            distCtx.fillText(label, startX + areaW / 2, 12);
-
-            // Bars
-            var barW = (areaW - padSide * 2) / numBins;
-            for (var b = 0; b < numBins; b++) {
-                var barH = (bins[b] / maxBin) * barAreaH;
-                var bx = startX + padSide + b * barW;
-                var by = padTop + barAreaH - barH;
-                distCtx.fillStyle = color;
-                distCtx.fillRect(bx, by, barW - 1, barH);
-            }
-
-            // Axis labels
-            distCtx.font = '10px ' + getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim();
-            distCtx.fillStyle = colors.textMuted;
-            distCtx.textAlign = 'left';
-            distCtx.fillText(min.toFixed(1), startX + padSide, h - 4);
-            distCtx.textAlign = 'right';
-            distCtx.fillText(max.toFixed(1), startX + areaW - padSide, h - 4);
-
-            // Mean/std line
-            distCtx.save();
-            var meanX = startX + padSide + ((vals.reduce(function(a,b){return a+b;}, 0) / vals.length) - min) / range * (areaW - padSide * 2);
-            distCtx.strokeStyle = colors.text;
-            distCtx.lineWidth = 1.5;
-            distCtx.setLineDash([3, 2]);
-            distCtx.beginPath();
-            distCtx.moveTo(meanX, padTop);
-            distCtx.lineTo(meanX, padTop + barAreaH);
-            distCtx.stroke();
-            distCtx.restore();
-        }
-
-        drawHist(rawVals, 0, halfW, colors.rawBar, 'Raw Activations');
-        drawHist(normVals, halfW + 16, halfW, colors.normedBar, 'Normalized');
-
-        // Divider
-        distCtx.save();
-        distCtx.strokeStyle = colors.border;
-        distCtx.lineWidth = 1;
-        distCtx.setLineDash([3, 3]);
-        distCtx.beginPath();
-        distCtx.moveTo(w / 2, 4);
-        distCtx.lineTo(w / 2, h - 4);
-        distCtx.stroke();
-        distCtx.restore();
-
-        distCtx.restore(); // dpr scale
-    }
-
-    // ========== Math Panel ==========
-    function updateMathPanel() {
-        var panel = document.getElementById('norm-math-panel');
-        var activeCell = state.lockedCell || state.hoveredCell;
-        if (!activeCell || !state.tensor) {
-            panel.innerHTML = '<span class="formula-note">Hover or click a cell to see the computation breakdown.</span>';
-            return;
-        }
-
-        var n = activeCell.n, c = activeCell.c, s = activeCell.s;
-        var val = state.tensor[idx(n, c, s)];
-        var groupId = getGroupId(state.normType, n, c, s, state.N, state.C, state.S, state.G);
-        var members = getGroupMembers(state.normType, groupId, state.N, state.C, state.S, state.G);
-        var stats = computeGroupStats(members);
-        var normed = normalizeValue(val, stats, c);
-
-        var normLabels = {batch: 'BatchNorm', layer: 'LayerNorm', instance: 'InstanceNorm', group: 'GroupNorm', rms: 'RMSNorm'};
-        var isRMS = state.normType === 'rms';
-
-        var html = '<div class="norm-calc-row"><span>Cell:</span><span>[n=' + n + ', c=' + c + ', s=' + s + ']</span></div>';
-        html += '<div class="norm-calc-row"><span>Value (x):</span><span>' + val.toFixed(4) + '</span></div>';
-        html += '<div class="norm-calc-row"><span>Norm Type:</span><span>' + normLabels[state.normType] + '</span></div>';
-        html += '<div class="norm-calc-row"><span>Group Size:</span><span>' + members.length + ' cells</span></div>';
-
-        if (isRMS) {
-            html += '<div class="norm-calc-row"><span>mean(x&sup2;):</span><span>' + stats.meanSq.toFixed(4) + '</span></div>';
-            html += '<div class="norm-calc-row"><span>&radic;(mean(x&sup2;) + &epsilon;):</span><span>' + Math.sqrt(stats.meanSq + state.eps).toFixed(4) + '</span></div>';
-            var rawNorm = val / Math.sqrt(stats.meanSq + state.eps);
-            html += '<div class="norm-calc-row"><span>x / &radic;(...):</span><span>' + rawNorm.toFixed(4) + '</span></div>';
-        } else {
-            html += '<div class="norm-calc-row"><span>&mu; (mean):</span><span>' + stats.mean.toFixed(4) + '</span></div>';
-            html += '<div class="norm-calc-row"><span>&sigma;&sup2; (var):</span><span>' + stats.variance.toFixed(4) + '</span></div>';
-            html += '<div class="norm-calc-row"><span>&sigma; (std):</span><span>' + Math.sqrt(stats.variance + state.eps).toFixed(4) + '</span></div>';
-            var rawNorm2 = (val - stats.mean) / Math.sqrt(stats.variance + state.eps);
-            html += '<div class="norm-calc-row"><span>(x - &mu;) / &sigma;:</span><span>' + rawNorm2.toFixed(4) + '</span></div>';
-        }
-
-        if (state.affine) {
-            html += '<div class="norm-calc-row"><span>&gamma;[' + c + ']:</span><span>' + state.gamma[c].toFixed(4) + '</span></div>';
-            html += '<div class="norm-calc-row"><span>&beta;[' + c + ']:</span><span>' + state.beta[c].toFixed(4) + '</span></div>';
-        }
-
-        html += '<div class="norm-calc-row norm-calc-result"><span>Output:</span><span>' + normed.toFixed(4) + '</span></div>';
-
-        panel.innerHTML = html;
-    }
-
-    // ========== UI Updates ==========
-    function updateShapeBadge() {
-        document.getElementById('norm-shape-badge').innerHTML =
-            '[<span class="norm-dim-n">N=' + state.N + '</span>, <span class="norm-dim-c">C=' + state.C + '</span>, <span class="norm-dim-s">S=' + state.S + '</span>]';
-    }
-
-    function updateLockBadge() {
-        var badge = document.getElementById('norm-lock-badge');
-        var label = document.getElementById('norm-lock-label');
-        if (state.lockedCell) {
-            badge.style.display = '';
-            label.textContent = '[' + state.lockedCell.n + ',' + state.lockedCell.c + ',' + state.lockedCell.s + ']';
-        } else {
-            badge.style.display = 'none';
-        }
-    }
-
-    function setupCanvas(canvas, aspectH) {
-        var dpr = window.devicePixelRatio || 1;
-        var parentW = canvas.parentElement.clientWidth;
-        var h = aspectH || parentW * 0.65;
-        canvas.style.width = parentW + 'px';
-        canvas.style.height = h + 'px';
-        canvas.width = parentW * dpr;
-        canvas.height = h * dpr;
-    }
-
-    function redraw() {
-        setupCanvas(tensorCanvas);
-        setupCanvas(distCanvas, distCanvas.parentElement.clientWidth * 0.35);
-        computeCellLayout();
-        drawTensorCanvas();
-        drawDistCanvas();
-        updateMathPanel();
-        updateShapeBadge();
-        updateLockBadge();
-    }
-
-    // ========== Hit Testing ==========
-    function hitTestCell(mouseX, mouseY) {
-        if (!state.cellLayout) return null;
-        var layout = state.cellLayout;
-        for (var i = 0; i < layout.cells.length; i++) {
-            var cell = layout.cells[i];
-            if (mouseX >= cell.x && mouseX <= cell.x + cell.w &&
-                mouseY >= cell.y && mouseY <= cell.y + cell.h) {
-                return {n: cell.n, c: cell.c, s: cell.s};
-            }
-        }
-        return null;
-    }
-
-    // ========== Event Wiring ==========
-    function init() {
-        tensorCanvas = document.getElementById('norm-tensor-canvas');
-        distCanvas = document.getElementById('norm-dist-canvas');
-        tensorCtx = tensorCanvas.getContext('2d');
-        distCtx = distCanvas.getContext('2d');
-
-        isDark = document.documentElement.getAttribute('data-theme') === 'gruvbox-dark';
-
-        generateTensor();
-        redraw();
-
-        // Theme changes
-        if (window.VizLib && window.VizLib.ThemeManager) {
-            window.VizLib.ThemeManager.onThemeChange(function(theme) {
-                isDark = theme === 'gruvbox-dark';
-                redraw();
-            });
-        }
-
-        // Norm type buttons
-        var normBtns = document.querySelectorAll('.norm-type-toggle .btn');
-        normBtns.forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                normBtns.forEach(function(b) { b.classList.remove('active'); });
-                btn.classList.add('active');
-                state.normType = btn.getAttribute('data-norm');
-                state.lockedCell = null;
-                redraw();
-            });
+    return null;
+}
+
+/** A diverging fill: blue below zero, red above, stronger with size. */
+function fill(v, scale) { const a = clamp(Math.abs(v) / scale, 0, 1); return v < 0 ? col('blue', 0.08 + 0.8 * a) : col('red', 0.08 + 0.8 * a); }
+
+function renderTensor(el, s, d, viz) {
+    const canvas = el.querySelector('canvas');
+    if (!canvas.dataset.bound) {
+        canvas.dataset.bound = '1';
+        canvas.addEventListener('pointermove', e => {
+            const h = hitCell(viz.state, canvas, e), cur = viz.ui.hover;
+            canvas.style.cursor = h && !readonly() ? 'pointer' : '';
+            if (String(h) !== String(cur)) viz.setUI({ hover: h });
         });
-
-        // Canvas hover
-        tensorCanvas.addEventListener('mousemove', function(e) {
-            var rect = tensorCanvas.getBoundingClientRect();
-            var dpr = window.devicePixelRatio || 1;
-            var mx = (e.clientX - rect.left);
-            var my = (e.clientY - rect.top);
-            var cell = hitTestCell(mx, my);
-            if (cell) {
-                state.hoveredCell = cell;
-            } else {
-                state.hoveredCell = null;
-            }
-            drawTensorCanvas();
-            drawDistCanvas();
-            updateMathPanel();
+        canvas.addEventListener('pointerleave', () => viz.setUI({ hover: null }));
+        canvas.addEventListener('pointerdown', e => {
+            if (readonly() || e.button !== 0) return;
+            const h = hitCell(viz.state, canvas, e);
+            if (h) viz.set({ pick: h });
         });
-
-        tensorCanvas.addEventListener('mouseleave', function() {
-            state.hoveredCell = null;
-            drawTensorCanvas();
-            drawDistCanvas();
-            updateMathPanel();
-        });
-
-        // Canvas click (lock)
-        tensorCanvas.addEventListener('click', function(e) {
-            var rect = tensorCanvas.getBoundingClientRect();
-            var mx = (e.clientX - rect.left);
-            var my = (e.clientY - rect.top);
-            var cell = hitTestCell(mx, my);
-            if (cell) {
-                if (state.lockedCell && state.lockedCell.n === cell.n && state.lockedCell.c === cell.c && state.lockedCell.s === cell.s) {
-                    state.lockedCell = null;
-                } else {
-                    state.lockedCell = cell;
-                }
-            } else {
-                state.lockedCell = null;
-            }
-            updateLockBadge();
-            drawTensorCanvas();
-            drawDistCanvas();
-            updateMathPanel();
-        });
-
-        // Sliders
-        function wireSlider(id, key, display, formatter) {
-            var slider = document.getElementById(id);
-            var valEl = document.getElementById(display);
-            if (!slider) return;
-            slider.addEventListener('input', function() {
-                var v = parseFloat(slider.value);
-                if (key === 'eps') {
-                    state.eps = Math.pow(10, v);
-                    valEl.textContent = state.eps.toExponential(0);
-                } else {
-                    state[key] = v;
-                    valEl.textContent = formatter ? formatter(v) : v;
-                }
-                if (key === 'N' || key === 'C' || key === 'S') {
-                    // Clamp G to valid range
-                    var maxG = state.C;
-                    if (state.G > maxG) state.G = maxG;
-                    var gSlider = document.getElementById('norm-g-slider');
-                    gSlider.max = maxG;
-                    if (parseInt(gSlider.value) > maxG) gSlider.value = maxG;
-                    document.getElementById('norm-g-value').textContent = state.G;
-
-                    state.lockedCell = null;
-                    generateTensor();
-                }
-                redraw();
-            });
-        }
-
-        wireSlider('norm-n-slider', 'N', 'norm-n-value');
-        wireSlider('norm-c-slider', 'C', 'norm-c-value');
-        wireSlider('norm-s-slider', 'S', 'norm-s-value');
-        wireSlider('norm-g-slider', 'G', 'norm-g-value');
-        wireSlider('norm-eps-slider', 'eps', 'norm-eps-value');
-        wireSlider('norm-noise-slider', 'noise', 'norm-noise-value', function(v) { return v.toFixed(1); });
-
-        // Affine checkbox
-        var affineCb = document.getElementById('norm-affine-cb');
-        affineCb.addEventListener('change', function() {
-            state.affine = affineCb.checked;
-            redraw();
-        });
-
-        // Randomize
-        document.getElementById('norm-randomize-btn').addEventListener('click', function() {
-            generateTensor();
-            redraw();
-        });
-
-        // Reset
-        document.getElementById('norm-reset-btn').addEventListener('click', function() {
-            state.N = 2; state.C = 4; state.S = 4; state.G = 2;
-            state.eps = 1e-5; state.noise = 1.5; state.affine = true;
-            state.normType = 'batch'; state.lockedCell = null; state.hoveredCell = null;
-
-            document.getElementById('norm-n-slider').value = 2;
-            document.getElementById('norm-n-value').textContent = '2';
-            document.getElementById('norm-c-slider').value = 4;
-            document.getElementById('norm-c-value').textContent = '4';
-            document.getElementById('norm-s-slider').value = 4;
-            document.getElementById('norm-s-value').textContent = '4';
-            document.getElementById('norm-g-slider').value = 2;
-            document.getElementById('norm-g-slider').max = 4;
-            document.getElementById('norm-g-value').textContent = '2';
-            document.getElementById('norm-eps-slider').value = -5;
-            document.getElementById('norm-eps-value').textContent = '1e-5';
-            document.getElementById('norm-noise-slider').value = 1.5;
-            document.getElementById('norm-noise-value').textContent = '1.5';
-            document.getElementById('norm-affine-cb').checked = true;
-
-            var normBtns2 = document.querySelectorAll('.norm-type-toggle .btn');
-            normBtns2.forEach(function(b) {
-                b.classList.toggle('active', b.getAttribute('data-norm') === 'batch');
-            });
-
-            generateTensor();
-            redraw();
-        });
-
-        // Resize
-        var resizeTimer;
-        window.addEventListener('resize', function() {
-            clearTimeout(resizeTimer);
-            resizeTimer = setTimeout(redraw, 100);
-        });
-
-        // Info tab switching (btn-group variant)
-        document.querySelectorAll('.info-panel-tabs .btn').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                var tabId = btn.getAttribute('data-tab');
-                btn.closest('.info-panel-tabs').querySelectorAll('.btn').forEach(function(b) { b.classList.remove('active'); });
-                btn.classList.add('active');
-                var panel = btn.closest('.panel');
-                panel.querySelectorAll('.info-tab-content').forEach(function(t) { t.classList.remove('active'); });
-                var target = panel.querySelector('#tab-' + tabId);
-                if (target) target.classList.add('active');
-                setTimeout(redraw, 50);
-            });
+        canvas.addEventListener('keydown', e => {
+            if (readonly() || !viz.state.pick) return;
+            const st = viz.state, [n, c, t] = st.pick, seq = st.layout === 'sequence';
+            const move = { ArrowLeft: seq ? [0, -1, 0] : [0, 0, -1], ArrowRight: seq ? [0, 1, 0] : [0, 0, 1],
+                           ArrowUp: seq ? [0, 0, -1] : [0, -1, 0], ArrowDown: seq ? [0, 0, 1] : [0, 1, 0] }[e.key];
+            if (!move) return;
+            e.preventDefault();
+            viz.set({ pick: [clamp(n + move[0], 0, st.N - 1), clamp(c + move[1], 0, st.C - 1), clamp(t + move[2], 0, st.S - 1)] });
         });
     }
+    // The canvas keeps its width; its height follows the grid's shape (within limits).
+    const { rows, cols } = grid(s), aspect = clamp((s.N * cols + (s.N - 1) * 0.9 + 1.6) / (rows + 1.7), 1.25, 3.2);
+    canvas.style.aspectRatio = aspect.toFixed(3);
+    const { ctx, width, height } = fitCanvas(canvas);
+    ctx.clearRect(0, 0, width, height);
+    layoutTensor(s, width, height);
 
-    // ========== Entry Point ==========
-    if (window.VizLib && window.VizLib._ready) {
-        init();
+    const focus = viz.ui.hover || s.pick, inGroup = new Set(focus ? members(s, focus).map(String) : []);
+    const vals = s.show === 'y' ? d.y : d.T.x, scale = s.show === 'y' ? 2.5 : Math.max(1, ...d.T.x.flat(2).map(Math.abs));
+    const M = mono(), [an, ac, as] = names(s), small = Math.max(9, Math.min(12, geo.cell * 0.3));
+
+    // axis labels: the batch index above each block, column indices above, row indices left of the first block
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (let n = 0; n < s.N; n++) {
+        const bx = geo.blockX(n), bw = geo.cols * geo.cell;
+        ctx.font = `600 ${small + 1}px ${M}`; ctx.fillStyle = col(DIM.n); ctx.fillText(`${an}=${n}`, bx + bw / 2, geo.y0 - 18);
+        ctx.font = `${small}px ${M}`; ctx.fillStyle = col(s.layout === 'sequence' ? DIM.c : DIM.s);
+        for (let k = 0; k < geo.cols; k++) if (geo.cols <= 8 || k % 2 === 0) ctx.fillText(`${s.layout === 'sequence' ? ac : as}${k}`, bx + (k + 0.5) * geo.cell, geo.y0 - 5);
+    }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = `${small}px ${M}`; ctx.fillStyle = col(s.layout === 'sequence' ? DIM.s : DIM.c);
+    for (let r = 0; r < geo.rows; r++) ctx.fillText(`${s.layout === 'sequence' ? as : ac}${r}`, geo.x0 - 5, geo.y0 + (r + 0.5) * geo.cell);
+
+    // cells
+    const showText = geo.cell >= 22;
+    ctx.textAlign = 'center'; ctx.font = `${Math.min(12, geo.cell * 0.3)}px ${M}`;
+    for (let n = 0; n < s.N; n++) for (let c = 0; c < s.C; c++) for (let t = 0; t < s.S; t++) {
+        const r = cellRect(s, n, c, t), v = vals[n][c][t], member = inGroup.has(String([n, c, t]));
+        ctx.globalAlpha = focus && !member ? 0.28 : 1;
+        ctx.fillStyle = col('surface'); ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+        ctx.fillStyle = fill(v, scale); ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+        if (showText) { ctx.fillStyle = col('ink'); ctx.fillText(Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1), r.x + r.w / 2, r.y + r.h / 2 + 0.5); }
+    }
+    ctx.globalAlpha = 1;
+    // the group: one outline around each of its cells, drawn on top
+    ctx.strokeStyle = col('gold-strong'); ctx.lineWidth = 2;
+    inGroup.forEach(k => { const [n, c, t] = k.split(',').map(Number), r = cellRect(s, n, c, t); ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2); });
+    if (s.pick) { const r = cellRect(s, ...s.pick); ctx.strokeStyle = col('ink'); ctx.lineWidth = 2.5; ctx.strokeRect(r.x - 0.5, r.y - 0.5, r.w + 1, r.h + 1); }
+    if (viz.ui.hover && String(viz.ui.hover) !== String(s.pick)) { const r = cellRect(s, ...viz.ui.hover); ctx.strokeStyle = col('ink', 0.6); ctx.lineWidth = 1.5; ctx.setLineDash([3, 2]); ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]); }
+    el.querySelector('figcaption').textContent = s.show === 'y'
+        ? `Output y after ${NORMS[s.norm].label}${s.affine ? ' and γ, β' : ''}. Colour: blue below 0, red above.`
+        : 'Input activations x. Colour: blue below 0, red above. Click a cell to pick it; its group is outlined.';
+}
+
+// ---- the strip: the focused group's values before and after, on one axis ----
+
+function renderStrip(el, s, d, viz) {
+    const canvas = el.querySelector('canvas'), { ctx, width, height } = fitCanvas(canvas);
+    ctx.clearRect(0, 0, width, height);
+    const focus = viz.ui.hover || s.pick, cap = el.querySelector('figcaption');
+    if (!focus) { cap.textContent = 'Pick a cell to see its group before and after.'; return; }
+    const cells = members(s, focus), x = cells.map(([n, c, t]) => d.T.x[n][c][t]), y = cells.map(([n, c, t]) => d.y[n][c][t]);
+    const k = x.length, mean = x.reduce((a, v) => a + v, 0) / k, sd = Math.sqrt(x.reduce((a, v) => a + (v - mean) ** 2, 0) / k);
+    const rms = Math.sqrt(x.reduce((a, v) => a + v * v, 0) / k);
+    const lo = Math.min(-1.5, ...x, ...y), hi = Math.max(1.5, ...x, ...y), padL = 74, padR = 14;
+    const X = v => padL + (v - lo) / (hi - lo) * (width - padL - padR);
+    const yTop = height * 0.3, yBot = height * 0.74, M = mono();
+    // axes, zero line and ticks
+    ctx.strokeStyle = col('axis'); ctx.lineWidth = 1;
+    [yTop, yBot].forEach(yy => { ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(width - padR, yy); ctx.stroke(); });
+    ctx.strokeStyle = col('grid'); ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(X(0), yTop - 16); ctx.lineTo(X(0), yBot + 14); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = `10px ${M}`; ctx.fillStyle = col('muted'); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const step = hi - lo > 12 ? 4 : hi - lo > 6 ? 2 : 1;
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { ctx.fillText(String(v), X(v), yBot + 8); ctx.fillRect(X(v) - 0.5, yBot - 3, 1, 6); }
+    // labels
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `600 11px ${M}`; ctx.fillStyle = col('ink');
+    ctx.fillText('x', 8, yTop); ctx.fillText('y', 8, yBot);
+    ctx.font = `10px ${M}`; ctx.fillStyle = col('muted'); ctx.fillText('input', 20, yTop); ctx.fillText('output', 20, yBot);
+    // the input's spread: μ ± σ (RMSNorm: ±rms around 0), and the output's target band
+    const band = (a, b, yy, colour) => { ctx.fillStyle = col(colour, 0.14); ctx.fillRect(X(a), yy - 11, X(b) - X(a), 22); };
+    if (s.norm === 'rms') band(-rms, rms, yTop, 'gold'); else band(mean - sd, mean + sd, yTop, 'gold');
+    if (!s.affine) band(-1, 1, yBot, 'gold');
+    // links from each value to where it lands
+    ctx.strokeStyle = col('ink-soft', 0.25); ctx.lineWidth = 1;
+    for (let i = 0; i < k; i++) { ctx.beginPath(); ctx.moveTo(X(x[i]), yTop + 5); ctx.lineTo(X(y[i]), yBot - 5); ctx.stroke(); }
+    // dots, coloured by channel (feature): BatchNorm's groups are one colour, the others mix them
+    const pickKey = String(s.pick);
+    cells.forEach(([n, c, t], i) => {
+        const me = String([n, c, t]) === pickKey;
+        [[x[i], yTop], [y[i], yBot]].forEach(([v, yy]) => {
+            ctx.beginPath(); ctx.arc(X(v), yy, me ? 6 : 4, 0, Math.PI * 2);
+            ctx.fillStyle = col('class-' + (c % 10), 0.85); ctx.fill();
+            ctx.lineWidth = me ? 2.5 : 1; ctx.strokeStyle = me ? col('ink') : col('surface'); ctx.stroke();
+        });
+    });
+    // mean markers
+    ctx.fillStyle = col('ink'); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = `10px ${M}`;
+    if (s.norm !== 'rms') { ctx.fillRect(X(mean) - 1, yTop - 14, 2, 28); ctx.fillText(`μ ${f2(mean)}`, X(mean), yTop - 15); }
+    else ctx.fillText(`rms ${f2(rms)}`, X(rms), yTop - 13);
+    cap.textContent = `${k} values in ${focus === viz.ui.hover && viz.ui.hover ? 'the hovered' : 'the picked'} cell's group. `
+        + (s.norm === 'rms' ? `RMSNorm divides by their root mean square (${f2(rms)}) and does not subtract the mean.`
+                            : `Subtract μ = ${f2(mean)}, divide by σ = ${f2(sd)}: the group lands around 0 with spread 1`)
+        + (s.norm !== 'rms' ? (s.affine ? ', then γ and β (one pair per channel) move it.' : '.') : (s.affine ? ' γ then scales each channel.' : ''))
+        + ' Colour: channel.';
+}
+
+// ---- the layer buttons, the badge and the sentence ----
+
+function renderNorm(el, s, d, viz) {
+    const allowed = LAYOUTS[s.layout].norms, key = allowed.join();
+    if (el.dataset.key !== key) {
+        el.dataset.key = key;
+        el.innerHTML = '<div class="btn-group btn-group-sm" role="radiogroup" aria-label="Normalization">'
+            + allowed.map(k => `<button type="button" class="btn btn-default" role="radio" data-norm="${k}" title="${NORMS[k].label}">${NORMS[k].short}</button>`).join('') + '</div>';
+        if (!el.dataset.bound) {
+            el.dataset.bound = '1';
+            el.addEventListener('click', e => { const b = e.target.closest('[data-norm]'); if (b && !readonly()) viz.set({ norm: b.dataset.norm }); });
+        }
+    }
+    el.querySelectorAll('[data-norm]').forEach(b => { const on = b.dataset.norm === s.norm; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); });
+}
+
+function renderBadge(el, s, d) {
+    const [a, b, c] = s.layout === 'sequence' ? ['B', 'D', 'T'] : ['N', 'C', 'S'];
+    const dims = s.layout === 'sequence' ? [[a, s.N, 'n'], ['T', s.S, 's'], ['D', s.C, 'c']] : [[a, s.N, 'n'], [b, s.C, 'c'], [c, s.S, 's']];
+    el.innerHTML = '[' + dims.map(([k, v, axis]) => `<span class="norm-dim norm-dim-${axis}">${k}=${v}</span>`).join(', ') + ']';
+}
+
+function renderSay(el, s, d) {
+    const w = describe(s), L = NORMS[s.norm].label;
+    el.innerHTML = `<strong>${L}</strong>: one ${s.norm === 'rms' ? 'scale' : 'mean and variance'} for ${w.who}, computed over <strong>${w.over}</strong>`
+        + ` — ${w.groups} group${w.groups > 1 ? 's' : ''} of ${w.size} value${w.size > 1 ? 's' : ''}.`
+        + (s.norm === 'batch' && s.N === 1 ? ' <span class="norm-warn">With a batch of 1 it only sees one sample.</span>' : '')
+        + (w.size <= 2 ? ' <span class="norm-warn">Tiny groups: every group comes out as just ±1.</span>' : '');
+}
+
+function renderShow(el, s, d, viz) {
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.innerHTML = '<div class="btn-group btn-group-sm" role="radiogroup" aria-label="Show"><button type="button" class="btn btn-default" data-show="x">Input x</button><button type="button" class="btn btn-default" data-show="y">Output y</button></div>';
+        el.addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (b && !readonly()) viz.set({ show: b.dataset.show }); });
+    }
+    el.querySelectorAll('[data-show]').forEach(b => b.classList.toggle('active', b.dataset.show === s.show));
+}
+
+// GroupNorm's G: only divisors of C, so the groups are equal.
+function renderGroups(el, s, d, viz) {
+    // The view's own element must stay visible (the runtime skips hidden views), so the inner block hides.
+    const key = String(s.C);
+    if (el.dataset.key !== key) {
+        el.dataset.key = key;
+        el.innerHTML = '<div class="vc vc-segmented" role="group" aria-label="Groups G"><span class="vc-label">Groups G</span><div class="btn-group btn-group-sm">'
+            + divisors(s.C).map(g => `<button type="button" class="btn btn-default btn-sm" data-g="${g}" title="${g} group${g > 1 ? 's' : ''} of ${s.C / g} channel${s.C / g > 1 ? 's' : ''}">${g}</button>`).join('')
+            + '</div><span class="norm-note">G must divide C</span></div>';
+        if (!el.dataset.bound) {
+            el.dataset.bound = '1';
+            el.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b && !readonly()) viz.set({ G: +b.dataset.g }); });
+        }
+    }
+    el.querySelectorAll('[data-g]').forEach(b => b.classList.toggle('active', +b.dataset.g === s.G));
+    el.firstElementChild.hidden = s.norm !== 'group';
+}
+
+// ---- the Algorithm tab's table, with the current layer marked ----
+
+function renderAxes(el, s) {
+    const seq = s.layout === 'sequence';
+    const rows = seq
+        ? [['batch', '✓', '✓', '—', 'one per feature d'], ['layer', '—', '—', '✓', 'one per token'], ['rms', '—', '—', '✓', 'one per token, no mean']]
+        : [['batch', '✓', '—', '✓', 'one per channel'], ['layer', '—', '✓', '✓', 'one per sample'], ['instance', '—', '—', '✓', 'one per sample and channel'],
+           ['group', '—', 'C/G', '✓', 'one per sample and channel group'], ['rms', '—', '✓', '✓', 'like LN, no mean']];
+    const head = seq ? ['B (batch)', 'T (tokens)', 'D (features)'] : ['N (batch)', 'C (channels)', 'S (positions)'];
+    el.innerHTML = `<table class="table table-condensed norm-axes"><thead><tr><th>Layer</th>${head.map(h => `<th>${h}</th>`).join('')}<th>Statistics</th></tr></thead><tbody>`
+        + rows.map(([k, ...r]) => `<tr class="${k === s.norm ? 'norm-row-on' : ''}"><td>${NORMS[k].label}</td>${r.slice(0, 3).map(v => `<td class="${v === '—' ? 'norm-no' : 'norm-yes'}">${v}</td>`).join('')}<td>${r[3]}</td></tr>`).join('')
+        + '</tbody></table><p class="formula-desc">✓ = averaged over. A group is everything that shares one mean and variance.</p>';
+}
+
+// ---- the Math tab ----
+
+function renderMath(el, s, d) {
+    const a = d.at;
+    if (!a) { el.innerHTML = '<p class="formula-desc">Pick a cell in the tensor.</p>'; return; }
+    const st = d.st, rms = s.norm === 'rms', eps = d.eps, k = st.count;
+    const vals = d.values, shown = vals.length <= 10 ? vals.map(f2).join(', ') : vals.slice(0, 8).map(f2).join(', ') + `, … (${vals.length})`;
+    let h = `<h4>${cellName(s, a.cell)} under ${NORMS[s.norm].label}</h4>`
+        + `<p class="formula-desc">Its group: ${k} values: ${shown}</p><table class="table table-condensed norm-calc"><tbody>`
+        + `<tr><td>x</td><td>the picked value</td><td>${f4(a.x)}</td></tr>`;
+    if (rms) {
+        h += `<tr><td>mean(x²)</td><td>Σx² / ${k}</td><td>${f4(st.meanSq)}</td></tr>`
+            + `<tr><td>rms</td><td>√(mean(x²) + ε), ε = 1e${s.eps}</td><td>${f4(Math.sqrt(st.meanSq + eps))}</td></tr>`
+            + `<tr><td>x̂</td><td>x / rms</td><td>${f4(a.xhat)}</td></tr>`;
     } else {
-        window.addEventListener('vizlib-ready', init);
+        h += `<tr><td>μ</td><td>Σx / ${k}</td><td>${f4(st.mean)}</td></tr>`
+            + `<tr><td>σ²</td><td>Σ(x − μ)² / ${k}</td><td>${f4(st.variance)}</td></tr>`
+            + `<tr><td>x̂</td><td>(x − μ) / √(σ² + ε), ε = 1e${s.eps}</td><td>${f4(a.xhat)}</td></tr>`;
     }
-})();
+    if (s.affine) h += rms
+        ? `<tr><td>γ</td><td>scale for ${names(s)[1]}=${a.cell[1]}</td><td>${f4(a.gamma)}</td></tr><tr class="norm-result"><td>y</td><td>γ x̂ = ${f4(a.gamma)} × ${signed(a.xhat)}</td><td>${f4(a.y)}</td></tr>`
+        : `<tr><td>γ, β</td><td>scale and shift for ${names(s)[1]}=${a.cell[1]}</td><td>${f4(a.gamma)}, ${f4(a.beta)}</td></tr><tr class="norm-result"><td>y</td><td>γ x̂ + β = ${f4(a.gamma)} × ${signed(a.xhat)} + ${signed(a.beta)}</td><td>${f4(a.y)}</td></tr>`;
+    else h += `<tr class="norm-result"><td>y</td><td>x̂ (no γ, β)</td><td>${f4(a.y)}</td></tr>`;
+    h += '</tbody></table>';
+    if (!rms && st.variance < 1e-3) h += `<p class="norm-note">σ² is nearly 0: ε keeps the division finite and decides the output.</p>`;
+    h += `<h5>The same value under each layer</h5><table class="table table-condensed norm-calc"><thead><tr><th>Layer</th><th>Group size</th><th>x̂</th><th>y</th></tr></thead><tbody>`
+        + a.compare.map(r => `<tr class="${r.norm === s.norm ? 'norm-row-on' : ''}"><td>${NORMS[r.norm].label}</td><td>${r.count}</td><td>${f4(r.xhat)}</td><td>${f4(r.y)}</td></tr>`).join('')
+        + `</tbody></table><p class="formula-desc">One input, ${['', 'one output', 'two', 'three', 'four', 'five'][a.compare.length]} different outputs: each layer compares it with a different set of neighbours.</p>`;
+    el.innerHTML = h;
+}
+
+// ---- the page ----
+
+const sizeSlider = (key, label, layout) => ({ type: 'slider', key, label, min: LIMITS[key][0], max: LIMITS[key][1], step: 1, hidden: s => s.layout !== layout });
+
+const viz = defineViz({
+    id: 'normalization',
+    version: STATE_VERSION,
+    state: STATE_DEFAULTS,
+    ui: { hover: null },
+    legacy: LEGACY_PARAMS,
+    migrate: migrateState,
+    normalize: normalizeState,
+    derive,
+    groups: { controls: ['groups', 'settings'] },
+    views: {
+        norm: { el: '#norm-type', render: renderNorm },
+        badge: { el: '#norm-badge', render: renderBadge },
+        say: { el: '#norm-say', render: renderSay },
+        show: { el: '#norm-show', render: renderShow },
+        tensor: { el: '#norm-tensor', figure: true, render: renderTensor },
+        strip: { el: '#norm-strip', render: renderStrip },
+        groups: { el: '#norm-groups', render: renderGroups },
+        settings: {
+            el: '#norm-settings',
+            controls: [
+                [{ type: 'segmented', key: 'layout', label: 'Tensor', options: Object.entries(LAYOUTS).map(([value, x]) => ({ value, label: x.label })), patch: v => ({ layout: v }) },
+                 { type: 'toggle', key: 'affine', label: 'Learned γ, β (affine)' }],
+                [sizeSlider('N', 'Batch N', 'image'), sizeSlider('C', 'Channels C', 'image'), sizeSlider('S', 'Positions S', 'image'),
+                 sizeSlider('N', 'Batch B', 'sequence'), sizeSlider('S', 'Tokens T', 'sequence'), sizeSlider('C', 'Features D', 'sequence')],
+                [{ type: 'slider', key: 'spread', label: 'Spread', min: 0.2, max: 3, step: 0.1, format: v => v.toFixed(1) },
+                 { type: 'slider', key: 'eps', label: 'ε', min: -8, max: -1, step: 1, format: v => `1e${v}` }],
+                [{ type: 'button', label: 'New sample', icon: 'fa-random', title: 'Draw new activations (the next seed)', onClick: v => v.set({ seed: v.state.seed + 1 }) },
+                 { type: 'button', label: 'Reset', icon: 'fa-undo', onClick: v => v.set({ ...STATE_DEFAULTS }) }],
+            ],
+        },
+        axes: { el: '#norm-axes', render: renderAxes },
+        math: { el: '#norm-math', render: renderMath },
+    },
+});
