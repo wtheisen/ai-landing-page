@@ -488,3 +488,21 @@ the page no longer had, and its entropy gauge was drawn below the canvas.
 - Parts: `badge`, `plot` (figure: drag a bar; in the bag pick a colour, tap the bag to add, tap a ball to remove),
   `settings` (group `controls`), `math` (the sum, with each outcome's Huffman code), `sampling` (draws, a histogram
   against p, and the running average surprise against H).
+
+## Cross-entropy (rebuilt 2026-12-04)
+
+Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
+
+- `static/js/cross-entropy-model.js` (tests: `tests/cross-entropy-model.test.cjs`, `tests/cross-entropy-saved-states.test.cjs`):
+  the loss (nats), `topGuess` (null on a tie), `isCorrect` (with soft labels, any of the label's best classes), and
+  `derive`. The three recorded runs (`static/json/cross-entropy-*.json`, unchanged) reach the model through
+  `setData(mode, json)`: the page fetches them, the tests read them from disk. The model never fetches.
+- New: with soft labels (Text) the readout, the Math tab and the Training tab show the floor H(y) and the gap, the KL
+  divergence; the old page said a loss of 0 was always possible. The Training tab plots this sample's loss and the
+  mean of the 10 at each snapshot (tap a point to go there). A uniform guess no longer counts as a correct top guess.
+- State v1: `mode` (mnist, cifar10, text, manual), `sample`, `snap` (0 to 10; `SNAPS[snap]` is the epoch), `label` and
+  `p` (manual; `p` null is uniform). Playing, hover and drag are ui.
+- Old links: `epoch-slider` (a snapshot index). `playback-speed` is dropped.
+- Parts: `badge`, `mode`, `plot` (figure; in Manual drag a bar), `samples`, `timeline` (group `controls` = mode +
+  samples + timeline), `curve`, `math`.
+- The runtime gained `viz.refresh()`: derive again and render, for a model whose inputs change outside the state.
