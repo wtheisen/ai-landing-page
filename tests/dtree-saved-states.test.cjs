@@ -12,13 +12,19 @@ async function loadFrom(search) {
     return m.normalizeState(initialState(m.STATE_DEFAULTS, parseQuery(search), m.LEGACY_PARAMS, { version: m.STATE_VERSION, migrate: m.migrateState }));
 }
 
-test('v0: the old page\'s params', async () => {
-    const s = await loadFrom('?dataset-select=xor&criterion-select=gini&max-depth-value=3&show-boundaries=0&animate-classification=1');
+test('v0: the old page\'s params, as its URL manager wrote them (id less -select)', async () => {
+    const s = await loadFrom('?dataset=xor&criterion=gini&show-boundaries=0&animate-classification=1&max-depth-value=3');
     assert.equal(s.dataset, 'xor');
     assert.equal(s.criterion, 'gini');
     assert.equal(s.depth, 3);
     assert.equal(s.regions, false);
     assert.equal(s.tree, null);
+});
+
+test('v0: the full control ids are read too', async () => {
+    const s = await loadFrom('?dataset-select=spiral&criterion-select=entropy');
+    assert.equal(s.dataset, 'spiral');
+    assert.equal(s.criterion, 'entropy');
 });
 
 test('v0: an old depth up to 15 still loads; beyond, it is clamped', async () => {

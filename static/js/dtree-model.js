@@ -172,9 +172,14 @@ export const STATE_DEFAULTS = {
     regions: true, query: null, pick: null,
 };
 
-/** The old page's URLStateManager params: its controls' element ids. */
+/**
+ * The old page's URLStateManager params. That manager named a param by its control's id less a -select / -slider
+ * suffix, so the old links carry dataset= and criterion=; the full ids are read too. Depth was a read-only text box,
+ * which the manager never saved; max-depth-value is read in case a hand-written link has it.
+ */
 export const LEGACY_PARAMS = {
-    'dataset-select': 'dataset', 'criterion-select': 'criterion', 'max-depth-value': 'depth', 'show-boundaries': 'regions',
+    dataset: 'dataset', 'dataset-select': 'dataset', criterion: 'criterion', 'criterion-select': 'criterion',
+    'max-depth-value': 'depth', 'show-boundaries': 'regions',
 };
 
 /** v0 never saved a ?state= (the page had no state functions); its params are mapped by LEGACY_PARAMS. */
