@@ -662,6 +662,24 @@ Rebuilt: 3,150 lines of d3 animation; the sentence select's labels did not match
   `steps`, `heads` (click a head), `source` (toy words), `settings` (group `controls` = steps + source + settings),
   `math` (Math tab).
 
+## Transformer (rebuilt 2026-12-04)
+
+Rebuilt: 3,070 lines of d3; its default mode drew random ("synthetic") weights, the layer, head and architecture were
+never saved, and the per-token chips that opened Q/K/V matrices repeated what the attention page shows.
+
+- `static/js/transformer-model.js` (tests: `tests/transformer-model.test.cjs`, `tests/transformer-saved-states.test.cjs`):
+  `ARCHS` (BERT base, GPT-2 small, MarianMT en → fr with sizes), `headWeights` (from the stored Q and K, exact for any
+  temperature; cross-attention stored only Q and the weights, so T is applied as w^(1/T), renormalized), `allWeights`
+  (every head, memoized per file and T), `headPattern` (a plain-words reading: itself, previous, next, first, last,
+  aligned, broad), `parameters` (by part; 109.5 M, 124.4 M, 74.7 M). Computed weights match the stored ones within 3e-4.
+- Data: the same `static/data/attention` files as the attention page (`bert-*`, `gpt2-*`, `marian-*`), unchanged.
+- State v1: `arch (bert, gpt2, original), sentence, block (enc, dec, cross; BERT is always enc and GPT-2 dec, so the
+  block control's own clamping keeps their value), layer, head, query, temp (0.1–5)`.
+- Old params: `tf-example` (0–2) → `sentence`, `tf-temperature` → `temp`. `tf-target`, `tf-num-heads`, `tf-model-dim`
+  and `tf-use-pe` shaped the synthetic weights and are ignored.
+- Parts: `badge`, `arch` (figure; click a head thumbnail, a layer number or a token), `head` (click a row),
+  `settings` (group `controls`), `sizes` (Sizes tab), `math` (Math tab).
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
