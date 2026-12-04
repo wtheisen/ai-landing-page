@@ -380,3 +380,25 @@ and a shared link never carried the run. All seven of the old views and the whol
   dashed, and the walkthrough's values fly between the neuron's nodes.
 - Changed from the old page: seeded data with a points stepper and New data; speed is − / +; Next has a Step by
   select. The default rate η = 0.005 is the old one: Linear needs many epochs to converge at it (raise η to see it).
+
+## Clustering (rebuilt 2026-12-04)
+
+Rebuilt rather than moved in page mode: no state functions, random data and random starting centroids on every
+load, and its default was an empty canvas. Its one-option Algorithm select (K-Means) is gone.
+
+- `static/js/clustering-model.js` (tests: `tests/clustering-model.test.cjs`, `tests/clustering-saved-states.test.cjs`):
+  seeded data (`makePoints`: Blobs, Five blobs, Moons, Circles from the shared generators; Random, its own),
+  `randomStart` (the old start, uniform over the data's padded range, now seeded), `kmeans`, `nextStage`.
+- The run is a list of stages: the start, then assign and update for each iteration. It ends at the first assign that
+  changes no point (converged), or after 100 iterations. The old page ran assign and update as one step; here Next
+  shows them one at a time (or a whole iteration, by "Next goes"). A centroid with no points stays where it is.
+- State v1: `dataset, seed, n, points` (null for the seeded set; `custom` keeps its own, at most 300), `k` (2 to 8),
+  `initSeed` (New start bumps it), `start` (the centroids once one was dragged), `step`, `voronoi, history`.
+  Playback (`playing`, `speed`, `stepBy`) and the tool are ui. Editing the data or dragging a centroid keeps the
+  start and goes back to stage 0.
+- Old links: `dataset` (and `dataset-select`), `show-voronoi`, `show-history`. `algorithm` and `speed` are dropped;
+  K was a read-only text input, never saved. The chapters do not link the page.
+- Parts: `tools` (Move / Add / Delete, Clear), `plot` (figure), `data`, `play` (group `controls` = data + play),
+  `metrics` (with cluster sizes and inertia per assign), `stage` (the This stage tab).
+- Changed from the old page: it opens on Blobs rather than an empty canvas; assign and update are separate stages;
+  points that changed cluster are ringed; centroids can be dragged to set the start; inertia is charted.
