@@ -1,0 +1,147 @@
+# Visualizer runtime: design (draft for review)
+
+Status: approved 2026-12-04. Decisions: build as written; fix both old-protocol issues in base.njk too;
+KNN's full page keeps its controls panel under the plot (a noted exception to CLAUDE.md's Controls-tab rule). Branch `viz-runtime`, off origin/main `709b66c`.
+
+## What I found that shapes this
+
+- `base.njk` loads the shared lib as a `type="module"` script and the page's `extraScript` as a classic script
+  right after it. Modules are deferred, so the page script runs *before* `VizLib` exists. That is why every page
+  waits on `vizlib-ready`. Then `?state=` is applied 400 ms after `load` (controls are restored at +100 ms), and
+  `eai-ready` goes out 60 ms after that.
+- `post()` returns early when `window.parent === window`. The Deck's LiveFigureSheet loads the visualizer
+  **top-level** in a WKWebView and does `postMessage({type:'eai-get-state'}, '*')` to the page itself. Its comment
+  says top-level pages "post to themselves", but the guard means they never answer. **Verified** in the browser: top-level
+  regularization.html gets no `eai-state` reply.
+- The listener answers and obeys any window (`eai-set-state` from anything) and replies with `'*'`.
+- KNN never registered with `EAIFigure`, so no published KNN link carries `?state=`. Old KNN links can only carry
+  `?embed=viz|fig` and the URLStateManager params (`dataset-select`, `distance-metric`, `show-boundaries`,
+  `weighted-knn`). K is a readonly text input, so URLStateManager never saw it.
+- `tests/*.test.cjs` load page scripts into `vm` by string-patching the IIFE. A plain ES module model is easier:
+  `await import('../static/js/knn-model.js')` from node:test. `package.json` has no `test` script; I'll add
+  `"test": "node --test tests/"`.
+
+## Shape
+
+```
+static/js/lib/viz-runtime.js     defineViz, the state store, parts, the message bridge, readiness  (~300 lines)
+static/js/lib/viz-controls.js    stepper / slider / select / toggle / segmented / playback, pointer-first (~200)
+static/css/viz-runtime.css       part layout, embed=part, coarse-pointer sizing
+static/js/knn-model.js           pure: seeded datasets, distances, classify, steps, boundary grid. No DOM.
+static/js/knn.js                 (module) defineViz({...}) with views plot / controls / neighbors
+tests/knn-model.test.cjs, tests/viz-runtime.test.cjs
+```
+
+A page opts in with front matter `extraModule: static/js/knn.js`. base.njk emits it as `<script type="module">`,
+which runs after the lib, so there's no `vizlib-ready` dance. Pages still on `extraScript` are untouched.
+
+### defineViz
+
+```js
+const viz = defineViz({
+  id: 'knn',
+  version: 1,                                  // state schema version, written into ?state=
+  state: { dataset: 'moons', seed: 1, k: 3, metric: 'euclidean', weighted: false,
+           boundaries: false, points: null, query: null, step: null },
+  transient: ['mode', 'addClass', 'playing', 'hover'],   // local UI only: not in URLs or eai-changed
+  derive: s => knn.classify(s),                // pure model, recomputed (memoized) when state changes
+  views: {
+    plot:      { el: '[data-viz-part=plot]', figure: true, render(el, s, d, viz) {...} },
+    controls:  { el: '[data-viz-part=controls]', controls: [ ...specs ] },  // rendered by viz-controls
+    neighbors: { el: '[data-viz-part=neighbors]', render(el, s, d) {...} },
+  },
+  legacy: { 'dataset-select': 'dataset', 'distance-metric': 'metric',
+            'show-boundaries': 'boundaries', 'weighted-knn': 'weighted' },   // old ?param links keep working
+  getState, setState,                          // optional: only for pages whose state isn't a plain object
+});
+viz.set({ k: 5 });  viz.get();  viz.on('change', fn);  await viz.ready;
+```
+
+- **One state object.** Every control, URL, message and test goes through `viz.set(patch, {source})`. Control
+  specs clamp and validate (`{key:'k', type:'stepper', min:1, max:15}`), so a control can't go dead or out of
+  range. That class of bug (KNN's K) goes away.
+- **Render** is batched to one `requestAnimationFrame`. Each view gets `(el, state, derived)`. Views don't touch
+  each other's DOM, so a part can be shown alone.
+- **Datasets are `(name, seed)`**, not point lists, so `?state=` stays short. `points` is filled only once the
+  user edits the data (Custom, Add, Delete).
+
+### URLs and embeds (all old forms keep working)
+
+| URL | Result |
+|---|---|
+| `knn.html` | full page as now |
+| `?embed=1` / `?embed=viz` / `?embed=fig` | same CSS as now; `fig` = the `figure: true` view alone, carrying `data-fig-canvas` |
+| `?embed=part&parts=plot,controls` | only those parts, in that order, stacked; `&layout=row` puts them side by side |
+| `?state=<b64>` | same encoding as now. The runtime applies it **before the first render**, so there's no timer and no flash |
+| `?dataset-select=circles` etc. | read once through the `legacy` map |
+
+On a runtime page the URL is written as `?state=` (replaceState, debounced), and URLStateManager is not started.
+
+### Messages
+
+Unchanged and still answered: `eai-get-state → eai-state {url, full}`, `eai-set-state {state}`,
+`eai-snapshot → eai-snapshot {png, width, height}`, `eai-embed-height`, `eai-ready`.
+
+New:
+- `eai-ready` also carries `{v: 2, parts: ['plot','controls','neighbors'], state}`. It is sent when `viz.ready`
+  resolves: DOM parsed, `document.fonts.ready`, state applied, first frame drawn. No fixed delays.
+- `eai-changed {state, rev}` goes to the parent after any **local** change (a control, a click on the plot, playback).
+  It's throttled to one per frame during drags, with a trailing send.
+- `eai-set-state {state, rev?}` applies with `source: 'remote'`, and a remote change is **never** echoed as
+  `eai-changed`. So editor mirroring (A changed → editor → B set) can't loop.
+- `eai-snapshot {part?: 'plot'}` snapshots a named part. A canvas is used directly; SVG/D3 is serialized and
+  rasterized. Overlays use the existing `data-fig-overlay` painter, moved into the runtime and reused. A view can
+  override this with `snapshot()`.
+- `set-state` messages that arrive before ready are queued. Ready flushes them.
+
+**Origin rule:** act only on messages whose `e.source` is `window.parent` (the frame host) or `window` itself (the
+Deck's top-level WKWebView). Replies go to `e.source` with `targetOrigin = e.origin`, or `'*'` when the origin is
+`"null"`/`file:`. Push messages (`eai-changed`, `eai-ready`, height) go to the parent, and post to self when
+top-level. I chose a source check over an origin allowlist because the book app's origin may be a custom scheme
+or `file:`. Any window that frames us can already drive us; what this blocks is popups, sibling frames and other
+tabs.
+
+### Old pages beside new ones
+
+The runtime calls `EAIFigure.register(get, set)` and sets `EAIFigure.managed = true`. base.njk's 400 ms path and its
+listener skip managed pages, so the runtime owns them. Unmigrated pages behave exactly as today, unless you
+approve the two small fixes below.
+
+### Pencil and touch
+
+- Plots use Pointer Events (`pointerdown/move/up`, `touch-action: none` on the plot only). Hover-only features
+  get a tap equivalent: tap a neighbor row to highlight it.
+- Controls: hit targets are ≥ 44 px under `(pointer: coarse)` or `?embed=part`. Steppers repeat on press-and-hold.
+  Sliders get large thumbs and step buttons. Nothing depends on hover or a keyboard.
+- Bootstrap 3 classes only, both themes, per CLAUDE.md.
+
+### Playback
+
+`step` is ordinary state, so a mirrored copy follows the presenter's stepping. Only the frame where Play was pressed
+runs the timer (`playing` is transient). The `playback` control is built on the existing `PlaybackController`, with
+step-back.
+
+## Where this departs from CLAUDE.md
+
+- **ES modules for runtime pages** (`extraModule`), where CLAUDE.md §7–8 asks for an IIFE + `vizlib-ready`. Plain
+  modules are what make the model importable in node tests and remove the load-order race. If you agree, I'll
+  update CLAUDE.md §7–8.
+- **Controls are generated from specs** by viz-controls instead of hand-written from the njk macros
+  (stepperControl and friends). They use the same Bootstrap 3 classes and look the same. The macros stay for
+  unmigrated pages.
+- **KNN keeps its controls panel under the plot** (left column), by choice. `neighbors` stays in the Neighbors tab.
+  Parts are moved by DOM, so `?embed=part` doesn't care which column they started in.
+
+## KNN specifics
+
+- Model: `distances`, sorted order, the k neighbors, votes, winner, and an **explicit tie rule**: weighted votes,
+  then the nearest neighbor's class. k is clamped to n. Seeded generators for all 7 datasets. `steps()` gives the
+  playback frames (distances → sort → pick k → vote). A boundary grid at a resolution set by the caller.
+- Views: `plot` (canvas + boundary layer; tap = classify/add/delete by mode), `controls` (dataset, metric, K,
+  weighted, boundaries, mode/class, playback), `neighbors` (list + votes). The Compare tab stays on the full page,
+  computed from the model.
+- Tests: distances per metric, tie rule, k > n, weighted vs unweighted on a hand case, step sequence, seeded
+  datasets reproducible, state encode/decode round trip, legacy param mapping.
+- Browser check (`npm run serve`): full page; `parts=plot`, `controls`, `neighbors`, `plot,controls`; old
+  `embed=viz|fig`; `?state=` round trip; a dev page `/dev/viz-sync.html` with two KNN frames mirrored through
+  `eai-changed → eai-set-state` (unlinked, noindex).
