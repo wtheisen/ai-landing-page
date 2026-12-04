@@ -53,6 +53,16 @@ test('kept plus lost is the whole: the mean squared distance to the PC1 line is 
     }, 0) / d.points.length;
     near(msd / d.st.total, d.lost, 1e-9);
     near(d.share1 + d.lost, 1, 1e-12);
+    near(msd, d.mse, 1e-9);                       // the raw reconstruction MSE shown beside Lost
+});
+
+test('the reconstruction MSE is least, λ₂, on the eigenvector', async () => {
+    const { derive, stats, nearestPC, STATE_DEFAULTS } = await load();
+    const s0 = { ...STATE_DEFAULTS };
+    const t1 = nearestPC(derive(s0).st, 0, 0), d = derive({ ...s0, t1, t2: t1 - Math.PI / 2 });
+    near(d.mse, d.bestMse, 1e-9);
+    near(d.bestMse, d.st.values[1], 1e-12);
+    for (const t of [0.1, 0.9, 2.0]) assert.ok(derive({ ...s0, t1: t }).mse >= d.bestMse - 1e-12);
 });
 
 test('nearestPC turns at most a quarter turn: an axis and its reverse are the same line', async () => {

@@ -254,6 +254,7 @@ function renderVariance(el, s, d) {
         + bar('PC2', 'pce-pc2', d.share2, d.best2, pct(d.share2), 'Share of the total variance along your PC2; the mark is the second eigenvalue’s share')
         + bar('Cov', 'pce-cov', covShare, null, (d.cov12 >= 0 ? '+' : '−') + Math.abs(d.cov12).toFixed(4), 'Covariance of the scores along your two axes: zero when they are the eigenvectors')
         + bar('Lost', 'pce-lost', d.lost, 1 - d.best1, pct(d.lost), 'Keeping PC1 alone: the share of the variance lost, the mean squared distance from the points to the PC1 line. The mark is the least it can be')
+        + `<div class="pce-var-mse" title="The mean squared distance from each point to its reconstruction from PC1 alone (its projection onto the PC1 line). Lost is this over the total variance">Reconstruction MSE keeping PC1: <strong class="pce-mse">${num(d.mse)}</strong> · least possible ${num(d.bestMse)} (λ₂)</div>`
         + '</div><p class="pce-note">The marks show the best possible. Keeping PC1 loses what PC1 misses: maximising one is minimising the other.</p>';
 }
 

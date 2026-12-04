@@ -129,6 +129,8 @@ export function derive(s) {
         best1: st.values[0] / st.total, best2: st.values[1] / st.total,
         cov12: covarianceBetween(st.cov, s.t1, s.t2),
         lost: Math.max(0, st.total - v1) / st.total,   // mean squared distance to the PC1 line, over the total
+        mse: Math.max(0, st.total - v1),                // that distance itself: the reconstruction MSE keeping PC1
+        bestMse: st.values[1],                          // the least it can be: λ₂
         between: Math.abs(wrap(s.t1 - s.t2)) * 180 / Math.PI,
     };
 }
