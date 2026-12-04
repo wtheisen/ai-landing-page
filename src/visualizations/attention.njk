@@ -7,201 +7,111 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "attention.html"
-extraScript: "static/js/attention.js"
+extraModule: "static/js/attention.js?v=runtime-1"
 tags: visualization
 cardTitle: "Attention Mechanism"
 cardIcon: fa-crosshairs
-cardDescription: "Step through scaled dot-product attention: watch Q/K/V projections, score computation, softmax, and value aggregation animate in real time."
+cardDescription: "See real GPT-2 and BERT attention heads, then step through one query's scaled dot-product attention: q·k, ÷√d, the mask, softmax and the weighted sum of values."
 cardTags:
   - Deep Learning
   - NLP
-cardHaystack: "attention mechanism scaled dot-product self-attention query key value QKV softmax score matrix projection embedding weighted sum transformer"
+cardHaystack: "attention mechanism scaled dot-product self-attention query key value QKV softmax score matrix projection embedding weighted sum transformer gpt-2 bert heads layers causal mask"
 cardOrder: 29
 cardImage: static/img/vis_cards/attention.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/metrics-panel.njk" import metricsPanel %}
 
-<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
-<link rel="stylesheet" href="static/css/attention.css">
+<link rel="stylesheet" href="static/css/attention.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, pattern, calc, vectors, steps,
+   heads, source, settings (group: controls = steps + source + settings), math. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Canvas + Controls -->
     <div class="col-md-7">
-        <!-- Attention Canvas Panel -->
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-crosshairs"></i> Attention Mechanism</span>
+                <div class="panel-heading-content attn-heading">
+                    <span class="panel-title-text"><i class="fa fa-crosshairs"></i> Who attends to whom</span>
+                    <span id="attn-badge" class="viz-badge attn-badge" role="status"></span>
                 </div>
             </div>
             <div class="panel-body canvas-panel-body">
-                <div id="attention-svg-container" class="attn-svg-container"></div>
+                <figure id="attn-pattern" class="attn-pattern">
+                    <canvas data-fig-canvas tabindex="0" aria-label="Attention weights of one head: each query token on the left, linked to the key tokens it attends to on the right, or as a grid with one row per query."></canvas>
+                    <figcaption></figcaption>
+                </figure>
             </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'attn-token-pill', label: 'Token'},
-                        {class: 'attn-q-vec', label: 'Query (Q)'},
-                        {class: 'attn-k-vec', label: 'Key (K)'},
-                        {class: 'attn-v-vec', label: 'Value (V)'},
-                        {class: 'attn-heatmap-dot', label: 'Attention', type: 'dot'},
-                        {class: 'attn-output-vec', label: 'Output'}
-                    ]
-                ) }}
+            <div class="panel-body attn-controls-body">
+                <div id="attn-steps"></div>
+                <div id="attn-source"></div>
+                <div id="attn-settings"></div>
             </div>
         </div>
 
-        <!-- Controls Panel -->
         <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-sliders"></i> Controls</h3>
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-calculator"></i> One query, step by step</h3></div>
+            <div class="panel-body"><div id="attn-calc"></div></div>
+            <div class="panel-body attn-vectors-body">
+                <figure id="attn-vectors" class="attn-vectors"><canvas aria-label="The query vector, every value vector scaled by its weight, and the output: their weighted sum."></canvas></figure>
             </div>
-            <div class="panel-body compact-panel attn-controls-panel">
-                <div class="attn-options-col">
-                    <div class="attn-input-row">
-                        <label>Sentence:</label>
-                        <select id="sentence-select" class="form-control input-sm">
-                            <option value="default">I like cute kitties and</option>
-                            <option value="short">the cat sat on</option>
-                            <option value="long">hello world !</option>
-                            <option value="custom">Custom...</option>
-                        </select>
-                    </div>
-                    <div class="attn-input-row" id="custom-sentence-row">
-                        <label>Custom:</label>
-                        <input type="text" id="custom-sentence" class="form-control input-sm" placeholder="3-5 words..." />
-                    </div>
-                    <div class="attn-custom-hint" id="custom-sentence-hint">
-                        <i class="fa fa-info-circle"></i>
-                        Custom sentences use synthetic attention (not real model output)
-                    </div>
-                    <div class="attn-input-row">
-                        <label>Data:</label>
-                        <div class="attn-view-toggle">
-                            <button id="btn-data-synthetic" class="btn btn-xs btn-default">Synthetic</button>
-                            <button id="btn-data-bert" class="btn btn-xs btn-default">BERT</button>
-                            <button id="btn-data-gpt2" class="btn btn-xs btn-default active">GPT-2</button>
-                        </div>
-                    </div>
-                </div>
-                <div class="attn-actions-col">
-                    <div class="btn-toolbar" role="toolbar">
-                        <button id="btn-run" class="btn btn-sm btn-success" title="Auto-play all phases">
-                            <i class="fa fa-play"></i> Run
-                        </button>
-                        <button id="btn-step" class="btn btn-sm btn-info" title="Advance one phase">
-                            <i class="fa fa-step-forward"></i> Step
-                        </button>
-                        <button id="btn-reset" class="btn btn-sm btn-danger" title="Reset">
-                            <i class="fa fa-refresh"></i> Reset
-                        </button>
-                    </div>
-                    <div class="speed-control">
-                        <i class="fa fa-tachometer"></i>
-                        <input type="range" id="speed-slider" min="1" max="10" value="5">
-                        <span id="speed-value" class="range-value">5</span>
-                    </div>
-                </div>
-            </div>
+        </div>
+
+        <div class="panel panel-default" id="attn-heads-panel">
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-th"></i> Every head of this layer</h3></div>
+            <div class="panel-body"><div id="attn-heads"></div></div>
         </div>
     </div>
 
-    <!-- Right Column: Info + Metrics -->
     <div class="col-md-5">
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-                    <h4><i class="fa fa-crosshairs"></i> Scaled Dot-Product Attention</h4>
+                    <h4><i class="fa fa-crosshairs"></i> Scaled dot-product attention</h4>
                     <p>
-                        <strong>Attention</strong> is the core building block of Transformers.
-                        Given input tokens, it computes how much each token should attend to every other
-                        by projecting them into Query, Key, and Value spaces.
+                        <strong>Attention</strong> is the core of a Transformer. Every token asks a question (its
+                        <em>query</em>), every token offers a description of itself (its <em>key</em>), and the
+                        better a key matches a query, the more of that token&rsquo;s <em>value</em> flows into the answer.
                     </p>
                     <p>
-                        This visualization animates the internal step-by-step computation, complementing
-                        the companion Transformer visualization (which shows the final heatmap directly).
+                        The patterns here are real: the queries, keys and values of GPT-2 and BERT for three
+                        sentences, every layer and head. The <strong>Toy</strong> model takes any words, with small
+                        random weights, so every number can be read; its pattern means nothing.
                     </p>
-                    <h4><i class="fa fa-lightbulb-o"></i> Key Insights</h4>
-                    <ul class="interaction-list">
-                        <li><strong>Q/K/V</strong> are learned linear projections of input embeddings</li>
-                        <li><strong>Scores</strong> measure query-key similarity via dot product</li>
-                        <li><strong>Scaling</strong> by &radic;d<sub>k</sub> prevents gradient saturation</li>
-                        <li><strong>Softmax</strong> converts scores into a probability distribution</li>
-                        <li><strong>Output</strong> is a weighted mix of Value vectors</li>
+                    <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
+                    <ul>
+                        <li><strong>Click a token</strong> (or a grid row) to make it the query. The arrow keys move it.</li>
+                        <li><strong>Step</strong> through q&middot;k, &divide;&radic;d, the mask, softmax and the output, or show them all.</li>
+                        <li>Change the <strong>layer and head</strong>, or <strong>click a head</strong> in the gallery: heads learn very different patterns.</li>
+                        <li><strong>Lines</strong> shows the links; <strong>Grid</strong> shows the whole weight matrix.</li>
                     </ul>
-                    <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
-                    <ul class="interaction-list">
-                        <li><strong>Press Run</strong> to animate all phases automatically</li>
-                        <li><strong>Press Step</strong> to advance one phase at a time</li>
-                        <li><strong>Change sentences</strong> to see different attention patterns</li>
-                        <li><strong>Adjust embed dim</strong> to see how vector size affects computation</li>
+                    <h4><i class="fa fa-lightbulb-o"></i> Things to try</h4>
+                    <ul>
+                        <li>GPT-2 layer 0: many heads look at the token itself or the one before.</li>
+                        <li>Many GPT-2 heads pour most of their weight onto the first token, a &ldquo;resting place&rdquo; when nothing else matches.</li>
+                        <li>Switch to BERT: no mask, so a token can look ahead.</li>
                     </ul>
                 '},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
-                    <h4><i class="fa fa-book"></i> Computation Pipeline</h4>
-                    <ol class="algorithm-list">
-                        <li><strong>Embed</strong>: Map each token to a d-dimensional vector</li>
-                        <li><strong>Project Q</strong>: Multiply embeddings by W<sub>Q</sub> to get queries</li>
-                        <li><strong>Project K</strong>: Multiply embeddings by W<sub>K</sub> to get keys</li>
-                        <li><strong>Project V</strong>: Multiply embeddings by W<sub>V</sub> to get values</li>
-                        <li><strong>Score</strong>: Compute Q &middot; K<sup>T</sup> (dot product for each pair)</li>
-                        <li><strong>Scale</strong>: Divide scores by &radic;d<sub>k</sub></li>
-                        <li><strong>Softmax</strong>: Apply softmax row-by-row to get attention weights</li>
-                        <li><strong>Aggregate</strong>: Multiply weights by V to produce output vectors</li>
+                    <h4><i class="fa fa-book"></i> One head</h4>
+                    <ol>
+                        <li><strong>Project</strong> each token&rsquo;s vector x into q = W<sub>Q</sub>x, k = W<sub>K</sub>x, v = W<sub>V</sub>x.</li>
+                        <li><strong>Score</strong> every pair: q<sub>i</sub> &middot; k<sub>j</sub>.</li>
+                        <li><strong>Scale</strong>: divide by &radic;d.</li>
+                        <li><strong>Mask</strong> (causal models): set scores for later tokens to &minus;&infin;.</li>
+                        <li><strong>Softmax</strong> each row, so a query&rsquo;s weights are positive and sum to 1.</li>
+                        <li><strong>Mix</strong>: the output for token i is &Sigma;<sub>j</sub> w<sub>ij</sub> v<sub>j</sub>.</li>
                     </ol>
-                    <h4><i class="fa fa-code"></i> Pseudocode</h4>
-                    <pre style="font-size: 11px; margin-top: 8px;">Q = X @ W_Q    # project queries
-K = X @ W_K    # project keys
-V = X @ W_V    # project values
-scores = Q @ K.T          # dot products
-scaled = scores / sqrt(d_k)
-weights = softmax(scaled)  # per row
-output = weights @ V       # weighted sum</pre>
+                    <h4><i class="fa fa-code"></i> In code</h4>
+                    <pre class="attn-code">Q, K, V = X @ W_Q, X @ W_K, X @ W_V
+scores  = Q @ K.T / sqrt(d)
+if causal: scores[j &gt; i] = -inf
+weights = softmax(scores, axis=-1)
+out     = weights @ V</pre>
+                    <h4><i class="fa fa-th"></i> Many heads</h4>
+                    <p class="formula-desc">A layer runs several heads side by side (12 in GPT-2 small and BERT base), each with its own projections. Their outputs are joined and projected back to the model width.</p>
                 '},
-                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
-                    <h4><i class="fa fa-superscript"></i> Attention Formula</h4>
-                    <div class="math-formula-display">
-                        <code>Attention(Q, K, V) = softmax(QK<sup>T</sup> / &radic;d<sub>k</sub>) V</code>
-                    </div>
-                    <h4><i class="fa fa-arrow-right"></i> Projections</h4>
-                    <div class="math-formula-display">
-                        <code>Q = XW<sub>Q</sub>, &ensp; K = XW<sub>K</sub>, &ensp; V = XW<sub>V</sub></code>
-                    </div>
-                    <p class="formula-note">
-                        Where X is the input embedding matrix and W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub> are learned weight matrices.
-                    </p>
-                    <h4><i class="fa fa-th"></i> Dot-Product Score</h4>
-                    <div class="math-formula-display">
-                        <code>score(i, j) = q<sub>i</sub> &middot; k<sub>j</sub> = &Sigma;<sub>d</sub> q<sub>id</sub> k<sub>jd</sub></code>
-                    </div>
-                    <h4><i class="fa fa-balance-scale"></i> Softmax</h4>
-                    <div class="math-formula-display">
-                        <code>softmax(z<sub>i</sub>) = e<sup>z<sub>i</sub></sup> / &Sigma;<sub>j</sub> e<sup>z<sub>j</sub></sup></code>
-                    </div>
-                    <p class="formula-note">
-                        Scaling by &radic;d<sub>k</sub> prevents dot products from growing too large,
-                        which would push softmax into regions with tiny gradients.
-                    </p>
-                '}
-            ]
-        ) }}
-
-        {{ metricsPanel(
-            title='Attention Metrics',
-            icon='fa-bar-chart',
-            metrics=[
-                {icon: 'fa-cog', label: 'Phase', id: 'metric-phase', default: 'Idle'},
-                {icon: 'fa-font', label: 'Tokens', id: 'metric-tokens', default: '-'},
-                {icon: 'fa-arrows-alt', label: 'Embed Dim (d)', id: 'metric-embed-dim', default: '4'},
-                {icon: 'fa-th', label: 'Score Matrix', id: 'metric-score-matrix', default: '-'},
-                {icon: 'fa-arrow-up', label: 'Max Weight', id: 'metric-max-weight', default: '-'},
-                {icon: 'fa-arrow-down', label: 'Min Weight', id: 'metric-min-weight', default: '-'},
-                {icon: 'fa-expand', label: 'Scale Factor', id: 'metric-scale-factor', default: '-'},
-                {icon: 'fa-columns', label: 'Num Heads', id: 'metric-num-heads', default: '4'}
+                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '<div id="attn-math"></div>'}
             ]
         ) }}
     </div>

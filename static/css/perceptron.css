@@ -1,361 +1,151 @@
-/**
- * Perceptron Learning Visualizer Styles
- * Visualization-specific styles only. Common styles are in visualizations.css.
- */
+/* Perceptron visualizer. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
-/* ============================================
-   Perceptron CSS Custom Properties
-   ============================================ */
 :root {
-    --perceptron-boundary: var(--book-navy);
-    --perceptron-vector: var(--book-blue-mid);
-    --perceptron-margin: rgba(var(--book-navy-rgb), 0.25);
-
-    --perceptron-misclassified: var(--book-gold-strong);
-    --perceptron-highlight: var(--book-gold);
+    --pc-boundary: var(--book-navy);
+    --pc-vector: var(--book-blue-mid);
+    --pc-margin: rgba(var(--book-navy-rgb), 0.35);
+    --pc-active: rgba(var(--book-blue-mid-rgb), 0.14);
 }
 
-[data-theme="gruvbox-dark"] {
-    --perceptron-boundary: var(--gruvbox-fg);
-    --perceptron-vector: var(--gruvbox-blue);
-    --perceptron-margin: rgba(235, 219, 178, 0.25);
+/* heading and display toolbar */
+.pc-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
+.pc-badge { font-family: var(--viz-mono-font); font-size: 0.8em; white-space: nowrap; }
+.pc-toolbar { padding: 0.35em 0.6em; border-bottom: 1px solid var(--book-grid); background: var(--book-sunken); }
+.pc-toolbar .viz-controls { flex-direction: row; flex-wrap: wrap; }
 
-    --perceptron-misclassified: var(--gruvbox-yellow);
-    --perceptron-highlight: var(--gruvbox-orange);
-}
+/* the plot */
+.pc-plot { margin: 0; }
+.pc-plot canvas { display: block; width: 100%; aspect-ratio: 560 / 380; max-height: 72vh; cursor: crosshair; touch-action: none; background: var(--book-canvas); }
+.pc-plot canvas:focus-visible { outline: 2px solid var(--pc-vector); outline-offset: -2px; }
+.pc-plot figcaption { display: flex; flex-wrap: wrap; gap: 0.1em 1em; justify-content: space-between; padding: 0.35em 0.6em 0.1em; font-size: clamp(0.8em, 1.05vw, 0.9em); min-height: 1.6em; }
+.pc-status { font-family: var(--viz-mono-font); font-variant-numeric: tabular-nums; color: var(--book-ink); }
+.pc-hint { color: var(--book-muted); }
+.pc-legend { display: flex; flex-wrap: wrap; gap: 0.2em 0.9em; font-size: 0.8em; color: var(--book-muted); }
+.pc-legend > span { display: inline-flex; align-items: center; gap: 0.3em; }
+.pc-dot { display: inline-block; width: 0.75em; height: 0.75em; border-radius: 50%; }
+.pc-dot.pc-c0 { background: var(--viz-class-0); }
+.pc-dot.pc-c1 { background: var(--viz-class-1); }
+.pc-dot.pc-hollow { border: 1.5px solid var(--book-ink-soft); }
+.pc-line { display: inline-block; width: 1.4em; border-top: 2px solid; }
+.pc-line.pc-boundary { border-color: var(--pc-boundary); }
+.pc-line.pc-vector { border-color: var(--pc-vector); }
+.pc-line.pc-margin { border-top-style: dashed; border-color: var(--pc-margin); }
 
-/* ============================================
-   Canvas Styling
-   ============================================ */
-#perceptron-canvas {
-    border: none;
-    border-radius: 0;
-    display: block;
-    width: 100%;
-    cursor: default;
-}
+/* playback */
+.pc-play-body { border-top: 1px solid var(--book-grid); padding: 0.6em; }
+.pc-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.9em; }
+.pc-speed, .pc-next { display: inline-flex; align-items: center; gap: 0.35em; font-size: 0.9em; color: var(--book-muted); }
+.pc-speed output { font-family: var(--viz-mono-font); min-width: 1.5em; text-align: center; color: var(--book-ink); }
+.pc-next label { margin: 0; font-weight: 400; white-space: nowrap; }
+.pc-next select { width: auto; }
+.pc-note { font-size: 0.8em; color: var(--book-muted); margin: 0.45em 0 0; }
 
-/* ============================================
-   Click Overlay
-   ============================================ */
-.click-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.3);
-    z-index: 5;
-    border-radius: 4px;
-    pointer-events: none;
-}
+/* mistakes per epoch */
+.pc-convergence { padding: 0.6em 1em; border-top: 1px solid var(--book-grid); }
+.pc-convergence h5 { color: var(--book-muted); font-size: 0.85em; margin: 0 0 0.4em; }
+#pc-history { margin: 0; }
+#pc-history svg { display: block; width: 100%; max-height: 8rem; color: var(--book-muted); font-size: 0.85em; }
+#pc-history svg text { fill: var(--book-muted); }
+.pc-history-line { fill: none; stroke: var(--pc-vector); stroke-width: 2; }
+.pc-history-dot { fill: var(--pc-vector); }
+.pc-history-caption { font-size: 0.8em; color: var(--book-muted); margin-top: 0.3em; }
 
-.click-overlay span {
-    color: var(--book-surface);
-    font-size: 1rem;
-    font-weight: 500;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-}
+/* Controls tab */
+.pc-controls-tab > * + * { margin-top: 0.7em; }
+.pc-weights { display: grid; grid-template-columns: repeat(auto-fit, minmax(7em, 1fr)); gap: 0.4em 0.8em; }
+.pc-w { display: flex; align-items: center; gap: 0.4em; margin: 0; font-weight: 400; }
+.pc-w span { font-family: var(--viz-mono-font); font-weight: 600; min-width: 1.4em; }
+.pc-w input { font-family: var(--viz-mono-font); padding: 2px 4px; min-width: 0; }
 
-/* ============================================
-   Panel Header Controls
-   ============================================ */
-.perceptron-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
+/* Step list and Metrics tabs */
+.algo-step-list { margin: 0; padding-left: 1.5em; display: flex; flex-direction: column; gap: 0.4em; }
+.algo-step-list li { padding: 0.4em 0.6em; border: 1px solid transparent; border-radius: 4px; }
+.algo-step-list li.active { background: var(--pc-active); border-color: var(--pc-vector); color: var(--book-ink); }
+.pc-metrics-table .metric-value { font-family: var(--viz-mono-font); }
+.pc-sample-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.3em 1em; font-size: 0.9em; }
+.pc-sample-metrics span:last-child { font-family: var(--viz-mono-font); }
+.sample-label { color: var(--book-muted); }
 
-.header-left {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
+/* the Math tab */
+.pc-teaching-sections { list-style: none; padding: 0; margin: 0; }
+.pc-teaching-sections > li { padding: 1rem 0; }
+.pc-teaching-sections > li + li { border-top: 1px solid var(--book-grid); }
+.pc-teaching-sections h4 { margin: 0; font-size: 1.1em; font-weight: 600; }
+.pc-teaching-sections [hidden], .pc-walkthrough [hidden] { display: none !important; }
+.pc-select-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.pc-update-heading { flex-wrap: wrap; }
+.pc-update-heading .pc-update-rule { margin: 0; color: var(--book-muted); font-size: 1em; }
+.pc-point-nav { display: inline-flex; align-items: center; gap: 0.4em; }
+#pc-point-counter { color: var(--book-muted); font-size: 0.9em; white-space: nowrap; }
+#pc-view-select { width: auto; flex-shrink: 0; }
+.pc-section-toggle { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pc-section-toggle:focus-visible { outline: 2px solid var(--pc-vector); outline-offset: 3px; }
+.pc-section-chevron { display: inline-block; width: 0.85em; color: var(--book-muted); }
 
-.header-left select {
-    width: auto;
-    min-width: 6rem;
-}
+.pc-data-scroll { height: 14.4em; overflow: auto; position: relative; border: 1px solid var(--book-grid); border-radius: 4px; font-size: 0.95em; scrollbar-gutter: stable; }
+.pc-data-table { margin: 0; width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-family: var(--viz-mono-font); font-size: inherit; font-variant-numeric: tabular-nums; }
+.pc-data-table.table > thead > tr > th, .pc-data-table.table > tbody > tr > th, .pc-data-table.table > tbody > tr > td { height: 2.4em; padding: 0 0.9em; vertical-align: middle; line-height: 1; border: 0; border-bottom: 1px solid var(--book-grid); text-align: center; }
+.pc-data-table.table > thead > tr > th:first-child, .pc-data-table.table > tbody > tr > th { text-align: left; }
+.pc-data-table thead th { position: sticky; top: 0; background: var(--book-sunken); z-index: 1; color: var(--book-muted); font-weight: 600; }
+.pc-data-table th:first-child { width: 22%; }
+.pc-data-table th:last-child { width: 18%; }
+.pc-data-table tbody tr { cursor: pointer; }
+.pc-data-table tbody th { font-weight: 400; color: var(--book-muted); }
+.pc-data-table tbody tr:nth-child(even) { background: var(--book-sunken); }
+.pc-data-table tbody tr:hover { background: var(--pc-active); }
+.pc-data-table tbody tr.pc-data-current { background: var(--pc-active); font-weight: 700; }
+.pc-data-table .pc-data-current > th { color: var(--book-ink); font-weight: 700; }
+.pc-table-point-dot { display: inline-block; width: 0.65em; height: 0.65em; border-radius: 50%; margin-right: 0.55em; vertical-align: middle; }
 
-.header-right {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
+/* the neuron, mat-mul and pseudocode views */
+.pc-neuron { display: block; width: 100%; color: var(--book-muted); font-family: var(--viz-mono-font); }
+.pc-neuron text { text-anchor: middle; fill: var(--book-ink); font-size: 14px; }
+.pc-neuron .pc-number { font-size: 11px; }
+.pc-node circle, .pc-node rect { fill: var(--book-canvas); stroke: var(--book-grid); stroke-width: 1.5; }
+.pc-wires path, .pc-threshold { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.pc-node-active circle, .pc-node-active rect { stroke: var(--pc-vector); stroke-width: 2.5; }
+.pc-wires.pc-node-active { color: var(--pc-vector); }
+.pc-step-axis { fill: none; stroke: var(--book-axis); stroke-width: 1.4; }
+.pc-neuron .pc-step-label { font-size: 8px; fill: var(--book-muted); }
+.pc-node .pc-step-open { fill: var(--book-canvas); stroke: var(--book-muted); stroke-width: 1; }
+.pc-node .pc-step-closed { fill: var(--book-muted); stroke: none; }
+.pc-step-trace { fill: none; stroke: var(--pc-vector); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.pc-node .pc-step-input { fill: var(--book-canvas); stroke: var(--pc-vector); stroke-width: 1.5; }
+.pc-node .pc-step-result { fill: var(--pc-vector); stroke: none; }
+.pc-output-selected text { font-weight: 700; }
+.pc-neuron .pc-match-correct { fill: var(--pc-vector); }
+.pc-neuron .pc-match-wrong { fill: var(--book-red); }
+.pc-comparison { color: var(--pc-vector); }
+.pc-comparison-wrong { color: var(--book-red); }
+.pc-comparison path { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.pc-neuron .pc-comparison text { fill: currentColor; font-weight: 600; }
+#pc-walkthrough-caption { font-size: 0.9em; line-height: 1.6; min-height: 5em; margin: 1rem 0; }
+.pc-pseudocode { padding: 0 0 0 2.5em; margin: 0.8rem 0; font-size: 0.85em; }
+.pc-pseudocode li { padding: 0.55em 0.4em; color: var(--book-muted); border-left: 3px solid transparent; }
+.pc-pseudocode code { white-space: pre-wrap; color: var(--book-ink); background: transparent; padding: 0; }
+.pc-pseudocode li.active { border-left-color: var(--pc-vector); background: var(--pc-active); }
 
-.header-right .speed-control {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 11px;
-    color: var(--viz-text-muted);
-}
+.pc-weight-equations { margin: 0.8rem 0 1rem; color: var(--book-ink); }
+.pc-weight-equations math { font-size: 1.15em; text-align: left; margin: 0; }
+.pc-weight-equation { padding: 1.2rem 0; border-top: 1px solid var(--book-grid); overflow-x: auto; }
+.pc-equation-result { color: var(--pc-vector); font-weight: bold; }
 
-.header-right .speed-control input[type="range"] {
-    width: 4rem;
-}
-
-/* ============================================
-   Controls Tab
-   ============================================ */
-.perceptron-tab-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.perceptron-tab-controls .option-row {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.perceptron-tab-controls .option-row > label {
-    min-width: 4rem;
-    font-size: 12px;
-    font-weight: 600;
-    margin: 0;
-}
-
-.perceptron-tab-controls .option-row select {
-    flex: 1;
-}
-
-.perceptron-tab-controls .option-row input[type="range"] {
-    flex: 1;
-}
-
-.perceptron-tab-controls .range-value {
-    font-family: var(--viz-mono-font);
-    font-size: 11px;
-    min-width: 2.5rem;
-    text-align: right;
-}
-
-.perceptron-tab-controls .checkbox-row {
-    padding-left: 4rem;
-}
-
-.controls-divider {
-    margin: 0.25rem 0;
-    border-color: var(--viz-border);
-}
-
-.checkbox-label {
-    font-size: 12px;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-/* ============================================
-   Step List Highlight
-   ============================================ */
-.algo-step-list {
-    margin: 0;
-    padding-left: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.algo-step-list li {
-    padding: 6px 8px;
-    border-radius: 4px;
-    transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.algo-step-list li.active {
-    background: var(--viz-active-bg);
-    border: 1px solid var(--viz-active-border);
-    color: var(--viz-text);
-}
-
-/* ============================================
-   Sample Metrics
-   ============================================ */
-.sample-metrics {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--viz-border);
-    font-size: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.sample-label {
-    font-weight: 600;
-    margin-right: 4px;
-}
-
-/* ============================================
-   Legend Overrides
-   ============================================ */
-.legend-line.boundary-line {
-    background-color: var(--perceptron-boundary);
-    height: 2px;
-}
-
-.legend-line.weight-vector {
-    background-color: var(--perceptron-vector);
-    height: 2px;
-}
-
-.legend-line.margin-line {
-    background-color: var(--perceptron-margin);
-    height: 2px;
-}
-
-.legend-color.misclassified {
-    background-color: var(--perceptron-misclassified);
-}
-
-/* ============================================
-   Responsive Tuning
-   ============================================ */
-@media (max-width: 991px) {
-    .perceptron-header {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-
-    .perceptron-tab-controls .checkbox-row {
-        padding-left: 0;
-    }
-}
-
-/* Linked experiment and teaching playback. */
-#perceptron-canvas { touch-action: none; }
-#perceptron-canvas:focus-visible { outline: 2px solid var(--perceptron-vector); outline-offset: -2px; }
-.perceptron-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }
-.perceptron-teaching-controls p { margin: .5rem 0; }
-.perceptron-header .header-right { flex-wrap: wrap; }
-#perceptron-live-status { font-variant-numeric: tabular-nums; }
-#perceptron-history { display: block; width: 100%; color: var(--viz-text-muted); font-size: .85em; }
-.perceptron-math-step { padding: .8rem 0; border-bottom: 1px solid var(--viz-border); }
+/* the numerical working */
+#perceptron-live-math details { margin: 1.5rem 0 0.5rem; }
+#perceptron-live-math summary, .pc-theory summary { cursor: pointer; color: var(--book-muted); padding: 0.7rem 0; }
+#perceptron-live-math .note { color: var(--book-muted); font-size: 0.8em; }
+.perceptron-math-step { padding: 0.8rem 0; border-bottom: 1px solid var(--book-grid); }
 .perceptron-math-step h4 { font-size: 1em; font-weight: 600; }
 .perceptron-math-step > div { font-family: var(--viz-mono-font); line-height: 1.9; overflow-wrap: anywhere; }
-.pc-weight { color: var(--perceptron-vector); font-weight: 600; }
-.pc-input { color: var(--viz-text); font-weight: 600; }
-.pc-update { border-left: 3px solid var(--perceptron-misclassified); padding-left: .8rem; }
+.pc-weight { color: var(--pc-vector); font-weight: 600; }
+.pc-input { font-weight: 600; }
+.pc-update { border-left: 3px solid var(--book-gold-strong); padding-left: 0.8rem; }
 
-/* A quiet stage for one decision at a time. */
-.perceptron-teaching-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; border-top: 1px solid var(--viz-border); }
-.perceptron-teaching-controls .header-right { display: flex; flex-wrap: wrap; gap: .7rem; }
-.perceptron-teaching-controls .perceptron-actions { margin: 0; }
-.perceptron-teaching-controls > p { flex-basis: 100%; margin: 0; }
-.perceptron-teaching-controls .note { color: var(--viz-text-muted); font-size: .85em; }
-.perceptron-convergence { padding: .8rem 1.5rem; border-top: 1px solid var(--viz-border); }
-.perceptron-convergence h5 { color: var(--viz-text-muted); font-size: .85em; margin: 0 0 .5rem; }
-#perceptron-history { max-height: 8rem; }
-#perceptron-history-caption { font-size: .8em; color: var(--viz-text-muted); margin: .4rem 0 0; }
-.pc-phase-track { display: flex; gap: .5rem; margin-bottom: 1.5rem; }
-.pc-phase-track span { flex: 1; border-top: 2px solid var(--viz-border); padding-top: .5rem; font-size: .8em; color: var(--viz-text-muted); }
-.pc-phase-track span.active { border-color: var(--perceptron-vector); color: var(--perceptron-vector); font-weight: 600; }
-.pc-decision { font-size: 1.7em; line-height: 1.25; margin: 1.4rem 0; font-weight: 600; }
-.pc-decision small { display: block; font-size: .5em; font-weight: 400; line-height: 1.6; color: var(--viz-text-muted); margin-top: .8rem; }
-.pc-equation, .pc-moving, .pc-correction { font-family: var(--viz-mono-font); font-variant-numeric: tabular-nums; padding: 1rem 0; font-size: .95em; }
-.pc-correction { color: var(--perceptron-vector); border-top: 1px solid var(--viz-border); }
-#perceptron-live-math details { margin: 1.5rem 0; }
-#perceptron-live-math summary { cursor: pointer; color: var(--viz-text-muted); padding: .7rem 0; }
-#perceptron-live-math > .note { color: var(--viz-text-muted); font-size: .8em; }
-#perceptron-canvas { cursor: crosshair; }
-@media(max-width:600px) { .pc-decision { font-size: 1.4em; } .perceptron-teaching-controls .btn { padding: .5rem .7rem; } }
-.perceptron-teaching-controls [hidden] { display: none !important; }
-.perceptron-actions { align-items: center; }
-.perceptron-actions label, .pc-speed-label { font-size: .85em; font-weight: normal; color: var(--viz-text-muted); margin: 0; white-space: nowrap; }
-.perceptron-actions select { width: auto; }
-.legend-color.misclassified { background: transparent; border: 1px solid var(--viz-text-muted); border-radius: 50%; }
-.pc-sample-heading { color: var(--viz-text-muted); margin: 0 0 .8rem; font-size: .9em; }
-.pc-sample-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; margin-bottom: 1.5rem; }
-.pc-sample-grid > div { display:flex; flex-direction:column; gap:.3rem; }
-.pc-sample-grid small { color:var(--viz-text-muted); }
-.pc-sample-grid strong { font-family:var(--viz-mono-font); font-size:1.35em; font-variant-numeric:tabular-nums; }
-.pc-walkthrough { border-top:1px solid var(--viz-border); padding-top:1rem; }
-.pc-view-toggle { margin-bottom:1rem; }
-.pc-walkthrough [hidden] { display:none !important; }
-.pc-neuron { display:block; width:100%; color:var(--viz-text-muted); font-family:var(--viz-mono-font); }
-.pc-neuron text { text-anchor:middle; fill:var(--viz-text); font-size:14px; }
-.pc-neuron .pc-number, .pc-neuron .pc-edge-label { font-size:11px; }
-.pc-node circle, .pc-node rect { fill:var(--viz-canvas-bg); stroke:var(--viz-border); stroke-width:1.5; }
-.pc-wires path, .pc-threshold { fill:none; stroke:currentColor; stroke-width:1.5; }
-.pc-node-active circle, .pc-node-active rect { stroke:var(--perceptron-vector); stroke-width:2.5; }
-.pc-wires.pc-node-active { color:var(--perceptron-vector); }
-.pc-neuron .pc-sum { font-size:23px; }
-.pc-learning-strip { padding:.8rem; border-left:3px solid var(--viz-border); font-family:var(--viz-mono-font); font-size:.85em; min-height:4rem; }
-.pc-learning-strip.pc-node-active { border-color:var(--perceptron-vector); color:var(--perceptron-vector); }
-#pc-walkthrough-caption { font-size:.9em; line-height:1.6; min-height:5em; margin:1rem 0; }
-.pc-pseudocode { padding:0 0 0 2.5em; margin:.8rem 0; font-size:.85em; }
-.pc-pseudocode li { padding:.55em .4em; color:var(--viz-text-muted); border-left:3px solid transparent; }
-.pc-pseudocode code { white-space:pre-wrap; color:var(--viz-text); background:transparent; padding:0; }
-.pc-pseudocode li.active { border-left-color:var(--perceptron-vector); background:var(--viz-active-bg); }
-.pc-flying-value { position:fixed; z-index:10000; pointer-events:none; padding:.3em .55em; border:1px solid var(--perceptron-vector); border-radius:.35em; background:var(--viz-canvas-bg,var(--book-surface)); color:var(--perceptron-vector); font-family:var(--viz-mono-font); font-size:1.2rem; font-weight:600; white-space:nowrap; }
-@media(prefers-reduced-motion:reduce) { .pc-flying-value { display:none; } }
+/* a value moving from the plot into the Math tab */
+.pc-flying-value { position: fixed; z-index: 10000; pointer-events: none; padding: 0.3em 0.55em; border: 1px solid var(--pc-vector); border-radius: 0.35em;
+                   background: var(--book-canvas); color: var(--pc-vector); font-family: var(--viz-mono-font); font-size: 1.2rem; font-weight: 600; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .pc-flying-value { display: none; } }
+@media (max-width: 600px) { .pc-hint { display: none; } }
 
-
-.pc-step-axis { fill:none; stroke:var(--viz-border); stroke-width:1; }
-.pc-neuron .pc-step-label { font-size:8px; fill:var(--viz-text-muted); }
-.pc-node .pc-step-open { fill:var(--viz-canvas-bg); stroke:var(--viz-text-muted); stroke-width:1; }
-.pc-node .pc-step-closed { fill:var(--viz-text-muted); stroke:none; }
-.pc-step-trace { fill:none; stroke:var(--perceptron-vector); stroke-width:1.5; stroke-dasharray:3 2; }
-.pc-node .pc-step-input { fill:var(--viz-canvas-bg); stroke:var(--perceptron-vector); stroke-width:1.5; }
-.pc-node .pc-step-result { fill:var(--perceptron-vector); stroke:none; }
-
-.pc-output-selected circle { fill:var(--viz-active-bg); stroke:var(--perceptron-vector); stroke-width:2.5; }
-.pc-output-selected text { font-weight:700; }
-
-.pc-neuron .pc-match-correct { fill:var(--perceptron-vector); }
-.pc-neuron .pc-match-wrong { fill:var(--viz-danger-border); }
-
- .pc-weight-equations { margin:.8rem 0 1rem; color:var(--viz-text); }
-.pc-weight-equations math { font-size:1.15em; text-align:left; margin:0; }
-.pc-weight-equations .pc-update-rule { color:var(--viz-text-muted); padding:.6rem 0 1rem; }
-.pc-weight-equation { padding:1.2rem 0; border-top:1px solid var(--viz-border); overflow-x:auto; }
-.pc-equation-result { color:var(--perceptron-vector); font-weight:bold; }
-
-.pc-comparison { color:var(--perceptron-vector); }
-.pc-comparison-wrong { color:var(--viz-danger-border); }
-.pc-comparison path { fill:none; stroke:currentColor; stroke-width:1.5; }
-.pc-neuron .pc-comparison text { fill:currentColor; font-weight:600; }
-
-.pc-teaching-sections { list-style:none; padding:0; margin:0; }
-.pc-teaching-sections > li { padding:1rem 0; }
-.pc-teaching-sections > li + li { border-top:1px solid var(--viz-border); }
-.pc-teaching-sections h4 { margin:0 0 1rem; font-size:1.1em; font-weight:600; }
-.pc-teaching-sections .pc-walkthrough { border-top:0; padding-top:0; }
-
-.pc-data-scroll { height:14.4em; overflow:auto; position:relative; border:1px solid var(--viz-border); border-radius:4px; font-size:.95em; scrollbar-gutter:stable; }
-.pc-data-table { margin:0; width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0; font-family:var(--viz-mono-font); font-size:inherit; font-variant-numeric:tabular-nums; }
-.pc-data-table.table > thead > tr > th, .pc-data-table.table > tbody > tr > th, .pc-data-table.table > tbody > tr > td { height:2.4em; padding:0 .9em; vertical-align:middle; line-height:1; border:0; border-bottom:1px solid var(--viz-border); text-align:center; }
-.pc-data-table thead th { position:sticky; top:0; background:var(--viz-hover-bg); z-index:1; color:var(--viz-text-muted); font-weight:600; }
-.pc-data-table th:first-child { width:22%; }
-.pc-data-table th:last-child { width:18%; }
-.pc-data-table tbody th { font-weight:400; color:var(--viz-text-muted); }
-.pc-data-table tbody tr:nth-child(even) { background:var(--viz-hover-bg); }
-.pc-data-table tbody tr.pc-data-current { background:var(--viz-active-bg); font-weight:700; }
-.pc-data-table .pc-data-current > th { color:var(--viz-text); font-weight:700; }
-
-.pc-table-point-dot { display:inline-block; width:.65em; height:.65em; border-radius:50%; margin-right:.55em; vertical-align:middle; }
-
-.pc-data-table.table > thead > tr > th:first-child, .pc-data-table.table > tbody > tr > th { text-align:left; }
-
-.pc-select-heading { display:flex; align-items:baseline; justify-content:space-between; gap:1rem; margin-bottom:1rem; }
-.pc-select-heading h4 { margin:0; }
-#pc-point-counter { color:var(--viz-text-muted); font-size:.9em; white-space:nowrap; }
-
-#pc-view-select { width:auto; flex-shrink:0; }
-
-.pc-section-toggle { border:0; background:none; padding:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
-.pc-section-toggle:focus-visible { outline:2px solid var(--perceptron-vector); outline-offset:3px; }
-.pc-section-chevron { display:inline-block; width:.85em; color:var(--viz-text-muted); }
-.pc-teaching-sections [hidden] { display:none !important; }
-
-.pc-update-heading .pc-update-rule { margin:0; color:var(--viz-text-muted); font-size:1em; }
-.pc-update-heading { flex-wrap:wrap; }
+/* a read-only mirror takes no input: its hints would only mislead */
+[data-readonly] .pc-hint { display: none; }

@@ -7,6 +7,10 @@
 **URL:** https://ai.williamtheisen.com
 **Repo:** Eleventy static site with 30+ algorithm visualizations, course materials, and curated resources.
 
+**Visualizers are moving onto a shared runtime** (`static/js/lib/viz-runtime.js`, design in `VIZ_RUNTIME.md`).
+Migrated so far: **knn**, **svm**, **pca-explorer**, **dtree**, **linear-transform**, **naive-bayes**, **logistic-regression**, **perceptron**, **clustering**, **markov**, **minimax**, **astar**, **entropy**, **cross-entropy**, **bbn**, **shidoku**, **expert**, **neural-network**, **backpropagation**, **normalization**, **cnn**, **rnn**, **bpe**, **markov-babbler**, **attention**, **transformer**, **mnist**, **diffusion**, **reinforcement-learning** and **rlhf** (rebuilt; **pca** redirects to pca-explorer); **regularization** and **linear-regression** (page mode: their own code, on the
+runtime). A rebuilt page is the template for the next one; follow section 7b, not the IIFE pattern.
+
 **Before any visualization work, read these files:**
 - `static/md/claude_visualization_design_principles.md` — pedagogical design philosophy
 - `src/visualizations/naive-bayes.njk` — **canonical layout example** (gold standard)
@@ -69,6 +73,7 @@ npm run serve    # Dev server with hot reload
 - What it is + why + how-to-use go in an **"About"** tab (first tab, active by default).
 - **Minimum 3 tabs.** "About" is mandatory. Choose 2+ from: Algorithm, Math, Controls, Log, Compare.
 - Mode toggles / status badges go in the `panel-heading` of the left viz panel (see naive-bayes.njk lines 38-48).
+- **Exception (by choice):** KNN keeps a Controls panel under its plot in the left column.
 - Left panels use `panel panel-default` > `panel-heading` + `panel-body`.
 
 ### Canvas Rules
@@ -490,6 +495,32 @@ cardImage: static/img/vis_cards/{name}.png
 ```
 
 ---
+
+## 7b. Visualizers on the shared runtime (new and migrated pages)
+
+Read `VIZ_RUNTIME.md` first; `static/js/knn.js` + `static/js/knn-model.js` are the worked example.
+
+- Front matter: `extraModule: "static/js/{name}.js"` instead of `extraScript`. The page script is an ES module that
+  imports `./lib/viz-runtime.js` directly (no `vizlib-ready` wait). URLStateManager is not used: state lives in `?state=`.
+- The model is a separate pure module `static/js/{name}-model.js` (no DOM) with tests in `tests/{name}-model.test.cjs`
+  (`await import('../static/js/{name}-model.js')`). Run `npm test`.
+- `defineViz({ id, version, state, ui, normalize, derive, views, legacy })`: `state` is everything that should survive a
+  link or mirror to another copy; `ui` is local (tool mode, hover, playing). Views are named parts
+  (`?embed=part&parts=plot,controls`); a view with `controls: [...]` gets generated, pointer-first controls.
+  Mark the main figure view `figure: true`.
+- Seeded data (`static/js/lib/datasets.js`): store `(dataset, seed)` in state, not point lists, unless the user edited them.
+- Keep old links working: map old URLStateManager params through `legacy`, and keep `?embed=viz|fig` rendering.
+- **Saved states must keep loading forever.** Published notes and chapters link to `?state=` addresses. Each page
+  has `STATE_VERSION` (written as `v` in every state that leaves it; no `v` = version 0, the pre-runtime format) and
+  `migrateState(state, from)`. Never reject a state: unknown fields drop, missing or bad ones take defaults
+  (`normalizeState`). When the state's shape changes, bump the version, add a migrate step, and add the old state to
+  `tests/{name}-saved-states.test.cjs`. When rebuilding a page that already saved states (regularization and
+  linear-regression write `"v":1` today), its current format is that page's v1: collect real addresses from the
+  chapters and freeze them in the test.
+- `?readonly=1` makes a mirror (the projector copy): inputs are inert but drawn at full strength.
+- Check in the browser: the full page, each part alone, `?state=` round trip, and `/dev/viz-sync.html?page={name}&mirror=1&ro=1`.
+- Page mode (an older page moved without a rebuild): see VIZ_RUNTIME.md, "Page mode". Add its chapters' saved
+  states to `static/js/dev/saved-states.js` and run `/dev/saved-states.html`.
 
 ## 8. VizLib Module Reference
 

@@ -1000,6 +1000,7 @@
                 renderLossSurface();
             }
 
+            if (page.notify) page.notify();      // a mirrored copy follows the descent step by step
             gdTimer = setTimeout(step, delay);
         }
 
@@ -1579,9 +1580,10 @@
         if (!same) f.points = points.map(p => ({ x: r(p.x), y: r(p.y) }));
         if (axes) f.axes = axes;
         if (!showFit) f.fit = false;
-        // A line dragged away from the least-squares fit travels too, in real units
-        const best = polyFit(points, polyDegree);
-        if (fitCoeffs && best && fitCoeffs.some((v, i) => Math.abs(v - best[i]) > 1e-4)) f.line = realCoeffs(fitCoeffs).map(v => +v.toPrecision(6));
+        // A line away from the least-squares fit (dragged, or gradient descent's current one) travels too, in real units.
+        // The target, not the easing line, so a state taken mid-animation is the line it is heading to.
+        const best = polyFit(points, polyDegree), shown = gdCoeffs || targetCoeffs;
+        if (shown && best && shown.length === best.length && shown.some((v, i) => Math.abs(v - best[i]) > 1e-4)) f.line = realCoeffs(shown).map(v => +v.toPrecision(6));
         return f;
     }
     function setFigureState(f) {
@@ -1615,9 +1617,22 @@
         updateMetrics();
     }
 
+    // Size the plot to its box again (the window changed, or the plot moved into a lecture slide's part frame)
+    function resize() {
+        if (!canvas) return;
+        canvas.style.width = ''; canvas.style.height = '';
+        const setup = window.VizLib.CanvasUtils.setupHiDPICanvas(canvas);
+        if (!setup.logicalWidth) return;
+        ctx = setup.ctx; dpr = setup.dpr;
+        CANVAS_W = setup.logicalWidth; CANVAS_H = setup.logicalHeight;
+        PLOT_W = CANVAS_W - AXIS_PAD - 10; PLOT_H = CANVAS_H - AXIS_PAD - 10;
+        render();
+    }
+
+    // The page keeps its own state; static/js/linear-regression-page.js hands it to the shared runtime
+    // (?state=, embeds, parts, mirroring). notify is set by the runtime.
+    const page = window.LinearRegressionPage = { get: figureState, set: setFigureState, resize, notify: null };
+
     // Wait for VizLib
-    window.addEventListener('vizlib-ready', function () {
-        init();
-        if (window.EAIFigure) window.EAIFigure.register(figureState, setFigureState);
-    });
+    window.addEventListener('vizlib-ready', init);
 })();

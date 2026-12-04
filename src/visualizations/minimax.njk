@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "minimax.html"
-extraScript: "static/js/minimax.js"
+extraModule: "static/js/minimax.js?v=runtime-1"
 tags: visualization
 cardTitle: "Minimax & Alpha-Beta"
 cardIcon: fa-gamepad
@@ -20,179 +20,94 @@ cardOrder: 2
 cardImage: static/img/vis_cards/minimax.png
 ---
 
-{% from "components/legend.njk" import legend %}
-{% from "components/controls-bar.njk" import controlsBar %}
-{% from "components/metrics-panel.njk" import metricsPanel %}
-{% from "components/algorithm-options.njk" import algorithmOptions %}
+{% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/minimax.css">
-<!-- Sigma.js v3 for high-performance WebGL graph rendering -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/graphology/0.25.4/graphology.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sigma@3.0.2/dist/sigma.min.js"></script>
+<link rel="stylesheet" href="static/css/minimax.css?v=runtime-1">
 
-{{ controlsBar(
-    groups=[
-        {type: 'button-group', label: 'Game', icon: 'fa-gamepad', id: 'game-selector', buttons: [
-            {label: 'Tic-Tac-Toe', icon: 'fa-th', dataAttr: 'game', dataValue: 'tictactoe', active: true},
-            {label: 'Nim', icon: 'fa-cubes', dataAttr: 'game', dataValue: 'nim'}
-        ]},
-        {type: 'number-stepper', label: 'Depth', minusId: 'depth-minus', plusId: 'depth-plus', valueId: 'depth-value', value: '2'},
-        {type: 'checkbox', id: 'use-alphabeta', text: 'Alpha-Beta Pruning', checked: true},
-        {type: 'select', label: 'Move Order', id: 'move-ordering', options: [
-            {value: 'default', text: 'Default', selected: true},
-            {value: 'center', text: 'Center first'},
-            {value: 'best', text: 'Best first'},
-            {value: 'worst', text: 'Worst first'},
-            {value: 'random', text: 'Random'}
-        ]},
-        {type: 'select', label: 'Position', id: 'position-preset', class: 'position-control', options: [
-            {value: 'empty', text: 'Empty Board', selected: true},
-            {value: 'early', text: 'Early Game'},
-            {value: 'mid', text: 'Mid Game'},
-            {value: 'near-win', text: 'Near Win'},
-            {value: 'forced', text: 'Forced Mate'}
-        ]},
-        {type: 'select', label: 'Piles', id: 'nim-preset', class: 'nim-only', visible: false, options: [
-            {value: '1,2,3', text: '[1, 2, 3]'},
-            {value: '3,4,5', text: '[3, 4, 5]', selected: true},
-            {value: '1,3,5,7', text: '[1, 3, 5, 7]'},
-            {value: '2,2', text: '[2, 2]'}
-        ]}
-    ],
-    resetButton={id: 'btn-reset', label: 'Reset'}
-) }}
-
-<!-- Main Content: Tree (2/3) + Side Panel (1/3) -->
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, tree, settings, actions
+   (group: controls = settings + actions), node, metrics, heuristic. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Game Tree (Primary View) -->
-    <div class="col-md-8">
-        <div class="panel panel-default tree-panel">
+    <div class="col-md-7">
+        <div class="panel panel-default">
             <div class="panel-heading">
-                <h3 class="panel-title">
-                    <i class="fa fa-sitemap"></i> Game Tree
-                    <span class="tree-stats pull-right">
-                        <span id="tree-nodes">0 nodes</span> |
-                        <span id="tree-depth">depth 0</span> |
-                        <span id="metric-time">0.00ms</span>
-                    </span>
-                </h3>
+                <div class="panel-heading-content">
+                    <span class="panel-title-text"><i class="fa fa-sitemap"></i> Game tree</span>
+                    <span class="viz-badge mm-badge" id="mm-badge"></span>
+                </div>
             </div>
-            <div class="panel-body tree-panel-body">
-                <div id="game-tree-container" class="game-tree-container-main">
-                    <!-- Cytoscape.js renders here -->
-                    <div id="depth-line-overlay" class="depth-line-overlay">
-                        <div id="depth-line" class="depth-line"></div>
-                        <span id="depth-line-label" class="depth-line-label">Depth limit: 2</span>
+            <div class="panel-body canvas-panel-body">
+                <figure id="mm-tree" class="mm-tree">
+                    <div class="mm-canvas-wrap">
+                        <canvas data-fig-canvas tabindex="0" aria-label="The game tree searched from the position at the top. Tap a node to open it and see its search."></canvas>
+                        <p class="mm-empty" hidden>This search would visit more than 2,000,000 nodes. Lower the depth limit or turn alpha-beta on.</p>
                     </div>
-                    <div id="tree-tooltip" class="tree-tooltip"></div>
-                </div>
-                <div class="tree-controls-bar">
-                    {{ legend(
-                        items=[
-                            {class: 'tree-dot-max', label: 'MAX (X)'},
-                            {class: 'tree-dot-min', label: 'MIN (O)'},
-                            {class: 'tree-dot-pruned', label: 'Pruned'},
-                            {class: 'tree-dot-optimal', label: 'Optimal'}
-                        ],
-                        className='tree-legend-bar'
-                    ) }}
-                    <div class="tree-zoom-controls">
-                        <button class="btn btn-xs btn-default" id="btn-zoom-fit" title="Fit to view">
-                            <i class="fa fa-arrows-alt"></i>
-                        </button>
-                        <i class="fa fa-search-minus"></i>
-                        <input type="range" id="tree-zoom-slider" min="20" max="400" value="400">
-                        <i class="fa fa-search-plus"></i>
+                    <figcaption><span class="mm-readout" role="status"></span> <span class="mm-hint">Tap a node to open it; tap it again to close it.</span></figcaption>
+                    <div class="mm-legend" aria-hidden="true">
+                        <span><i class="mm-key mm-key-max"></i>MAX to move</span><span><i class="mm-key mm-key-min"></i>MIN to move</span>
+                        <span><i class="mm-key-line"></i>Best line</span><span><i class="mm-key mm-key-pruned"></i>Pruned</span>
+                        <span><span class="mm-key-text">≤ 3</span>a bound, not an exact value</span><span><i class="mm-key-limit"></i>Depth limit: below it the heuristic scores (h)</span>
                     </div>
-                </div>
+                </figure>
+            </div>
+        </div>
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-sliders"></i> Game and search</h3>
+            </div>
+            <div class="panel-body compact-panel mm-controls-body">
+                <div id="mm-settings"></div>
+                <div id="mm-actions"></div>
             </div>
         </div>
     </div>
 
-    <!-- Side Panel -->
-    <div class="col-md-4">
-        <!-- Hidden containers for JS state (not displayed) -->
-        <div style="display: none;">
-            <div id="tictactoe-container">
-                <div id="tictactoe-grid" class="tictactoe-grid"></div>
-            </div>
-            <div id="nim-container">
-                <div id="nim-piles" class="nim-piles"></div>
-            </div>
-            <span id="current-player"></span>
-            <span id="game-result"></span>
-        </div>
-
-        <!-- Node Details Panel (custom - requires special JS interaction) -->
+    <div class="col-md-5">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-info-circle"></i> Node Details</h3>
+                <h3 class="panel-title"><i class="fa fa-info-circle"></i> Selected node</h3>
             </div>
-            <div class="panel-body node-details-body">
-                <!-- Board Preview for Selected Node -->
-                <div id="selected-board-preview" class="selected-board-preview" style="display: none;">
-                    <div id="preview-grid" class="preview-grid"></div>
-                </div>
-                <div id="node-details" class="node-details">
-                    <div class="node-detail-row">
-                        <span class="node-detail-label">Player:</span>
-                        <span id="detail-player" class="node-detail-value">-</span>
-                    </div>
-                    <div class="node-detail-row">
-                        <span class="node-detail-label">Depth:</span>
-                        <span id="detail-depth" class="node-detail-value">-</span>
-                    </div>
-                    <div class="node-detail-row">
-                        <span class="node-detail-label">Value:</span>
-                        <span id="detail-value" class="node-detail-value">-</span>
-                    </div>
-                    <div class="node-detail-row alpha-beta-row">
-                        <span class="node-detail-label">Alpha:</span>
-                        <span id="detail-alpha" class="node-detail-value alpha-value">-</span>
-                    </div>
-                    <div class="node-detail-row alpha-beta-row">
-                        <span class="node-detail-label">Beta:</span>
-                        <span id="detail-beta" class="node-detail-value beta-value">-</span>
-                    </div>
-                    <div class="node-detail-row">
-                        <span class="node-detail-label">Status:</span>
-                        <span id="detail-status" class="node-detail-value">-</span>
-                    </div>
-                    <div class="node-detail-row" id="detail-move-row" style="display: none;">
-                        <span class="node-detail-label">Move:</span>
-                        <span id="detail-move" class="node-detail-value">-</span>
-                    </div>
-                </div>
-                <div id="no-node-selected" class="no-node-message">
-                    <i class="fa fa-mouse-pointer"></i>
-                    Click a node in the tree to see details
-                </div>
-            </div>
+            <div class="panel-body compact-panel"><div id="mm-node" class="mm-node"></div></div>
         </div>
-
-        {{ metricsPanel(
-            title='Metrics',
-            layout='grid',
-            rows=[
-                [{icon: 'fa-tree', label: 'Evaluated', id: 'metric-evaluated', default: '0'},
-                 {icon: 'fa-expand', label: 'Expanded', id: 'metric-expanded', default: '0'}],
-                [{icon: 'fa-cut', label: 'a-Cutoffs', id: 'metric-alpha-cuts', default: '0'},
-                 {icon: 'fa-cut', label: 'b-Cutoffs', id: 'metric-beta-cuts', default: '0'}]
-            ]
-        ) }}
-
-        {{ algorithmOptions(
-            title='Heuristic Function',
-            icon='fa-sliders',
-            options=[
-                {type: 'custom', content: '<p class="heuristic-description"><code>h(state)</code> evaluates non-terminal positions.<br><span class="max-text">+</span> favors X, <span class="min-text">-</span> favors O</p>'},
-                {type: 'number', label: 'Win', id: 'h-win', min: 0, max: 1000, value: 100, icon: 'fa-trophy', title: 'Points for winning the game'},
-                {type: 'number', label: 'Two-in-row', id: 'h-two-row', min: 0, max: 100, value: 10, icon: 'fa-minus', title: 'Points for two-in-a-row with empty third cell'},
-                {type: 'number', label: 'One-in-row', id: 'h-one-row', min: 0, max: 100, value: 1, icon: 'fa-minus', title: 'Points for one piece in a line with two empty'},
-                {type: 'number', label: 'Center', id: 'h-center', min: 0, max: 100, value: 3, icon: 'fa-dot-circle-o', title: 'Points for controlling the center square'},
-                {type: 'number', label: 'Corner', id: 'h-corner', min: 0, max: 100, value: 2, icon: 'fa-square-o', title: 'Points for controlling a corner square'},
-                {type: 'custom', content: '<button id="btn-apply-heuristic" class="btn btn-sm btn-primary btn-block"><i class="fa fa-refresh"></i> Apply & Recompute</button>'}
+        {{ infoTabs(
+            tabs=[
+                {id: 'metrics', icon: 'fa-bar-chart', label: 'Search', active: true, content: '<div id="mm-metrics"></div>'},
+                {id: 'heuristic', icon: 'fa-balance-scale', label: 'Heuristic', content: '
+                    <div class="mm-teaching"><p>Below the depth limit the search stops and scores the position with a <strong>heuristic</strong>, counted from X’s side (O’s pieces count against). A finished game scores ±(win + 10 − ply): sooner wins are worth more. Nim has no heuristic here: an unfinished game scores 0.</p></div>
+                    <div id="mm-heuristic" class="mm-heuristic"></div>'},
+                {id: 'about', icon: 'fa-info-circle', label: 'About', content: '
+                    <div class="mm-teaching"><h4>Minimax</h4>
+                    <p>Two players take turns. <strong>MAX</strong> picks the move with the highest value, <strong>MIN</strong> the lowest, each assuming the other plays as well as it can. Values come up from the bottom of the tree: a finished game, or a position at the depth limit scored by the heuristic.</p>
+                    <h4>Alpha-beta pruning</h4>
+                    <p>Alpha-beta finds the same value and move while skipping branches that cannot change the answer. Once MIN finds a reply worth no more than what MAX already has elsewhere (α), MAX will never come here, so MIN’s other replies are not searched. The dashed nodes are those skips; a value like <code>≤ 3</code> is a bound, all the search needed.</p>
+                    <h4>Try this</h4>
+                    <ol class="mm-experiments">
+                        <li>Empty board, depth 9: turn alpha-beta off and on. Compare the node counts in the Search tab.</li>
+                        <li>Keep alpha-beta on and change the move order. Centre first and best first prune more; worst first prunes almost nothing.</li>
+                        <li>Early game: change the depth limit from 1 to 3. Does X’s best move change? Set Two in a line to 0 and look again.</li>
+                        <li>Nim [1, 2, 3]: whoever moves first loses with best play. Follow the best line to see why.</li>
+                    </ol></div>
+                '},
+                {id: 'algorithm', icon: 'fa-code', label: 'Algorithm', content: '
+                    <div class="mm-teaching"><pre class="mm-code">function value(node, α, β):
+  if the game is over: return its score
+  if node is at the depth limit: return h(node)
+  if MAX to move:
+    v = −∞
+    for each child:
+      v = max(v, value(child, α, β))
+      if v ≥ β: return v      <span>β cut</span>
+      α = max(α, v)
+  else (MIN to move):
+    v = +∞
+    for each child:
+      v = min(v, value(child, α, β))
+      if v ≤ α: return v      <span>α cut</span>
+      β = min(β, v)
+  return v</pre>
+                    <p>Without the two cut lines this is plain minimax. α is the best MAX can already guarantee on the way down; β the best MIN can. A node whose value is ≤ α on entry returns only an upper bound, and one ≥ β a lower bound: the parent needs no more.</p>
+                    <p>With b moves at each of d plies, minimax searches about b<sup>d</sup> positions. With the best move tried first, alpha-beta needs about b<sup>d/2</sup>: twice the depth in the same time.</p></div>
+                '}
             ]
         ) }}
     </div>

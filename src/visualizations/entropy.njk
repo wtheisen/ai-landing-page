@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "entropy.html"
-extraScript: "static/js/entropy.js"
+extraModule: "static/js/entropy.js?v=runtime-1"
 tags: visualization
 cardTitle: "Shannon Entropy"
 cardIcon: fa-chart-pie
@@ -20,157 +20,91 @@ cardOrder: 10
 cardImage: static/img/vis_cards/entropy.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/entropy.css">
+<link rel="stylesheet" href="static/css/entropy.css?v=runtime-1">
 
-<!-- Main Content: Canvas (left) + Info (right) -->
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, plot, settings
+   (group: controls), math, sampling. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Visualization + Controls -->
     <div class="col-md-7">
         <div class="panel panel-default">
             <div class="panel-heading">
                 <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-chart-bar"></i> Probability Distribution</span>
-                    <select id="preset-select" class="form-control input-sm preset-header-select">
-                        <option value="fairCoin" selected>Fair Coin</option>
-                        <option value="biasedCoin">Biased Coin (90/10)</option>
-                        <option value="fairDie">Fair Die</option>
-                        <option value="loadedDie">Loaded Die</option>
-                        <option value="ballsInBag">Balls in Bag</option>
-                        <option value="custom">Custom</option>
-                    </select>
-                    <span class="viz-badge entropy-badge" id="entropy-value">H = 1.000 bits</span>
+                    <span class="panel-title-text"><i class="fa fa-chart-bar"></i> Probability distribution</span>
+                    <span class="viz-badge en-badge" id="en-badge"></span>
                 </div>
             </div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="entropy-canvas"></canvas>
-                </div>
+                <figure id="en-plot" class="en-plot">
+                    <canvas data-fig-canvas tabindex="0" aria-label="The distribution as bars (or balls in a bag), with each outcome's Huffman code and its share of the entropy, −p·log₂p."></canvas>
+                    <figcaption><span class="en-readout" role="status"></span> <span class="en-hint"></span></figcaption>
+                </figure>
             </div>
-            <div class="panel-footer entropy-footer">
-                <span id="sum-indicator" class="sum-indicator valid">Sum: 100.0%</span>
-                <span id="avg-code-display" class="encoding-avg-footer">
-                    <i class="fa fa-code"></i> Avg: <strong id="avg-code-length">-</strong>
-                </span>
-                <span class="entropy-hint"><i class="fa fa-hand-pointer-o"></i> Drag bars to adjust probabilities</span>
-            </div>
+            <div class="panel-footer en-controls" id="en-settings"></div>
         </div>
     </div>
 
-    <!-- Right Column: Tabbed Info -->
     <div class="col-md-5">
         {% set aboutContent %}
-                        <h4><i class="fa fa-chart-pie"></i> What is Shannon Entropy?</h4>
-                        <p>
-                            <strong>Shannon Entropy</strong> measures the average "surprise" or uncertainty
-                            in a probability distribution. Named after Claude Shannon, the founder of
-                            information theory.
-                        </p>
-                        <h4><i class="fa fa-key"></i> Key Intuitions</h4>
-                        <ul class="interaction-list">
-                            <li><strong>Uncertainty</strong>: Higher entropy = more uncertainty about outcomes</li>
-                            <li><strong>Bits</strong>: Entropy tells you minimum bits needed to encode messages</li>
-                            <li><strong>Fair coin</strong>: Maximum uncertainty for 2 outcomes = 1 bit</li>
-                            <li><strong>Certain outcome</strong>: One bar at 100% = 0 bits (no surprise)</li>
-                        </ul>
-                        <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
-                        <ul class="interaction-list">
-                            <li><strong>Drag bars</strong> up/down to adjust probabilities</li>
-                            <li><strong>Select presets</strong> to see classic examples</li>
-                            <li><strong>Add outcomes</strong> to explore more complex distributions</li>
-                            <li><strong>Normalize</strong> to fix probabilities that don't sum to 100%</li>
-                        </ul>
+            <h4>What is Shannon entropy?</h4>
+            <p><strong>Entropy</strong> measures how uncertain an outcome is before you see it: the average <em>surprise</em> of a distribution, in bits. Claude Shannon defined it in 1948 to found information theory.</p>
+            <ul class="interaction-list">
+                <li><strong>A fair coin</strong> has 1 bit: the most any two outcomes can have.</li>
+                <li><strong>A certain outcome</strong> (one bar at 100%) has 0 bits: nothing to learn.</li>
+                <li><strong>n equally likely outcomes</strong> have log₂ n bits, the most for n.</li>
+            </ul>
+            <h4>Bits you can count</h4>
+            <p>The squares under each bar are a <strong>Huffman code</strong> for the outcomes: likely ones get short codes, rare ones long. Its average length is never below H, and within one bit of it. Entropy is the limit of how short a code can be.</p>
+            <h4>Try this</h4>
+            <ol class="en-try">
+                <li>Fair coin: drag Heads toward 100% and watch H fall to 0.</li>
+                <li>Fair die, then Loaded die: which has more entropy? How long are the codes?</li>
+                <li>Add outcomes and press Uniform. Does H match log₂ n?</li>
+                <li>Balls in bag: add balls until H is as large as it can be for three colours.</li>
+                <li>In the Sampling tab, draw 1,000: the average surprise settles on H.</li>
+            </ol>
         {% endset %}
 
         {% set algorithmContent %}
-                        <h4><i class="fa fa-cogs"></i> Computing Entropy</h4>
-                        <ol class="algorithm-steps">
-                            <li>For each outcome i with probability p<sub>i</sub></li>
-                            <li>Calculate "surprise": -log<sub>2</sub>(p<sub>i</sub>)</li>
-                            <li>Weight by probability: p<sub>i</sub> × surprise</li>
-                            <li>Sum all weighted surprises</li>
-                        </ol>
-                        <div class="pseudocode-container">
-                            <pre class="pseudocode"><code><span class="line"><span class="keyword">function</span> <span class="function">entropy</span>(probabilities):</span>
-<span class="line">    H = <span class="number">0</span></span>
-<span class="line">    <span class="keyword">for</span> p <span class="keyword">in</span> probabilities:</span>
-<span class="line">        <span class="keyword">if</span> p <span class="operator">></span> <span class="number">0</span>:</span>
-<span class="line">            H <span class="operator">-=</span> p <span class="operator">*</span> <span class="function">log2</span>(p)</span>
-<span class="line">    <span class="keyword">return</span> H</span></code></pre>
-                        </div>
-                        <h4><i class="fa fa-question-circle"></i> Why log<sub>2</sub>?</h4>
-                        <p>
-                            Using base 2 gives units in <strong>bits</strong>. A fair coin flip
-                            has 1 bit of entropy - you need exactly 1 binary digit to encode heads/tails.
-                        </p>
-                        <h4><i class="fa fa-exclamation-circle"></i> Surprise / Self-Information</h4>
-                        <p>
-                            The "surprise" of seeing outcome x is <code>-log<sub>2</sub>(p(x))</code>.
-                            Rare events are more surprising. Entropy is the <em>expected</em> surprise.
-                        </p>
+            <h4>Computing entropy</h4>
+            <ol class="algorithm-steps">
+                <li>For each outcome i, with probability p<sub>i</sub></li>
+                <li>its surprise is −log<sub>2</sub> p<sub>i</sub> bits;</li>
+                <li>weight it by how often it happens: −p<sub>i</sub> log<sub>2</sub> p<sub>i</sub>;</li>
+                <li>add them up.</li>
+            </ol>
+            <pre class="en-code">function entropy(probabilities):
+  H = 0
+  for p in probabilities:
+    if p > 0:
+      H -= p * log2(p)
+  return H</pre>
+            <h4>Why log<sub>2</sub>?</h4>
+            <p>Base 2 counts in <strong>bits</strong>: a fair coin flip takes exactly one binary digit to record. Another base only changes the unit (nats for ln).</p>
+            <h4>Why skip p = 0?</h4>
+            <p>An outcome that never happens never surprises anyone: p log p → 0 as p → 0.</p>
+            <h4>Huffman coding</h4>
+            <p>Repeatedly join the two least likely outcomes (or groups) into one, labelling one branch 0 and the other 1. Reading the branches back gives each outcome its code.</p>
         {% endset %}
 
         {% set mathContent %}
-                        <h4><i class="fa fa-superscript"></i> The Shannon Entropy Formula</h4>
-                        <div class="math-formula-display">
-                            <code>H(X) = -Σ p(x) log<sub>2</sub> p(x)</code>
-                        </div>
-                        <h4><i class="fa fa-calculator"></i> Current Calculation</h4>
-                        <div id="entropy-math-breakdown">
-                            <div class="list-empty">Adjust the distribution to see calculations</div>
-                        </div>
-                        <h4><i class="fa fa-list"></i> Properties</h4>
-                        <ul class="formula-list">
-                            <li><strong>Non-negative</strong>: H(X) ≥ 0 always</li>
-                            <li><strong>Maximum</strong>: H(X) ≤ log<sub>2</sub>(n) for n outcomes</li>
-                            <li><strong>Achieved when</strong>: uniform distribution (all p equal)</li>
-                            <li><strong>Zero when</strong>: one outcome has p = 1 (certainty)</li>
-                        </ul>
+            <div class="en-formula-big">H(X) = −Σ<sub>x</sub> p(x) log<sub>2</sub> p(x)</div>
+            <div id="en-math"></div>
+            <h4>Properties</h4>
+            <ul class="formula-list">
+                <li>H(X) ≥ 0, with 0 only when one outcome is certain.</li>
+                <li>H(X) ≤ log<sub>2</sub> n, with equality only for the uniform distribution.</li>
+            </ul>
         {% endset %}
 
         {% set samplingContent %}
-                        <h4><i class="fa fa-random"></i> Sample from Distribution</h4>
-                        <p class="sampling-intro">
-                            Draw random samples from the current distribution to see "surprise" values.
-                            With many samples, the average surprise approaches the entropy!
-                        </p>
-                        <div class="sampling-controls">
-                            <button id="btn-sample-one" class="btn btn-sm btn-primary" title="Draw one random sample">
-                                <i class="fa fa-dice"></i> Sample Once
-                            </button>
-                            <button id="btn-sample-many" class="btn btn-sm btn-default" title="Draw 100 random samples">
-                                <i class="fa fa-forward"></i> Sample 100x
-                            </button>
-                            <button id="btn-clear-samples" class="btn btn-sm btn-default" title="Clear all samples">
-                                <i class="fa fa-trash"></i> Clear
-                            </button>
-                        </div>
-                        <div class="sampling-results">
-                            <div class="last-sample">
-                                <span>Last: <strong id="sample-outcome">-</strong></span>
-                                <span>Surprise: <strong id="sample-surprise">-</strong> bits</span>
-                            </div>
-                            <div class="sample-histogram" id="sample-histogram">
-                                <div class="histogram-empty">No samples yet. Click "Sample" to begin.</div>
-                            </div>
-                            <div class="sample-stats">
-                                <span>Total Samples: <strong id="sample-count">0</strong></span>
-                                <span>Avg Surprise: <strong id="avg-surprise">-</strong></span>
-                            </div>
-                        </div>
-                        <div class="sampling-insight">
-                            <i class="fa fa-lightbulb-o"></i>
-                            <strong>Insight:</strong> As you collect more samples, the average surprise
-                            converges to the entropy H(X). This is the <em>law of large numbers</em> in action!
-                        </div>
+            <p class="en-intro">Draw outcomes from the distribution. Each draw scores its surprise, −log<sub>2</sub> p. Over many draws the average surprise settles on the entropy: entropy is the <em>expected</em> surprise (the law of large numbers).</p>
+            <div id="en-sampling"></div>
         {% endset %}
 
         {{ infoTabs(
-            variant='nav-tabs',
-            panelClass='panel-full-height',
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: aboutContent},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: algorithmContent},

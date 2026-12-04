@@ -1,392 +1,58 @@
-/**
- * Markov Models & HMM Visualizer Styles
- *
- * Visualization-specific styles only. Common styles are in visualizations.css.
- */
+/* Markov chains and HMMs. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
-/* ============================================
-   CSS Custom Properties
-   ============================================ */
-:root {
-    /* State colors */
-    --markov-state-0: var(--book-blue);
-    --markov-state-1: var(--book-gold-strong);
-    --markov-state-2: var(--book-purple);
-    --markov-state-3: var(--book-green);
+.mk-badge { font-size: 0.8em; }
 
-    /* Current / visited highlights */
-    --markov-current-bg: var(--book-gold-fill);
-    --markov-current-border: var(--book-gold);
-    --markov-visited-bg: rgba(var(--book-blue-rgb), 0.15);
+/* the diagram */
+.mk-plot { margin: 0; }
+.mk-canvas-wrap { position: relative; }
+.mk-plot canvas { display: block; width: 100%; aspect-ratio: 560 / 350; max-height: 65vh; background: var(--book-canvas); }
+.mk-editor { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 2px; padding: 4px 6px;
+             background: var(--book-surface); border: 2px solid var(--book-gold-strong); border-radius: 4px; box-shadow: 0 2px 8px rgba(var(--book-ink-rgb), 0.2); z-index: 3; }
+.mk-editor[hidden] { display: none; }
+.mk-editor label { margin: 0; font-size: 0.75em; color: var(--book-muted); font-weight: 400; white-space: nowrap; }
+.mk-editor input { width: 6em; font-family: var(--viz-mono-font); }
+.mk-plot figcaption { font-size: clamp(0.85em, 1.1vw, 0.95em); color: var(--book-ink-soft); padding: 0.35em 0.6em 0.1em; min-height: 1.6em; }
+.mk-readout { font-family: var(--viz-mono-font); color: var(--book-ink); }
+.mk-hint { color: var(--book-muted); }
+[data-readonly] .mk-hint { display: none; }
+.mk-legend { display: flex; flex-wrap: wrap; gap: 0.2em 0.9em; padding: 0.15em 0.6em 0.4em; font-size: 0.8em; color: var(--book-muted); }
+.mk-legend > span { display: inline-flex; align-items: center; gap: 0.35em; }
+.mk-key { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 50%; }
+.mk-key-current { background: rgba(var(--book-gold-rgb), 0.35); border: 2px solid var(--book-gold-strong); }
+.mk-key-visited { background: rgba(var(--book-blue-rgb), 0.18); }
+.mk-key-line { display: inline-block; width: 1.4em; border-top: 3px solid var(--book-gold-strong); }
 
-    /* Transition arrows */
-    --markov-arrow-color: var(--book-blue-mid);
-    --markov-arrow-active: var(--book-gold);
-    --markov-prob-text: var(--book-ink-soft);
+/* controls */
+.mk-controls-body > * + * { margin-top: 0.6em; }
+.mk-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em; }
+.mk-play [data-act="play"] { min-width: 5.5em; }
+.mk-speed { display: inline-flex; align-items: center; gap: 0.3em; margin-left: auto; font-size: 0.9em; color: var(--book-muted); }
+.mk-speed output { font-family: var(--viz-mono-font); min-width: 1.5em; text-align: center; color: var(--book-ink); }
+.mk-status { font-family: var(--viz-mono-font); font-size: 0.9em; margin: 0.5em 0 0; min-height: 1.3em; color: var(--book-ink); }
 
-    /* Matrix */
-    --markov-matrix-bg: var(--book-surface);
-    --markov-matrix-header: var(--book-sunken);
-    --markov-matrix-border: var(--book-grid);
-    --markov-matrix-hover: var(--book-blue-fill);
-    --markov-matrix-input-bg: var(--book-surface);
-    --markov-matrix-input-border: var(--book-grid);
+/* the sequence */
+.mk-empty { color: var(--book-muted); margin: 0; }
+.mk-row { display: flex; align-items: flex-start; gap: 0.5em; margin-bottom: 0.4em; }
+.mk-row-label { flex: 0 0 5em; font-size: 0.8em; color: var(--book-muted); padding-top: 0.3em; }
+.mk-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em; }
+.mk-arrow { color: var(--book-axis); font-size: 0.8em; }
+.mk-token { display: inline-block; padding: 0.1em 0.45em; border-radius: 3px; font-size: 0.85em; font-family: var(--viz-mono-font);
+            border: 1.5px solid var(--mk-c); background: color-mix(in srgb, var(--mk-c) 14%, transparent); color: var(--book-ink); }
+.mk-token.mk-on { box-shadow: 0 0 0 2px var(--book-gold-strong); font-weight: 700; }
+.mk-token.mk-later { opacity: 0.35; }
+.mk-token.mk-miss { text-decoration: line-through; text-decoration-color: var(--book-red); text-decoration-thickness: 2px; }
+.mk-note { font-size: 0.85em; color: var(--book-ink-soft); margin: 0.3em 0 0; }
 
-    /* Sequence strip */
-    --markov-seq-bg: var(--book-surface);
-    --markov-seq-border: var(--book-grid);
-
-    /* Emission */
-    --markov-emission-0: var(--book-blue-mid);
-    --markov-emission-1: var(--book-red-mid);
-    --markov-emission-2: var(--book-green-mid);
-    --markov-emission-3: var(--book-gold-strong);
-}
-
-[data-theme="gruvbox-dark"] {
-    --markov-state-0: #83a598;
-    --markov-state-1: #fe8019;
-    --markov-state-2: #d3869b;
-    --markov-state-3: #b8bb26;
-
-    --markov-current-bg: rgba(250, 189, 47, 0.25);
-    --markov-current-border: var(--gruvbox-yellow);
-    --markov-visited-bg: rgba(131, 165, 152, 0.15);
-
-    --markov-arrow-color: #665c54;
-    --markov-arrow-active: var(--gruvbox-yellow);
-    --markov-prob-text: var(--gruvbox-fg);
-
-    --markov-matrix-bg: var(--gruvbox-bg);
-    --markov-matrix-header: var(--gruvbox-bg1);
-    --markov-matrix-border: var(--gruvbox-bg2);
-    --markov-matrix-hover: rgba(131, 165, 152, 0.15);
-    --markov-matrix-input-bg: var(--gruvbox-bg-dim);
-    --markov-matrix-input-border: var(--gruvbox-bg2);
-
-    --markov-seq-bg: var(--gruvbox-bg1);
-    --markov-seq-border: var(--gruvbox-bg2);
-
-    --markov-emission-0: #8ec07c;
-    --markov-emission-1: #fb4934;
-    --markov-emission-2: #b8bb26;
-    --markov-emission-3: #fabd2f;
-}
-
-/* ============================================
-   Canvas
-   ============================================ */
-#markov-canvas {
-    display: block;
-    width: 100%;
-    cursor: default;
-    background: var(--viz-canvas-bg);
-}
-
-.markov-mode-badge {
-    transition: all 0.3s ease;
-}
-
-/* ============================================
-   Legend Colors
-   ============================================ */
-.legend-color.markov-state-default {
-    background-color: var(--markov-state-0);
-}
-
-.legend-color.markov-state-current {
-    background-color: var(--markov-current-border);
-}
-
-.legend-color.markov-state-visited {
-    background-color: var(--markov-visited-bg);
-    border: 1px solid var(--markov-state-0);
-}
-
-.legend-line.markov-transition {
-    background-color: var(--markov-arrow-color);
-}
-
-/* ============================================
-   Controls Panel
-   ============================================ */
-.markov-controls-panel {
-    display: flex;
-    gap: 15px;
-    flex-wrap: wrap;
-}
-
-.markov-options-col {
-    flex: 1;
-    min-width: 200px;
-}
-
-.markov-playback-col {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 180px;
-}
-
-.option-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-
-.option-row label {
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-    min-width: 100px;
-    margin-bottom: 0;
-}
-
-.option-row .form-control {
-    flex: 1;
-}
-
-.stepper-control {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.stepper-control span {
-    font-family: var(--viz-mono-font);
-    font-size: 13px;
-    font-weight: 600;
-    min-width: 28px;
-    text-align: center;
-}
-
-.speed-control {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-}
-
-.speed-control input[type="range"] {
-    flex: 1;
-    min-width: 80px;
-}
-
-.btn-toolbar {
-    display: flex;
-    gap: 4px;
-    flex-wrap: wrap;
-}
-
-/* ============================================
-   Inline Probability Editor
-   ============================================ */
-.inline-editor {
-    position: absolute;
-    z-index: 10;
-    transform: translate(-50%, -50%);
-}
-
-.inline-editor-input {
-    width: 60px;
-    text-align: center;
-    padding: 3px 6px;
-    font-size: 12px;
-    font-family: var(--viz-mono-font);
-    font-weight: bold;
-    border: 2px solid var(--markov-state-0);
-    border-radius: 4px;
-    background: var(--markov-matrix-input-bg);
-    color: var(--viz-text);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-    outline: none;
-}
-
-.inline-editor-input:focus {
-    border-color: var(--markov-current-border);
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3), 0 0 0 2px rgba(var(--book-gold-rgb), 0.3);
-}
-
-/* Legend hint */
-.legend-hint {
-    font-size: 0.8em;
-    color: var(--viz-text-muted);
-    font-style: italic;
-    margin-left: 8px;
-}
-
-/* ============================================
-   Emission Matrix
-   ============================================ */
-.emission-container {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--markov-matrix-border);
-}
-
-.emission-title {
-    font-size: 0.9em;
-    font-weight: 600;
-    margin: 0 0 8px 0;
-    color: var(--viz-text);
-}
-
-.emission-table {
-    font-size: 0.85em;
-    margin-bottom: 0;
-    background-color: var(--markov-matrix-bg);
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.emission-table th {
-    background-color: var(--markov-matrix-header);
-    font-weight: 600;
-    text-align: center;
-    padding: 6px 8px;
-    color: var(--viz-text);
-    border: 1px solid var(--markov-matrix-border);
-    font-size: 0.9em;
-}
-
-.emission-table td {
-    text-align: center;
-    padding: 4px 6px;
-    vertical-align: middle;
-    color: var(--viz-text);
-    border: 1px solid var(--markov-matrix-border);
-}
-
-.emission-table .row-header {
-    font-weight: 600;
-    background-color: var(--markov-matrix-header);
-    text-align: left;
-    padding-left: 10px;
-}
-
-/* ============================================
-   Sequence Display
-   ============================================ */
-.sequence-display {
-    min-height: 40px;
-}
-
-.sequence-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    align-items: center;
-}
-
-.seq-token {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 3px 8px;
-    border-radius: 4px;
-    font-size: 0.8em;
-    font-weight: 600;
-    color: var(--book-surface);
-    min-width: 28px;
-    text-align: center;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.seq-token.active {
-    transform: scale(1.15);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.seq-token.dimmed {
-    opacity: 0.4;
-}
-
-.seq-token.state-0 { background-color: var(--markov-state-0); }
-.seq-token.state-1 { background-color: var(--markov-state-1); }
-.seq-token.state-2 { background-color: var(--markov-state-2); }
-.seq-token.state-3 { background-color: var(--markov-state-3); }
-
-.seq-token.emission-0 { background-color: var(--markov-emission-0); color: var(--book-ink-soft); }
-.seq-token.emission-1 { background-color: var(--markov-emission-1); }
-.seq-token.emission-2 { background-color: var(--markov-emission-2); color: var(--book-ink-soft); }
-.seq-token.emission-3 { background-color: var(--markov-emission-3); color: var(--book-ink-soft); }
-
-.seq-arrow {
-    color: var(--viz-text-muted);
-    font-size: 0.7em;
-    padding: 0 1px;
-}
-
-/* ============================================
-   HMM Display
-   ============================================ */
-.hmm-display {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.hmm-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.hmm-label {
-    font-size: 0.8em;
-    font-weight: 600;
-    min-width: 60px;
-    color: var(--viz-text);
-}
-
-.hmm-connector {
-    display: flex;
-    justify-content: center;
-    padding: 0 2px;
-}
-
-.hmm-connector-line {
-    width: 1px;
-    height: 12px;
-    background-color: var(--viz-text-muted);
-    opacity: 0.4;
-}
-
-/* Viterbi path highlight */
-.seq-token.viterbi-match {
-    box-shadow: 0 0 0 2px var(--book-green), 0 2px 4px rgba(var(--book-green-rgb), 0.3);
-}
-
-.seq-token.viterbi-mismatch {
-    box-shadow: 0 0 0 2px var(--book-red-mid), 0 2px 4px rgba(var(--book-red-mid-rgb), 0.3);
-}
-
-/* ============================================
-   Info Tab Overrides
-   ============================================ */
-.tab-content pre {
-    font-size: 0.85em;
-    background-color: var(--markov-matrix-header);
-    border-color: var(--markov-matrix-border);
-    color: var(--viz-text);
-}
-
-.tab-content code {
-    background-color: var(--markov-matrix-header);
-    color: var(--viz-text);
-}
-
-/* ============================================
-   Responsive
-   ============================================ */
-@media (max-width: 768px) {
-    .markov-controls-panel {
-        flex-direction: column;
-    }
-
-    .markov-options-col,
-    .markov-playback-col {
-        min-width: 100%;
-    }
-}
+/* probabilities and the trellis */
+.mk-table td:last-child { font-family: var(--viz-mono-font); text-align: right; }
+.mk-metrics h5 { margin: 0.8em 0 0.3em; font-weight: 700; }
+.mk-matrix, .mk-trellis { border-collapse: collapse; font-size: 0.85em; }
+.mk-matrix th, .mk-matrix td, .mk-trellis th, .mk-trellis td { border: 1px solid var(--book-grid); padding: 2px 6px; text-align: right; }
+.mk-matrix td, .mk-trellis td { font-family: var(--viz-mono-font); white-space: nowrap; }
+.mk-trellis-wrap { overflow-x: auto; }
+.mk-trellis th { text-align: center; font-weight: 600; }
+.mk-trellis td small { display: block; font-size: 0.75em; color: var(--book-muted); }
+.mk-trellis td.mk-best { background: rgba(var(--book-gold-rgb), 0.3); outline: 2px solid var(--book-gold-strong); outline-offset: -2px; }
+.mk-teaching p { color: var(--book-ink-soft); }
+.mk-eq { font-family: var(--viz-mono-font); padding: 0.4em 0.6em; margin: 0.3em 0; border: 1px solid var(--book-grid); border-radius: 4px; background: var(--book-surface); overflow-x: auto; }
+.mk-experiments { padding-left: 1.3em; }

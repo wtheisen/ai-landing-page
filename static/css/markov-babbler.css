@@ -1,269 +1,44 @@
-/**
- * Markov Babbler Visualization Styles
- *
- * Visualization-specific styles only. Common styles are in visualizations.css.
- */
+/* Markov babbler. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
-/* ============================================
-   CSS Custom Properties
-   ============================================ */
-:root {
-    /* Context graph canvas */
-    --babbler-context-bg: var(--book-blue);
-    --babbler-context-text: var(--book-surface);
-    --babbler-candidate-bg: var(--book-surface);
-    --babbler-candidate-border: var(--book-grid);
-    --babbler-selected-bg: var(--book-gold-fill);
-    --babbler-selected-border: var(--book-gold);
-    --babbler-connection: var(--book-axis);
-    --babbler-connection-active: var(--book-gold);
+.mb-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
+.mb-badge { font-family: var(--viz-mono-font); font-size: 0.82em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
-    /* Generated text */
-    --babbler-text-bg: var(--book-surface);
-    --babbler-text-border: var(--book-grid);
-    --babbler-word-highlight: var(--book-gold-fill);
-    --babbler-word-active-border: var(--book-gold);
-    --babbler-backoff-bg: var(--book-gold-fill);
-    --babbler-backoff-border: var(--book-gold);
+.mb-graph { margin: 0; }
+.mb-graph canvas { display: block; width: 100%; aspect-ratio: 2.4; touch-action: manipulation; }
+.mb-graph figcaption { padding: 0 0.7em 0.3em; font-size: 0.8em; color: var(--book-muted); }
 
-    /* N-gram table */
-    --babbler-table-bg: var(--book-surface);
-    --babbler-table-header: var(--book-sunken);
-    --babbler-table-border: var(--book-grid);
-    --babbler-table-hover: var(--book-blue-fill);
-    --babbler-prob-bar: var(--book-blue);
+.mb-play-body { border-top: 1px solid var(--book-grid); padding-top: 0.5em; padding-bottom: 0.5em; }
+.mb-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.8em; }
+.mb-pos { font-family: var(--viz-mono-font); font-size: 0.8em; color: var(--book-ink-soft); }
 
-    /* Custom corpus */
-    --babbler-textarea-bg: var(--book-surface);
-    --babbler-textarea-border: var(--book-grid);
-}
+/* the text */
+.mb-text { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 1.05em; line-height: 1.75; }
+.mb-w { cursor: pointer; border-radius: 2px; }
+.mb-w:hover { background: rgba(var(--book-ink-rgb), 0.07); }
+.mb-start { color: var(--book-ink-soft); font-style: italic; }
+.mb-ctx { background: rgba(var(--book-blue-rgb), 0.16); box-shadow: inset 0 -2px 0 rgba(var(--book-blue-rgb), 0.7); }
+.mb-at { background: rgba(var(--book-gold-rgb), 0.45); box-shadow: inset 0 -2px 0 var(--book-gold-strong); }
+.mb-picked { text-decoration: underline dotted var(--book-red); text-underline-offset: 0.25em; }
+.mb-backoff { color: var(--book-red); }
+.mb-more { color: var(--book-muted); }
+html[data-readonly] .mb-w { cursor: default; }
 
-[data-theme="gruvbox-dark"] {
-    --babbler-context-bg: var(--gruvbox-blue);
-    --babbler-context-text: #1d2021;
-    --babbler-candidate-bg: var(--gruvbox-bg1);
-    --babbler-candidate-border: var(--gruvbox-bg2);
-    --babbler-selected-bg: rgba(250, 189, 47, 0.25);
-    --babbler-selected-border: var(--gruvbox-yellow);
-    --babbler-connection: #665c54;
-    --babbler-connection-active: var(--gruvbox-yellow);
+/* the candidates */
+.mb-table-head { font-size: 0.88em; margin-bottom: 0.3em; }
+.mb-table { font-size: 0.85em; }
+.mb-table td { font-family: var(--viz-mono-font); cursor: pointer; }
+.mb-table tr.mb-chosen td { background: rgba(var(--book-gold-rgb), 0.28); font-weight: 600; }
+.mb-table tbody tr:hover td { background: rgba(var(--book-blue-rgb), 0.08); }
+.mb-empty { color: var(--book-muted); font-size: 0.88em; margin: 0.3em 0; }
 
-    --babbler-text-bg: var(--gruvbox-bg1);
-    --babbler-text-border: var(--gruvbox-bg2);
-    --babbler-word-highlight: rgba(250, 189, 47, 0.2);
-    --babbler-word-active-border: var(--gruvbox-yellow);
-    --babbler-backoff-bg: rgba(254, 128, 25, 0.2);
-    --babbler-backoff-border: var(--gruvbox-orange);
+/* the source */
+.mb-source { display: flex; flex-wrap: wrap; gap: 0.4em 1.2em; margin-bottom: 0.5em; }
+.mb-source select { width: auto; max-width: 16em; }
+.mb-custom { margin-bottom: 0.6em; }
+.mb-custom[hidden] { display: none; }
+.mb-custom textarea { font-size: 0.88em; }
+.mb-help { margin-top: 0.25em; font-size: 0.8em; color: var(--book-muted); }
 
-    --babbler-table-bg: var(--gruvbox-bg);
-    --babbler-table-header: var(--gruvbox-bg1);
-    --babbler-table-border: var(--gruvbox-bg2);
-    --babbler-table-hover: rgba(131, 165, 152, 0.15);
-    --babbler-prob-bar: var(--gruvbox-blue);
-
-    --babbler-textarea-bg: var(--gruvbox-bg-dim);
-    --babbler-textarea-border: var(--gruvbox-bg2);
-}
-
-/* ============================================
-   Canvas
-   ============================================ */
-#babbler-canvas {
-    display: block;
-    width: 100%;
-    cursor: default;
-    background: var(--viz-canvas-bg);
-}
-
-.babbler-context-badge {
-    transition: all 0.3s ease;
-}
-
-/* ============================================
-   Legend Colors
-   ============================================ */
-.legend-color.babbler-context-node {
-    background-color: var(--babbler-context-bg);
-}
-
-.legend-color.babbler-candidate-node {
-    background-color: var(--babbler-candidate-bg);
-    border: 2px solid var(--babbler-candidate-border);
-}
-
-.legend-color.babbler-selected-node {
-    background-color: var(--babbler-selected-bg);
-    border: 2px solid var(--babbler-selected-border);
-}
-
-.legend-line.babbler-connection-line {
-    background-color: var(--babbler-connection);
-}
-
-/* ============================================
-   Controls Panel
-   ============================================ */
-.babbler-controls-panel {
-    display: flex;
-    gap: 15px;
-    flex-wrap: wrap;
-}
-
-.babbler-options-col {
-    flex: 1;
-    min-width: 200px;
-}
-
-.babbler-playback-col {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 180px;
-}
-
-/* ============================================
-   Custom Corpus
-   ============================================ */
-.custom-corpus-section {
-    margin-bottom: 8px;
-}
-
-.custom-corpus-section textarea {
-    font-size: 12px;
-    resize: vertical;
-    min-height: 60px;
-    background-color: var(--babbler-textarea-bg);
-    border-color: var(--babbler-textarea-border);
-    color: var(--viz-text);
-}
-
-/* ============================================
-   Generated Text Display
-   ============================================ */
-.generated-text-display {
-    min-height: 60px;
-    max-height: 180px;
-    overflow-y: auto;
-    line-height: 1.8;
-    font-size: 14px;
-    font-family: Georgia, 'Times New Roman', serif;
-    color: var(--viz-text);
-}
-
-.generated-word {
-    display: inline;
-    padding: 1px 0;
-    border-radius: 2px;
-    transition: background-color 0.3s ease;
-}
-
-.generated-word.active {
-    background-color: var(--babbler-word-highlight);
-    outline: 1.5px solid var(--babbler-word-active-border);
-    border-radius: 3px;
-    padding: 1px 2px;
-}
-
-.generated-word.backoff {
-    background-color: var(--babbler-backoff-bg);
-    outline: 1px dashed var(--babbler-backoff-border);
-    border-radius: 3px;
-    padding: 1px 2px;
-}
-
-.generated-word.context-word {
-    text-decoration: underline;
-    text-decoration-color: var(--babbler-context-bg);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 2px;
-}
-
-/* ============================================
-   N-gram Candidates Table
-   ============================================ */
-.ngram-table-container {
-    max-height: 260px;
-    overflow-y: auto;
-}
-
-.ngram-table {
-    font-size: 0.85em;
-    margin-bottom: 0;
-    background-color: var(--babbler-table-bg);
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.ngram-table th {
-    background-color: var(--babbler-table-header);
-    font-weight: 600;
-    text-align: center;
-    padding: 5px 8px;
-    color: var(--viz-text);
-    border: 1px solid var(--babbler-table-border);
-    font-size: 0.9em;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-}
-
-.ngram-table td {
-    text-align: center;
-    padding: 3px 6px;
-    vertical-align: middle;
-    color: var(--viz-text);
-    border: 1px solid var(--babbler-table-border);
-}
-
-.ngram-table tr:hover td {
-    background-color: var(--babbler-table-hover);
-}
-
-.ngram-table .word-cell {
-    text-align: left;
-    font-weight: 600;
-    padding-left: 10px;
-    font-family: var(--viz-mono-font);
-}
-
-.ngram-table .prob-cell {
-    font-family: var(--viz-mono-font);
-    font-size: 0.9em;
-}
-
-.prob-bar-cell {
-    padding: 3px 6px;
-    width: 80px;
-}
-
-.prob-bar-wrapper {
-    background-color: var(--babbler-table-header);
-    border-radius: 2px;
-    height: 12px;
-    overflow: hidden;
-}
-
-.prob-bar-fill {
-    height: 100%;
-    background-color: var(--babbler-prob-bar);
-    border-radius: 2px;
-    transition: width 0.3s ease;
-}
-
-.ngram-table tr.selected-row td {
-    background-color: var(--babbler-selected-bg);
-}
-
-/* ============================================
-   Responsive
-   ============================================ */
-@media (max-width: 768px) {
-    .babbler-controls-panel {
-        flex-direction: column;
-    }
-
-    .babbler-options-col,
-    .babbler-playback-col {
-        min-width: 100%;
-    }
-}
+.mb-live code { font-size: 0.9em; white-space: normal; word-break: break-word; }
+.mb-stats { font-size: 0.86em; }
+.mb-stats td:last-child { font-family: var(--viz-mono-font); }

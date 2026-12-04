@@ -1,0 +1,68 @@
+---
+permalink: "dev/saved-states.html"
+eleventyExcludeFromCollections: true
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Runtime check: chapters' saved states</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 12px; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #bbb; padding: 3px 8px; text-align: left; vertical-align: top; }
+  .ok { color: #176b2c; } .bad { color: #b00020; font-weight: 600; }
+  iframe { width: 900px; height: 700px; border: 1px solid #999; }
+</style>
+</head>
+<body>
+<!-- Loads every frozen chapter state (static/js/dev/saved-states.js) into the real page, then checks
+     1. what the page reports back keeps every field the chapter saved (but those it works out again, DERIVED), and
+     2. loading that report again gives it back unchanged (a mirrored copy settles at once).
+     Not linked from the site. ?page=regularization runs one page. window.savedStatesResult holds the outcome. -->
+<p id="sum">Running…</p>
+<table><thead><tr><th>#</th><th>page</th><th>saved</th><th>kept</th><th>settles</th><th>note</th></tr></thead><tbody id="rows"></tbody></table>
+<iframe id="f" title="Page under test"></iframe>
+<script type="module">
+import { SAVED_STATES, DERIVED } from '../static/js/dev/saved-states.js';
+import { decodeState } from '../static/js/lib/viz-runtime.js';
+const only = new URLSearchParams(location.search).get('page');
+const f = document.getElementById('f'), rows = document.getElementById('rows');
+const near = (a, b) => {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(a));
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => near(x, b[i]));
+  if (a && b && typeof a === 'object' && typeof b === 'object') return Object.keys(a).every(k => near(a[k], b[k])) && Object.keys(b).every(k => k in a);
+  return a === b;
+};
+const next = type => new Promise(res => { const h = e => { if (e.source === f.contentWindow && e.data && e.data.type === type) { removeEventListener('message', h); res(e.data); } }; addEventListener('message', h); });
+const results = [];
+let n = 0;
+for (const [page, list] of Object.entries(SAVED_STATES)) {
+  if (only && page !== only) continue;
+  for (const t of list) {
+    const saved = decodeState(t), { v, ...fields } = saved;
+    const ready = next('eai-ready');
+    f.src = `../${page}.html?embed=fig&state=${t}`;
+    const got = (await ready).state;
+    await new Promise(r => setTimeout(r, 300));
+    const derived = DERIVED[page] ? DERIVED[page](fields) : [];
+    const lost = Object.keys(fields).filter(k => !derived.includes(k) && !near(fields[k], got[k]));
+    f.contentWindow.postMessage({ type: 'eai-set-state', state: got }, location.origin);
+    await new Promise(r => setTimeout(r, 200));
+    const back = next('eai-state');
+    f.contentWindow.postMessage({ type: 'eai-get-state' }, location.origin);
+    const again = (await back).state;
+    const settles = near(got, again);
+    const r = { page, i: ++n, kept: lost.length === 0, lost, settles, got, again };
+    results.push(r);
+    rows.insertAdjacentHTML('beforeend', `<tr><td>${n}</td><td>${page}</td><td><code>${JSON.stringify({ ...fields, points: fields.points ? fields.points.length + ' points' : undefined }).slice(0, 110)}</code></td>
+      <td class="${r.kept ? 'ok' : 'bad'}">${r.kept ? 'yes' : 'no'}</td><td class="${settles ? 'ok' : 'bad'}">${settles ? 'yes' : 'no'}</td>
+      <td>${derived.length ? 'worked out again: ' + derived.join(', ') + '. ' : ''}${lost.length ? 'changed: ' + lost.map(k => `${k} ${JSON.stringify(fields[k])} → ${JSON.stringify(got[k])}`).join('; ').slice(0, 300) : ''}</td></tr>`);
+  }
+}
+const bad = results.filter(r => !r.kept || !r.settles).length;
+document.getElementById('sum').innerHTML = `<b class="${bad ? 'bad' : 'ok'}">${results.length - bad} of ${results.length} pass</b>`;
+window.savedStatesResult = { total: results.length, failed: bad, results };
+</script>
+</body>
+</html>

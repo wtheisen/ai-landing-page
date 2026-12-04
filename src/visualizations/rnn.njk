@@ -1,164 +1,125 @@
 ---
 layout: base.njk
-title: RNN Architecture Visualizer
+title: RNN Visualizer
 icon: fa-exchange
 navigation:
   - name: "Home"
     link: "index.html"
     icon: "fa-home"
 permalink: "rnn.html"
-extraScript: "static/js/rnn.js"
+extraModule: "static/js/rnn.js?v=runtime-1"
 tags: visualization
-cardTitle: "RNN & LSTM"
+cardTitle: "Recurrent Neural Networks"
 cardIcon: fa-exchange
-cardDescription: "Explore an interactive RNN architecture diagram: click layers to expand and see embedding lookups, hidden state computations, weight matrices, and next-token predictions."
+cardDescription: "A small trained character RNN, unrolled over a text. Watch the hidden state carry memory from step to step, cut it, and see what the predictions forget."
 cardTags:
   - Deep Learning
   - Sequences
-cardHaystack: "recurrent neural network rnn lstm hidden state sequence inference pipeline tokenizer embeddings softmax argmax prediction architecture"
+cardHaystack: "recurrent neural network rnn hidden state memory sequence character language model unrolled tanh softmax next character prediction teacher forcing generation"
 cardOrder: 24
 cardImage: static/img/vis_cards/rnn.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/stepper-control.njk" import stepperControl %}
 
-<link rel="stylesheet" href="static/css/rnn.css">
+<link rel="stylesheet" href="static/css/rnn.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, unroll, cell, text, steps,
+   settings (group: controls = text + steps + settings), math. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Architecture Diagram -->
     <div class="col-md-7">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <div class="btn-group btn-group-sm rnn-mode-toggle" role="group">
-                        <button type="button" class="btn btn-default active" id="btn-mode-inference">
-                            <i class="fa fa-play"></i> Inference
-                        </button>
-                        <button type="button" class="btn btn-default" id="btn-mode-training">
-                            <i class="fa fa-graduation-cap"></i> Training
-                        </button>
-                    </div>
-                    <select id="rnn-task-select" class="form-control input-sm rnn-task-select">
-                        <option value="text-generation">Text Generation</option>
-                        <option value="sentiment">Sentiment Analysis</option>
-                        <option value="translation">Machine Translation</option>
-                        <option value="ner">Named Entity Recognition</option>
-                        <option value="summarization">Summarization</option>
-                    </select>
+                <div class="panel-heading-content rnn-heading">
+                    <span class="panel-title-text"><i class="fa fa-exchange"></i> The RNN, unrolled over the text</span>
+                    <span id="rnn-badge" class="viz-badge rnn-badge" role="status"></span>
                 </div>
             </div>
-            <div class="panel-body compact-panel">
-                <div class="rnn-diagram" id="rnn-diagram" aria-label="RNN Architecture Diagram">
-                    <!-- JS populates: input → embed → cell → output → predicted blocks with arrows -->
-                </div>
+            <div class="panel-body canvas-panel-body">
+                <figure id="rnn-unroll" class="rnn-unroll">
+                    <canvas data-fig-canvas tabindex="0" aria-label="The network unrolled: one cell per character, the input below, the prediction above, the hidden state passed right. Click a step to look inside it; click the arrow between two cells to cut the hidden state."></canvas>
+                    <figcaption></figcaption>
+                </figure>
             </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'rnn-embed-legend', label: 'Embedding'},
-                        {class: 'rnn-cell-legend', label: 'RNN Cell'},
-                        {class: 'rnn-output-legend', label: 'Output'},
-                        {class: 'rnn-flow-legend', label: 'Data Flow', type: 'dot'}
-                    ]
-                ) }}
+            <div class="panel-body rnn-steps-body"><div id="rnn-steps"></div></div>
+        </div>
+
+        <div class="panel panel-default">
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-search-plus"></i> Inside the picked step</h3></div>
+            <div class="panel-body">
+                <figure id="rnn-cell" class="rnn-cell">
+                    <canvas aria-label="The picked step: the previous hidden state, the two weight products, the bias, their sum and the new hidden state, then the top five predictions."></canvas>
+                    <p class="rnn-cell-say" role="status"></p>
+                </figure>
+            </div>
+        </div>
+
+        <div class="panel panel-default">
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-keyboard"></i> Text</h3></div>
+            <div class="panel-body">
+                <div id="rnn-text"></div>
+                <div id="rnn-settings"></div>
             </div>
         </div>
     </div>
 
-    <!-- Right Column: Info Tabs -->
     <div class="col-md-5">
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-                    <h4><i class="fa fa-exchange"></i> RNN Architecture</h4>
+                    <h4><i class="fa fa-exchange"></i> Recurrent networks</h4>
                     <p>
-                        A <strong>Recurrent Neural Network</strong> processes sequences one token at a time.
-                        At each timestep, the input token is embedded, combined with the previous hidden state,
-                        and transformed to produce an output prediction and a new hidden state.
+                        A <strong>recurrent neural network</strong> reads a sequence one item at a time. At each step it
+                        combines the new input with its <strong>hidden state</strong>, a short vector that summarizes
+                        everything read so far, and produces a new hidden state and a prediction. The same weights run
+                        at every step.
                     </p>
                     <p>
-                        The <strong>hidden state</strong> h<sub>t</sub> carries information from all previous
-                        tokens forward through the sequence &mdash; this is what makes the network
-                        <em>recurrent</em>.
+                        This one reads characters and predicts the next. It is tiny (16 hidden units) and was trained on
+                        six lines, among them <em>the cat sat on the mat</em> and <em>the dog sat on the log</em>. After
+                        <em>on the</em> it can only say <em>m</em> or <em>l</em> if the hidden state still remembers the
+                        animal from twelve characters back.
                     </p>
-                    <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
-                    <ul class="rnn-interaction-list">
-                        <li><strong>Click a block</strong> on the diagram to expand it and see internal weights, matrices, and computations</li>
-                        <li><strong>Click again</strong> or click empty space to collapse back to the overview</li>
-                        <li><strong>Hover</strong> over any block for a quick summary tooltip</li>
-                        <li><strong>Step through timesteps</strong> in the Controls tab to see how hidden state evolves</li>
-                        <li><strong>Change dimensions</strong> to see how network size affects weight matrices</li>
+                    <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
+                    <ul>
+                        <li><strong>Click a step</strong> (or use the arrow keys) to see inside it below: how h<sub>t</sub> is computed and what it predicts.</li>
+                        <li>Each cell shows its <strong>hidden state</strong>, 16 units, red positive and blue negative. Watch it change after <em>cat</em> or <em>dog</em>.</li>
+                        <li>Predictions are <strong>green</strong> when they match the next character, <strong>red</strong> when not.</li>
+                        <li><strong>Click the arrow</strong> between two cells to cut the hidden state there: the network forgets everything before it. Cut before <em>dog</em> and see <em>log</em> go.</li>
+                        <li>The bars under the inputs show how sure the picked step would be if it <strong>started fresh</strong> at each character: how much context it needs.</li>
+                        <li>Type your own text, or <strong>Continue it</strong> to let the network write, feeding each prediction back in.</li>
                     </ul>
                 '},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
-                    <h4><i class="fa fa-book"></i> Forward Pass</h4>
-                    <ol class="rnn-algo-steps">
-                        <li><strong>Embed:</strong> Look up the input character in the embedding matrix E to get x<sub>t</sub></li>
-                        <li><strong>Hidden state:</strong> Compute h<sub>t</sub> = tanh(W<sub>xh</sub>&middot;x<sub>t</sub> + W<sub>hh</sub>&middot;h<sub>t-1</sub> + b<sub>h</sub>)</li>
-                        <li><strong>Output:</strong> Compute logits y<sub>t</sub> = W<sub>hy</sub>&middot;h<sub>t</sub> + b<sub>y</sub></li>
-                        <li><strong>Softmax:</strong> Convert logits to probabilities over the vocabulary</li>
-                        <li><strong>Predict:</strong> Select the highest-probability character</li>
+                    <h4><i class="fa fa-book"></i> One step</h4>
+                    <ol>
+                        <li><strong>Input:</strong> x<sub>t</sub> is the character as a one-hot vector, so W<sub>xh</sub>x<sub>t</sub> is one column of W<sub>xh</sub>.</li>
+                        <li><strong>Hidden state:</strong> h<sub>t</sub> = tanh(W<sub>xh</sub>x<sub>t</sub> + W<sub>hh</sub>h<sub>t−1</sub> + b<sub>h</sub>), starting from h<sub>0</sub> = 0.</li>
+                        <li><strong>Output:</strong> p<sub>t</sub> = softmax(W<sub>hy</sub>h<sub>t</sub> + b<sub>y</sub>), a probability for every character.</li>
                     </ol>
-                    <h4><i class="fa fa-repeat"></i> Recurrence</h4>
-                    <p style="font-size:13px;">
-                        The key insight is that h<sub>t</sub> depends on h<sub>t-1</sub>, which depends on
-                        h<sub>t-2</sub>, and so on. This chain allows the network to maintain a
-                        &ldquo;memory&rdquo; of the entire sequence seen so far.
+                    <div class="math-formula-display"><code>h<sub>0</sub> → h<sub>1</sub> → h<sub>2</sub> → … → h<sub>T</sub></code></div>
+                    <p class="formula-desc">W<sub>hh</sub>h<sub>t−1</sub> is the only way anything from earlier reaches step t. Cut it and the step sees only its own input.</p>
+                    <h4><i class="fa fa-graduation-cap"></i> Training and generating</h4>
+                    <ul>
+                        <li><strong>Read the text</strong> (teacher forcing): feed the true text, score each prediction against the next character with cross-entropy, and train by backpropagation through time (through every step, back along the arrows).</li>
+                        <li><strong>Continue it</strong>: feed a prompt, then feed each prediction back in as the next input. Mistakes compound: the network reads what it wrote.</li>
+                    </ul>
+                    <h4><i class="fa fa-random"></i> Other shapes</h4>
+                    <p class="formula-desc">
+                        Here every step predicts (many to many). A classifier, for sentiment say, reads the whole
+                        sequence and predicts once from the last hidden state (many to one). Translation runs one RNN
+                        over the source and a second one, started from its last hidden state, to write the target
+                        (encoder–decoder).
                     </p>
-                    <div class="rnn-formula">
-                        h<sub>0</sub> &rarr; h<sub>1</sub> &rarr; h<sub>2</sub> &rarr; &hellip; &rarr; h<sub>T</sub>
-                    </div>
+                    <h4><i class="fa fa-exclamation-triangle"></i> Long memory is hard</h4>
+                    <p class="formula-desc">
+                        The gradient that trains an early step passes through W<sub>hh</sub> and tanh once per step in
+                        between, so over long distances it tends to vanish (or explode). LSTMs and GRUs add gates that
+                        let the state pass along unchanged, and transformers drop the recurrence for attention.
+                    </p>
                 '},
-                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
-                    <h4><i class="fa fa-superscript"></i> Live Computation</h4>
-                    <div id="rnn-math-panel">
-                        <span style="font-size:12px; color:var(--viz-text-muted);">
-                            Step through timesteps to see live computations here.
-                        </span>
-                    </div>
-                '},
-                {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '
-                    <div class="rnn-controls-panel">
-                        <div class="option-row">
-                            <label>Example:</label>
-                            <select id="rnn-example-select" class="form-control input-sm">
-                                <option value="0">hello world</option>
-                                <option value="1">the cat sat</option>
-                                <option value="2">abcabc</option>
-                            </select>
-                        </div>
-                        <div class="option-row">
-                            <label>Timestep:</label>
-                            ' + stepperControl(id='rnn-timestep', value='0', title='Timestep') + '
-                        </div>
-                        <div class="option-row">
-                            <label>Hidden Dim:</label>
-                            <select id="rnn-hidden-dim" class="form-control input-sm">
-                                <option value="16">16</option>
-                                <option value="32">32</option>
-                                <option value="64" selected>64</option>
-                                <option value="128">128</option>
-                            </select>
-                        </div>
-                        <div class="option-row">
-                            <label>Embed Dim:</label>
-                            <select id="rnn-embed-dim" class="form-control input-sm">
-                                <option value="16">16</option>
-                                <option value="32">32</option>
-                                <option value="64">64</option>
-                                <option value="128" selected>128</option>
-                            </select>
-                        </div>
-                        <div class="rnn-actions-row">
-                            <button id="rnn-btn-reset" class="btn btn-sm btn-danger" title="Reset visualization">
-                                <i class="fa fa-undo"></i> Reset
-                            </button>
-                        </div>
-                    </div>
-                '}
+                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '<div id="rnn-math"></div>'}
             ]
         ) }}
     </div>

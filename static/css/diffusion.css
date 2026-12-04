@@ -1,169 +1,22 @@
-/**
- * Diffusion Models Visualizer Styles
- * Visualization-specific styles only. Common styles are in visualizations.css.
- */
+/* Diffusion visualizer. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
-/* ============================================
-   CSS Custom Properties
-   ============================================ */
-:root {
-    /* Point colors */
-    --diff-original: var(--book-blue);
-    --diff-noisy: var(--book-red);
-    --diff-noise-low: var(--book-green);
-    --diff-noise-high: var(--book-gold-strong);
+.df-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
+.df-badge { font-family: var(--viz-mono-font); font-size: 0.82em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
-    /* Schedule chart */
-    --diff-schedule-line: var(--book-blue);
-    --diff-schedule-fill: rgba(var(--book-blue-rgb), 0.15);
-    --diff-schedule-marker: var(--book-red);
-    --diff-schedule-grid: rgba(0, 0, 0, 0.08);
-    --diff-schedule-axis: rgba(0, 0, 0, 0.2);
-    --diff-schedule-text: var(--book-muted);
+.df-plot { margin: 0; }
+.df-plot canvas { display: block; width: 100%; aspect-ratio: 1.4; cursor: pointer; touch-action: manipulation; }
+html[data-readonly] .df-plot canvas { cursor: default; }
+.df-plot figcaption { padding: 0 0.7em 0.3em; font-size: 0.8em; color: var(--book-muted); }
 
-    /* Input styling */
-    --diff-input-bg: var(--book-surface);
-    --diff-input-border: var(--book-grid);
-}
+.df-play-body, .df-sched-body { border-top: 1px solid var(--book-grid); padding-top: 0.5em; padding-bottom: 0.5em; }
+.df-schedule canvas { display: block; width: 100%; aspect-ratio: 5; max-height: 150px; cursor: pointer; }
+html[data-readonly] .df-schedule canvas { cursor: default; }
+.df-sched-note { font-size: 0.8em; color: var(--book-ink-soft); margin-top: 0.3em; }
+.df-key { display: inline-block; width: 1em; height: 0.2em; vertical-align: 0.25em; margin-right: 0.25em; }
+.df-key-signal { background: var(--book-blue); }
+.df-key-noise { background: var(--book-gold-strong); }
 
-[data-theme="gruvbox-dark"] {
-    --diff-original: #83a598;
-    --diff-noisy: #fb4934;
-    --diff-noise-low: #b8bb26;
-    --diff-noise-high: #fe8019;
-
-    --diff-schedule-line: #83a598;
-    --diff-schedule-fill: rgba(131, 165, 152, 0.2);
-    --diff-schedule-marker: #fb4934;
-    --diff-schedule-grid: rgba(168, 153, 132, 0.15);
-    --diff-schedule-axis: rgba(168, 153, 132, 0.3);
-    --diff-schedule-text: #a89984;
-
-    --diff-input-bg: #3c3836;
-    --diff-input-border: #504945;
-}
-
-/* ============================================
-   Canvases
-   ============================================ */
-#diffusion-canvas {
-    display: block;
-    width: 100%;
-    cursor: default;
-    background: var(--viz-canvas-bg);
-}
-
-#schedule-canvas {
-    display: block;
-    width: 100%;
-    cursor: default;
-    background: var(--viz-canvas-bg);
-}
-
-/* ============================================
-   Step Badge
-   ============================================ */
-.step-badge {
-    transition: all 0.3s ease;
-}
-
-/* ============================================
-   Legend Dot Overrides
-   ============================================ */
-.legend-dot.diff-original {
-    background-color: var(--diff-original);
-}
-
-.legend-dot.diff-noisy {
-    background-color: var(--diff-noisy);
-}
-
-.legend-dot.diff-noise-low {
-    background-color: var(--diff-noise-low);
-}
-
-.legend-dot.diff-noise-high {
-    background-color: var(--diff-noise-high);
-}
-
-/* ============================================
-   Controls Layout
-   ============================================ */
-.diff-controls-panel {
-    display: flex;
-    gap: 20px;
-}
-
-.diff-options-col {
-    flex: 1;
-}
-
-.diff-options-col .option-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-}
-
-.diff-options-col .option-row:last-child {
-    margin-bottom: 0;
-}
-
-.diff-options-col .option-row > label:first-child {
-    min-width: 80px;
-    font-size: 12px;
-    margin: 0;
-}
-
-.diff-options-col .option-row select {
-    width: auto;
-    min-width: 130px;
-    font-size: 12px;
-}
-
-.diff-options-col .option-row input[type="range"] {
-    flex: 1;
-    min-width: 80px;
-}
-
-/* ============================================
-   Playback Column
-   ============================================ */
-.diff-playback-col {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    border-left: 1px solid var(--viz-border);
-    padding-left: 20px;
-    justify-content: center;
-}
-
-.diff-playback-col .btn-toolbar {
-    display: flex;
-    gap: 6px;
-}
-
-.diff-playback-col .btn-toolbar .btn {
-    padding: 4px 10px;
-    font-size: 12px;
-}
-
-/* ============================================
-   Responsive
-   ============================================ */
-@media (max-width: 992px) {
-    .diff-controls-panel {
-        flex-direction: column;
-    }
-
-    .diff-playback-col {
-        border-left: none;
-        border-top: 1px solid var(--viz-border);
-        padding-left: 0;
-        padding-top: 15px;
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: center;
-    }
+@media (max-width: 600px) {
+    .df-plot canvas { aspect-ratio: 1.1; }
+    .df-schedule canvas { aspect-ratio: 3; }
 }

@@ -1,0 +1,52 @@
+---
+permalink: "dev/viz-sync.html"
+eleventyExcludeFromCollections: true
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Runtime check: two mirrored frames</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 12px; }
+  form { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  iframe { width: 100%; height: 620px; border: 1px solid #999; }
+  pre { height: 160px; overflow: auto; background: #f4f4f4; padding: 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+<!-- A host like the Deck editor: each frame's eai-changed is forwarded to the other frame as eai-set-state.
+     Not linked from the site. Use: dev/viz-sync.html?page=knn&a=plot,controls&b=plot,controls&mirror=1&ro=1 -->
+<form>
+  <label>page <input name="page" value="knn" size="12"></label>
+  <label>frame A parts <input name="a" value="plot,controls" size="18"></label>
+  <label>frame B parts <input name="b" value="plot" size="18"></label>
+  <label><input type="checkbox" name="mirror" value="1" checked> mirror</label>
+  <label><input type="checkbox" name="ro" value="1"> B read-only (the projector copy)</label>
+  <button>Load</button>
+</form>
+<div class="frames"><iframe id="A" title="Frame A"></iframe><iframe id="B" title="Frame B"></iframe></div>
+<pre id="log"></pre>
+<script>
+  var q = new URLSearchParams(location.search), f = document.forms[0];
+  ['page', 'a', 'b'].forEach(function (k) { if (q.has(k)) f[k].value = q.get(k); });
+  if (q.has('page')) { f.mirror.checked = q.get('mirror') === '1'; f.ro.checked = q.get('ro') === '1'; }
+  var A = document.getElementById('A'), B = document.getElementById('B'), log = document.getElementById('log'), n = { A: 0, B: 0 };
+  function src(parts) { return '../' + f.page.value + '.html?embed=part&parts=' + encodeURIComponent(parts); }
+  A.src = src(f.a.value); B.src = src(f.b.value) + (f.ro.checked ? '&readonly=1' : '');
+  window.syncLog = [];
+  addEventListener('message', function (e) {
+    var from = e.source === A.contentWindow ? 'A' : e.source === B.contentWindow ? 'B' : null, d = e.data;
+    if (!from || !d || !d.type) return;
+    window.syncLog.push({ from: from, type: d.type });
+    log.textContent = from + ' → ' + d.type + (d.state ? ' ' + JSON.stringify(d.state).slice(0, 120) : '') + '\n' + log.textContent;
+    if (d.type === 'eai-changed' && f.mirror.checked) {
+      var to = from === 'A' ? B : A;
+      to.contentWindow.postMessage({ type: 'eai-set-state', state: d.state }, location.origin);
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,347 +1,46 @@
-/**
- * KNN Classification Visualizer Styles
- *
- * Visualization-specific styles only. Common styles are in visualizations.css.
- * Colors for classes 0-2 use shared --viz-class-* variables.
- */
+/* KNN visualizer. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
-/* ============================================
-   KNN-Specific CSS Custom Properties
-   ============================================ */
-:root {
-    /* Neighbor visualization */
-    --knn-neighbor-line: rgba(0, 0, 0, 0.5);
-    --knn-neighbor-line-width: 2px;
+.knn-tools .viz-controls { flex-direction: row; }
+.knn-tools .vc-row { gap: 0.4em; }
+.knn-tools .vc-swatch { width: 0.9em; height: 0.9em; }
 
-    /* Decision boundary */
-    --knn-boundary-opacity: 0.2;
-
-    /* Vote bars */
-    --knn-vote-bar-bg: var(--book-sunken);
-}
-
-[data-theme="gruvbox-dark"] {
-    --knn-neighbor-line: rgba(235, 219, 178, 0.6);
-    --knn-vote-bar-bg: var(--gruvbox-bg1);
-}
-
-/* ============================================
-   Canvas Styling
-   ============================================ */
-#knn-canvas,
-#boundary-canvas {
-    border: none;
-    border-radius: 0;
+.knn-plot { margin: 0; }
+.knn-plot canvas {
     display: block;
-}
-
-#boundary-canvas {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 1;
-    pointer-events: none;
-}
-
-#knn-canvas {
-    position: relative;
-    z-index: 2;
-    cursor: crosshair;
-}
-
-/* ============================================
-   Vote Breakdown
-   ============================================ */
-.vote-breakdown {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--viz-border);
-}
-
-.vote-header {
-    font-weight: 600;
-    margin-bottom: 8px;
-    font-size: 12px;
-    color: var(--viz-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.vote-bars {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.vote-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.vote-bar-label {
-    min-width: 55px;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.vote-bar-container {
-    flex: 1;
-    height: 18px;
-    background: var(--knn-vote-bar-bg);
-    border-radius: 3px;
-    overflow: hidden;
-}
-
-.vote-bar-fill {
-    height: 100%;
-    border-radius: 3px;
-    transition: width 0.3s ease;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding-right: 6px;
-    min-width: 0;
-}
-
-.vote-bar-fill.class-0 { background-color: var(--viz-class-0); }
-.vote-bar-fill.class-1 { background-color: var(--viz-class-1); }
-.vote-bar-fill.class-2 { background-color: var(--viz-class-2); }
-
-.vote-bar-value {
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--book-surface);
-    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
-}
-
-/* ============================================
-   Neighbors List
-   ============================================ */
-.neighbors-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-    font-weight: 600;
-}
-
-.neighbors-list {
-    max-height: 220px;
-    overflow-y: auto;
-}
-
-.neighbor-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 6px 10px;
-    margin: 3px 0;
-    border-radius: 4px;
-    font-family: var(--viz-mono-font);
-    font-size: 11px;
-    cursor: pointer;
-    transition: background-color 0.15s ease;
-    border-left: 3px solid transparent;
-}
-
-.neighbor-item:hover {
-    background-color: var(--viz-hover-bg);
-}
-
-.neighbor-item.class-0 { border-left-color: var(--viz-class-0); }
-.neighbor-item.class-1 { border-left-color: var(--viz-class-1); }
-.neighbor-item.class-2 { border-left-color: var(--viz-class-2); }
-
-.neighbor-rank {
-    font-weight: 700;
-    min-width: 24px;
-}
-
-.neighbor-class {
-    padding: 2px 6px;
-    border-radius: 3px;
-    font-weight: 600;
-    font-size: 10px;
-    color: var(--book-surface);
-}
-
-.neighbor-class.class-0 { background-color: var(--viz-class-0); }
-.neighbor-class.class-1 { background-color: var(--viz-class-1); }
-.neighbor-class.class-2 { background-color: var(--viz-class-2); }
-
-.neighbor-distance {
-    color: var(--viz-text-muted);
-    min-width: 60px;
-    text-align: right;
-}
-
-.neighbor-coords {
-    color: var(--viz-text-muted);
-    font-size: 10px;
-}
-
-/* ============================================
-   Legend Neighbor Line
-   ============================================ */
-.legend-line.neighbor-line {
-    background-color: var(--knn-neighbor-line);
-    height: 2px;
-    width: 20px;
-    display: inline-block;
-    vertical-align: middle;
-}
-
-/* ============================================
-   Vote indicator dots in legend
-   ============================================ */
-.vote-indicator {
-    display: inline-flex;
-    gap: 2px;
-    margin-left: 6px;
-    vertical-align: middle;
-}
-
-.vote-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: currentColor;
-    opacity: 0.8;
-}
-
-/* ============================================
-   Click Overlay
-   ============================================ */
-.click-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
     width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.3);
-    z-index: 5;
-    border-radius: 4px;
-    pointer-events: none;
+    aspect-ratio: 1 / 1;
+    max-height: 78vh;
+    cursor: crosshair;
+    background: var(--book-sunken);
 }
-
-.click-overlay span {
-    color: var(--book-surface);
-    font-size: 16px;
-    font-weight: 500;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+.knn-caption {
+    font-size: clamp(0.85em, 1.1vw, 0.95em);
+    color: var(--book-ink-soft);
+    padding: 0.35em 0.6em 0.1em;
+    min-height: 1.6em;
 }
+.knn-legend { display: flex; flex-wrap: wrap; gap: 0.2em 0.9em; padding: 0.15em 0.6em 0.4em; font-size: 0.8em; color: var(--book-muted); }
+.knn-key { display: inline-flex; align-items: center; gap: 0.3em; }
+.knn-dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; vertical-align: middle; }
+.knn-query { display: inline-block; width: 0.65em; height: 0.65em; border: 2px solid var(--book-ink); transform: rotate(45deg); background: var(--book-surface); }
+.knn-ball { display: inline-block; width: 0.9em; height: 0.9em; border: 1.5px dashed var(--book-navy); }
+.knn-ball-euclidean { border-radius: 50%; }
+.knn-ball-manhattan { transform: rotate(45deg) scale(0.8); }
 
-.click-overlay.hidden {
-    display: none;
-}
-
-/* ============================================
-   Combined Controls Panel - Two Column Layout
-   ============================================ */
-.knn-controls-panel {
-    display: flex;
-    gap: 20px;
-}
-
-/* Left column: Algorithm options */
-.knn-options-col {
-    flex: 1;
-}
-
-.knn-options-row {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.knn-option-group {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-}
-
-.knn-options-col .option-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.knn-options-col .option-row > label:first-child {
-    min-width: 55px;
-    font-size: 12px;
-}
-
-.knn-options-col .option-row select {
-    width: auto;
-    min-width: 90px;
-    font-size: 12px;
-}
-
-.knn-options-col .k-stepper {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-}
-
-.knn-options-col .k-stepper .btn {
-    padding: 2px 8px;
-    font-size: 14px;
-    line-height: 1;
-}
-
-.knn-options-col .k-input {
-    width: 32px;
-    text-align: center;
-    font-size: 12px;
-    font-weight: 600;
-    border: 1px solid var(--viz-border);
-    border-radius: 3px;
-    padding: 2px 4px;
-    background: var(--viz-bg);
-    color: var(--viz-text);
-}
-
-.knn-options-col .checkbox-label {
-    font-size: 12px;
-    margin-right: 10px;
-}
-
-/* Right column: Playback */
-.knn-playback-col {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    border-left: 1px solid var(--viz-border);
-    padding-left: 20px;
-}
-
-.knn-playback-col .btn-toolbar {
-    display: flex;
-    gap: 4px;
-}
-
-.knn-playback-col .btn-toolbar .btn {
-    padding: 4px 8px;
-}
-
-/* ============================================
-   Responsive Adjustments
-   ============================================ */
-@media (max-width: 992px) {
-    .knn-controls-panel {
-        flex-direction: column;
-    }
-
-    .knn-playback-col {
-        border-left: none;
-        border-top: 1px solid var(--viz-border);
-        padding-left: 0;
-        padding-top: 15px;
-    }
-}
+/* neighbours and compare tabs */
+.knn-empty, .knn-note { color: var(--book-muted); font-size: 0.8em; margin: 0.4em 0; }
+.knn-votes { display: flex; flex-direction: column; gap: 0.25em; margin-bottom: 0.6em; }
+.knn-vote { display: grid; grid-template-columns: 6em 1fr 3em; align-items: center; gap: 0.5em; font-size: 0.8em; }
+.knn-vote.win .knn-vote-label { font-weight: 700; }
+.knn-vote-bar { height: 0.7em; background: var(--book-sunken); border-radius: 2px; overflow: hidden; }
+.knn-vote-bar > span { display: block; height: 100%; }
+.knn-num { font-family: var(--viz-mono-font); font-size: 0.75em; text-align: right; }
+.knn-table { font-size: 0.78em; margin-bottom: 0.3em; }
+.knn-table td, .knn-table th { padding: 3px 6px !important; }
+.knn-table tbody tr[data-i] { cursor: pointer; }
+.knn-table tbody tr[data-i]:hover, .knn-table tr.knn-hover { background: rgba(var(--book-gold-rgb), 0.18); }
+.knn-table tr.knn-later { opacity: 0.4; }
+.knn-table td.knn-current { outline: 2px solid var(--book-navy); outline-offset: -2px; font-weight: 600; }
+.knn-conf { color: var(--book-muted); font-family: var(--viz-mono-font); font-size: 0.7em; }
+.knn-table .knn-num { font-size: 0.95em; }
+.knn-vote .knn-num { font-size: 0.9em; }

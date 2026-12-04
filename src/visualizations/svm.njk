@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "svm.html"
-extraScript: "static/js/svm.js"
+extraModule: "static/js/svm.js?v=runtime-1"
 tags: visualization
 cardTitle: "Support Vector Machines"
 cardIcon: fa-arrows-alt
@@ -20,156 +20,70 @@ cardOrder: 17
 cardImage: static/img/vis_cards/svm.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/svm.css">
+<link rel="stylesheet" href="static/css/svm.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...):
+   plot (the canvas, its caption and legend), tools (Move / Add / Delete), controls, model, point. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Canvas -->
     <div class="col-md-7">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content svm-header-controls">
-                    <select id="dataset-select" class="form-control input-sm svm-header-select">
-                        <option value="linear" selected>Linear</option>
-                        <option value="overlap">Overlap</option>
-                        <option value="moons">Moons</option>
-                        <option value="circles">Circles</option>
-                        <option value="xor">XOR</option>
-                        <option value="blobs3">3 Clusters</option>
-                        <option value="blobs5">5 Clusters</option>
-                    </select>
-                    <select id="kernel-select" class="form-control input-sm svm-header-select">
-                        <option value="linear" selected>Linear</option>
-                        <option value="rbf">RBF</option>
-                        <option value="polynomial">Poly</option>
-                    </select>
-                    <label class="svm-header-slider-label">C
-                        <input type="range" id="c-slider" min="-2" max="3" step="0.1" value="1">
-                        <span id="c-value" class="range-value">10.0</span>
-                    </label>
-                    <button id="btn-train" class="btn btn-sm btn-success" title="Train SVM">
-                        <i class="fa fa-play"></i> Train
-                    </button>
-                    <button id="btn-reset" class="btn btn-sm btn-default" title="Reset">
-                        <i class="fa fa-refresh"></i>
-                    </button>
-                    <button id="btn-clear-points" class="btn btn-sm btn-danger" title="Clear all points">
-                        <i class="fa fa-trash"></i>
-                    </button>
+                <div class="panel-heading-content">
+                    <span class="panel-title-text"><i class="fa fa-arrows-alt"></i> Feature space</span>
+                    <div id="svm-tools" class="svm-tools"></div>
                 </div>
             </div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="svm-canvas"></canvas>
-                    <div id="click-overlay" class="click-overlay">
-                        <span>Click to add data points</span>
-                    </div>
-                    <div id="svm-tooltip" class="viz-tooltip"></div>
-                </div>
+                <figure id="svm-plot" class="svm-plot">
+                    <canvas id="svm-canvas" data-fig-canvas aria-label="SVM plot: drag points to move them, or add and delete points with the tools above"></canvas>
+                    <figcaption class="svm-caption"></figcaption>
+                    <div class="svm-legend" aria-hidden="true"></div>
+                </figure>
             </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'class-0', label: 'Class 0'},
-                        {class: 'class-1', label: 'Class 1'},
-                        {class: 'support-vector', label: 'Support Vector'},
-                        {class: 'boundary-line', label: 'Boundary', type: 'line'},
-                        {class: 'margin-line', label: 'Margin', type: 'line'}
-                    ]
-                ) }}
+        </div>
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-sliders"></i> Controls</h3>
+            </div>
+            <div class="panel-body compact-panel">
+                <div id="svm-controls"></div>
             </div>
         </div>
     </div>
 
-    <!-- Right Column: Info Tabs -->
     <div class="col-md-5">
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-                    <h4><i class="fa fa-arrows-alt"></i> Support Vector Machines</h4>
-                    <p>
-                        SVMs find the hyperplane that maximizes the margin between classes.
-                        Points on the margin boundaries are <strong>support vectors</strong> — they
-                        alone determine the decision boundary.
-                    </p>
-                    <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
+                    <h4>Support vector machines</h4>
+                    <p>An SVM separates classes with the boundary that leaves the widest <strong>margin</strong>: the widest empty band between the classes. Only the points on or inside the margin, the <strong>support vectors</strong>, decide where it goes. Move any other point and nothing changes.</p>
+                    <h4>How to use it</h4>
                     <ul class="interaction-list">
-                        <li><strong>Click canvas</strong> to add points (select class first)</li>
-                        <li><strong>Drag points</strong> to move them — boundary updates live</li>
-                        <li><strong>Choose a dataset</strong> to explore different patterns</li>
-                        <li><strong>Press Train</strong> to fit the SVM</li>
-                        <li><strong>Adjust C</strong> to control soft margin trade-off</li>
-                        <li><strong>Switch kernels</strong> for non-linear boundaries</li>
-                        <li><strong>Hover points</strong> to see details and SV status</li>
+                        <li><strong>Drag a point</strong> with Move and watch the boundary follow, or not.</li>
+                        <li><strong>Tap a point</strong> to see how its score adds up (the Point tab).</li>
+                        <li><strong>Add</strong> or <strong>Delete</strong> points with the tools above the plot; choose the class to add.</li>
+                        <li><strong>C</strong> sets how much a point inside the margin costs: small C gives a wide, soft margin.</li>
+                        <li><strong>Kernels</strong> bend the boundary: RBF (with its width γ) or polynomial (with its degree).</li>
                     </ul>
                 '},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
-                    <h4><i class="fa fa-cogs"></i> SVM Optimization</h4>
-                    <p>SVM solves a constrained optimization problem to find the maximum margin hyperplane.</p>
-                    <ol class="algorithm-list">
-                        <li>Map data to feature space (via kernel)</li>
-                        <li>Find hyperplane maximizing margin</li>
-                        <li>Identify support vectors (on margin boundary)</li>
-                        <li>Classify new points by which side they fall on</li>
-                    </ol>
-                    <h4>Kernel Trick</h4>
-                    <p>Kernels compute inner products in high-dimensional space without explicit transformation.</p>
-                    <ul class="algorithm-list">
-                        <li><strong>Linear:</strong> <code>K(x,y) = x·y</code></li>
-                        <li><strong>RBF:</strong> <code>K(x,y) = exp(−γ||x−y||²)</code></li>
-                        <li><strong>Polynomial:</strong> <code>K(x,y) = (x·y + 1)ᵈ</code></li>
+                    <h4>The problem</h4>
+                    <p>Find w and b that minimise ½‖w‖² + C Σ ξᵢ, with yᵢ(w·xᵢ + b) ≥ 1 − ξᵢ and ξᵢ ≥ 0. The margin is 2/‖w‖ wide; ξᵢ is how far point i is inside it.</p>
+                    <h4>The dual, and kernels</h4>
+                    <p>The solution is w = Σ αᵢ yᵢ xᵢ, with 0 ≤ αᵢ ≤ C. Points with αᵢ &gt; 0 are the support vectors. Classifying needs only dot products, so a kernel K can replace them:</p>
+                    <ul class="formula-list">
+                        <li><strong>Linear</strong>: K(x, z) = x·z</li>
+                        <li><strong>RBF</strong>: K(x, z) = exp(−γ‖x − z‖²)</li>
+                        <li><strong>Polynomial</strong>: K(x, z) = (x·z + 1)ᵈ</li>
                     </ul>
+                    <h4>Training</h4>
+                    <p>This page uses SMO: it repeatedly picks the two αs that most break the optimality conditions and solves for them exactly, until none breaks them by more than a small tolerance. With more than two classes it trains one machine per class against the rest, and the highest score wins.</p>
                 '},
-                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
-                    <h4><i class="fa fa-cogs"></i> Fitted Model</h4>
-                    <div id="svm-fit-panel" class="svm-calc-panel">
-                        <span class="formula-note">Train the SVM to see model parameters.</span>
-                    </div>
-
-                    <h4><i class="fa fa-calculator"></i> Live Classification</h4>
-                    <div id="svm-calc-panel" class="svm-calc-panel">
-                        <span class="formula-note">Hover a point to see the classification breakdown.</span>
-                    </div>
-                '},
-                {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '
-                    <div class="svm-controls-tab">
-                        <div class="option-row" id="gamma-row">
-                            <label>Gamma:</label>
-                            <input type="range" id="gamma-slider" min="-2" max="3" step="0.1" value="1">
-                            <span id="gamma-value" class="range-value">10.00</span>
-                        </div>
-                        <div class="option-row" id="degree-row" style="display:none;">
-                            <label>Degree:</label>
-                            <div class="stepper-control">
-                                <button id="degree-minus" class="btn btn-xs btn-default" title="Decrease Degree">&#8722;</button>
-                                <input type="text" id="degree-value" class="stepper-input" value="3" readonly>
-                                <button id="degree-plus" class="btn btn-xs btn-default" title="Increase Degree">+</button>
-                            </div>
-                        </div>
-                        <div class="svm-checkbox-group">
-                            <label class="checkbox-label"><input type="checkbox" id="show-margin" checked> Show margin</label>
-                            <label class="checkbox-label"><input type="checkbox" id="show-boundary" checked> Show boundary</label>
-                            <label class="checkbox-label"><input type="checkbox" id="show-sv" checked> Highlight SVs</label>
-                        </div>
-                        <span id="playback-step" class="svm-status-text"></span>
-                    </div>
-                '},
-                {id: 'metrics', icon: 'fa-bar-chart', label: 'Metrics', content: '
-                    <table class="table table-condensed svm-metrics-table">
-                        <tbody>
-                            <tr><td><i class="fa fa-database"></i> Points</td><td id="metric-points">0</td></tr>
-                            <tr><td><i class="fa fa-layer-group"></i> Classes</td><td id="metric-classes">2</td></tr>
-                            <tr><td><i class="fa fa-bullseye"></i> Support Vectors</td><td id="metric-sv">-</td></tr>
-                            <tr><td><i class="fa fa-arrows-h"></i> Margin Width</td><td id="metric-margin">-</td></tr>
-                            <tr><td><i class="fa fa-check-circle"></i> Accuracy</td><td id="metric-accuracy">-</td></tr>
-                            <tr><td><i class="fa fa-sliders"></i> Kernel</td><td id="metric-kernel">Linear</td></tr>
-                            <tr><td><i class="fa fa-info-circle"></i> Status</td><td id="metric-status">Add points to begin</td></tr>
-                        </tbody>
-                    </table>
-                '}
+                {id: 'model', icon: 'fa-cogs', label: 'Model', content: '<div id="svm-model" class="svm-side"></div>'},
+                {id: 'point', icon: 'fa-calculator', label: 'Point', content: '<div id="svm-point" class="svm-side"></div>'}
             ]
         ) }}
     </div>

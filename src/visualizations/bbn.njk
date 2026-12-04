@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "bbn.html"
-extraScript: "static/js/bbn.js"
+extraModule: "static/js/bbn.js?v=runtime-1"
 tags: visualization
 cardTitle: "Bayesian Networks"
 cardIcon: fa-diagram-project
@@ -20,115 +20,89 @@ cardOrder: 7
 cardImage: static/img/vis_cards/bbn.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/bbn.css">
+<link rel="stylesheet" href="static/css/bbn.css?v=runtime-1">
 
-<!-- Main Content: Network (2/3) + Side Panel (1/3) -->
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, settings (group: controls),
+   plot, evidence, calc, beliefs. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Network Graph -->
-    <div class="col-md-8">
-        <div class="panel panel-default bbn-panel">
+    <div class="col-md-7">
+        <div class="panel panel-default">
             <div class="panel-heading">
-                <h3 class="panel-title">
-                    <i class="fa fa-diagram-project"></i> Belief Network
-                    <span class="bbn-header-controls pull-right">
-                        <span id="bbn-nodes" class="bbn-node-count">0 nodes</span>
-                        <select id="network-select" class="bbn-network-select">
-                            <option value="alarm" selected>Alarm Network</option>
-                            <option value="student">Student Network</option>
-                            <option value="sprinkler">Rain/Sprinkler</option>
-                        </select>
-                    </span>
-                </h3>
-            </div>
-            <div class="panel-body bbn-panel-body">
-                <div class="bbn-canvas-wrapper">
-                    <canvas id="bbn-canvas" width="700" height="500"></canvas>
-                    <div id="bbn-tooltip" class="bbn-tooltip"></div>
+                <div class="panel-heading-content">
+                    <span class="panel-title-text"><i class="fa fa-diagram-project"></i> Belief network</span>
+                    <span class="viz-badge bn-badge" id="bn-badge"></span>
                 </div>
             </div>
-            <div class="panel-footer bbn-footer">
-                <div class="bbn-footer-row">
-                    <div class="bbn-evidence-section">
-                        <span class="bbn-evidence-label">Evidence:</span>
-                        <div id="evidence-list" class="evidence-list-inline">
-                            <span class="text-muted">None</span>
-                        </div>
+            <div class="bn-toolbar" id="bn-settings"></div>
+            <div class="panel-body canvas-panel-body">
+                <figure id="bn-plot" class="bn-plot">
+                    <div class="bn-canvas-wrap">
+                        <canvas data-fig-canvas tabindex="0" aria-label="The network: each node shows P(value | evidence) as a bar, with its conditional probability table below."></canvas>
+                        <div class="bn-editor" hidden><label for="bn-edit"></label><input id="bn-edit" type="number" min="0" max="1" step="0.01" class="form-control input-sm"></div>
                     </div>
-                    <button id="btn-reset" class="btn btn-sm btn-danger" title="Clear Evidence">
-                        <i class="fa fa-rotate-left"></i>
-                    </button>
-                </div>
+                    <figcaption><span class="bn-readout" role="status"></span> <span class="bn-hint">Tap a value’s name to observe it, a percentage to see its sum, a CPT entry to change it.</span></figcaption>
+                </figure>
             </div>
+            <div class="panel-footer bn-evidence" id="bn-evidence"></div>
+        </div>
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-calculator"></i> How it is computed</h3>
+            </div>
+            <div class="panel-body compact-panel"><div id="bn-calc" class="bn-calc"></div></div>
         </div>
     </div>
 
-    <!-- Side Panel -->
-    <div class="col-md-4">
+    <div class="col-md-5">
+        {% set aboutContent %}
+            <h4>Bayesian networks</h4>
+            <p>A <strong>Bayesian network</strong> describes how variables depend on each other with a directed acyclic graph. Each node stores a <strong>conditional probability table</strong> (CPT): its distribution for every combination of its parents’ values. Together the tables define the full joint: P(x₁, …, xₙ) = Π P(xᵢ | parents(xᵢ)).</p>
+            <ul class="interaction-list">
+                <li><strong>Observe</strong>: tap a value’s name. The bars become P(value | evidence); the black tick is where the bar started (the prior).</li>
+                <li><strong>Ask</strong>: tap a percentage to see the sum that gives it, below the network.</li>
+                <li><strong>Change a table</strong>: tap a CPT entry and type a probability; the rest of its row rescales.</li>
+            </ul>
+        {% endset %}
+
+        {% set tryContent %}
+            <h4>Alarm network</h4>
+            <p>A burglary or an earthquake can set off the alarm; John and Mary may call when it rings.</p>
+            <ol class="bn-try">
+                <li>Observe John Calls = True. How much does P(Burglary) rise?</li>
+                <li>Also observe Mary Calls = True. Then Earthquake = True: Burglary drops again (<em>explaining away</em>).</li>
+                <li>Tap Burglary’s True percentage and read the sum. Why is Mary left out when only John is observed?</li>
+            </ol>
+            <h4>Rain/Sprinkler</h4>
+            <ol class="bn-try">
+                <li>Observe Wet Grass = True: both Rain and Sprinkler rise. Then observe Rain = True: Sprinkler falls.</li>
+                <li>Observe Wet Grass = True, Rain = False and Sprinkler = False. Why is there no answer?</li>
+            </ol>
+            <h4>Student network</h4>
+            <ol class="bn-try">
+                <li>Observe Letter = Strong. What happens to Intelligence? Now SAT = Low.</li>
+                <li>Change P(A | Hard, High) and watch the beliefs move.</li>
+            </ol>
+        {% endset %}
+
+        {% set algorithmContent %}
+            <h4>Inference by enumeration</h4>
+            <p>To find P(Q | e), the page sums the full joint over every value of the variables that are neither the query nor observed, then normalises:</p>
+            <pre class="bn-code">P(Q=q | e) = α Σ_h Π_i P(x_i | parents(x_i))
+            with α = 1 / P(e)</pre>
+            <p>A variable with no observed descendant (and not the query) can be dropped: summing its CPT over its own values gives 1. The worked sum below the network leaves those out.</p>
+            <p>Enumeration takes time exponential in the number of hidden variables. Variable elimination and junction trees reuse partial sums to do better; sampling methods trade exactness for speed.</p>
+        {% endset %}
+
         {{ infoTabs(
             tabs=[
-                {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-<h4>Bayesian Networks</h4>
-<p>A <strong>Bayesian network</strong> is a probabilistic graphical model representing random variables and their conditional dependencies via a directed acyclic graph.</p>
-
-<h5>How to Use</h5>
-<ol>
-    <li><strong>Set Evidence:</strong> Click a value label (left side) to observe that value</li>
-    <li><strong>Query:</strong> Click a percentage (right side) to see how it was calculated</li>
-    <li>Watch posteriors update as you add evidence</li>
-</ol>
-
-<h5>Key Concepts</h5>
-<ul>
-    <li><strong>CPT</strong>: Conditional Probability Table (given values in each node)</li>
-    <li><strong>Evidence</strong>: Observed values (green/red highlighting)</li>
-    <li><strong>Posterior</strong>: P(Query | Evidence) - computed via inference</li>
-</ul>
-                '},
-                {id: 'examples', icon: 'fa-lightbulb', label: 'Try It', content: '
-<h4>Things to Try</h4>
-
-<h5>Alarm Network</h5>
-<p>A burglar or earthquake triggers an alarm, which may cause John and Mary to call.</p>
-<ul>
-    <li>Set John Calls = True. Watch P(Burglary) increase.</li>
-    <li>Also set Mary Calls = True. P(Burglary) increases more!</li>
-    <li>Now set Earthquake = True. P(Burglary) drops (explaining away).</li>
-</ul>
-
-<h5>Rain/Sprinkler</h5>
-<p>Classic "explaining away" example.</p>
-<ul>
-    <li>Set Wet Grass = True. Both P(Rain) and P(Sprinkler) increase.</li>
-    <li>Now set Rain = True. P(Sprinkler) decreases!</li>
-</ul>
-                '}
+                {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: aboutContent},
+                {id: 'beliefs', icon: 'fa-table', label: 'Beliefs', content: '<p class="bn-note">Every variable’s prior and its probability given the evidence.</p><div id="bn-beliefs"></div>'},
+                {id: 'try', icon: 'fa-lightbulb', label: 'Try it', content: tryContent},
+                {id: 'algorithm', icon: 'fa-code', label: 'Algorithm', content: algorithmContent}
             ]
         ) }}
-    </div>
-</div>
-
-<!-- Calculation Panel (Full Width Below) -->
-<div class="row">
-    <div class="col-md-12">
-        <div class="panel panel-default bbn-calc-panel" id="calc-panel">
-            <div class="panel-heading">
-                <h3 class="panel-title">
-                    <i class="fa fa-calculator"></i> <span id="calc-title">Inference Calculation</span>
-                </h3>
-            </div>
-            <div class="panel-body">
-                <div id="no-calc-selected" class="calc-placeholder">
-                    <i class="fa fa-mouse-pointer"></i>
-                    Click a <strong>percentage value</strong> in any node to see how that posterior probability is computed
-                </div>
-                <div id="calc-content" style="display: none;">
-                    <!-- Calculation visualization will be inserted here -->
-                </div>
-            </div>
-        </div>
     </div>
 </div>

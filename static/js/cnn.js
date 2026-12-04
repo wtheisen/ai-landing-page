@@ -1,911 +1,366 @@
 /**
- * CNN (Convolutional Neural Network) Visualizer
+ * CNN visualizer, on the viz runtime (see VIZ_RUNTIME.md). The convolution, ReLU, pooling and the state are in
+ * cnn-model.js.
  *
- * Interactive visualization of convolution operations: filter sliding over
- * grayscale input images, feature map generation, editable kernels,
- * stride/padding controls, and max/average pooling demonstrations.
+ * Parts: badge, pipe (figure: input ⊛ kernel → feature map → ReLU → pool), calc (the picked cell's arithmetic),
+ * play (slide the kernel one position at a time), kernel (presets and the editable weights), settings (group
+ * controls = play + kernel + settings), sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
  */
-(function() {
-    'use strict';
+import { defineViz, fitCanvas } from './lib/viz-runtime.js';
+import { N, IMAGES, IMAGE_ORDER, KERNELS, KERNEL_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState,
+         normalizeState, derive, sizeText, padOf, receptive } from './cnn-model.js';
 
-    // ============================================
-    // Constants
-    // ============================================
-    const INPUT_SIZE = 8;         // 8x8 input grid
-    const CANVAS_SIZE = 280;      // logical canvas pixels
-    const POOL_CANVAS_SIZE = 140; // pooling canvas pixels
-    const POOL_WINDOW = 2;        // 2x2 pooling
+const col = (name, a) => window.EAIColor(name, a);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const readonly = () => document.documentElement.hasAttribute('data-readonly');
+const mono = () => getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim() || 'monospace';
+const num = v => { const t = Math.abs(v) < 0.005 ? '0' : Number.isInteger(v) ? String(v) : Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2).replace(/0$/, ''); return t.replace('-', '−'); };
+const short = v => { const t = num(v); return t.replace(/^0\./, '.').replace(/^−0\./, '−.'); };
+const poolName = { max: 'Max pool', avg: 'Average pool' };
 
-    // ============================================
-    // Filter Presets
-    // ============================================
-    const PRESETS_3x3 = {
-        'identity':  [[0, 0, 0], [0, 1, 0], [0, 0, 0]],
-        'edge-h':    [[-1,-1,-1], [0, 0, 0], [1, 1, 1]],
-        'edge-v':    [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]],
-        'sharpen':   [[0,-1, 0], [-1, 5,-1], [0,-1, 0]],
-        'blur':      [[1, 1, 1], [1, 1, 1], [1, 1, 1]],
-        'emboss':    [[-2,-1, 0], [-1, 1, 1], [0, 1, 2]]
+// ---- layout of the pipeline ----
+
+const G = 1.7;   // gap between grids, in cells
+let geo = null;
+
+function plan(s, d, width) {
+    const P = d.sizes.padded, k = s.ksize, C = d.conv, pooled = d.pooled ? d.pooled.length : 0;
+    const row2 = s.relu || pooled > 0;
+    const cs = clamp((width - 16) / (P + k + C + 2 * G), 8, 46);
+    const top = 34, rowGap = 46;
+    const h1 = Math.max(P, k, C) * cs, h2 = row2 ? (s.relu ? C : pooled) * cs : 0;
+    const height = top + h1 + (row2 ? rowGap + h2 : 0) + 14;
+    const used = (P + k + C + 2 * G) * cs, x0 = (width - used) / 2;
+    const inX = x0, kX = inX + (P + G) * cs, fX = kX + (k + G) * cs;
+    const grids = {
+        in: { x: inX, y: top + (h1 - P * cs) / 2, n: P },
+        k: { x: kX, y: top + (h1 - k * cs) / 2, n: k },
+        conv: { x: fX, y: top + (h1 - C * cs) / 2, n: C },
     };
+    const y2 = top + h1 + rowGap;
+    if (s.relu) grids.relu = { x: fX, y: y2, n: C };
+    // the second row runs right to left: ReLU under the feature map, the pool to its left
+    if (pooled) grids.pool = s.relu ? { x: fX - (pooled + G) * cs, y: y2 + (C - pooled) * cs / 2, n: pooled } : { x: fX, y: y2, n: pooled };
+    return { cs, grids, height, row2 };
+}
 
-    const PRESETS_5x5 = {
-        'identity':  [[0,0,0,0,0],[0,0,0,0,0],[0,0,1,0,0],[0,0,0,0,0],[0,0,0,0,0]],
-        'edge-h':    [[-1,-1,-1,-1,-1],[-1,-1,-1,-1,-1],[0,0,0,0,0],[1,1,1,1,1],[1,1,1,1,1]],
-        'edge-v':    [[-1,-1,0,1,1],[-1,-1,0,1,1],[-1,-1,0,1,1],[-1,-1,0,1,1],[-1,-1,0,1,1]],
-        'sharpen':   [[0,0,-1,0,0],[0,-1,-2,-1,0],[-1,-2,17,-2,-1],[0,-1,-2,-1,0],[0,0,-1,0,0]],
-        'blur':      [[1,1,1,1,1],[1,1,1,1,1],[1,1,1,1,1],[1,1,1,1,1],[1,1,1,1,1]],
-        'emboss':    [[-2,-2,-1,0,0],[-2,-1,0,1,0],[-1,0,1,1,1],[0,0,1,2,1],[0,0,1,1,2]]
-    };
+const cellAt = (g, r, c) => ({ x: g.x + c * geo.cs, y: g.y + r * geo.cs, w: geo.cs, h: geo.cs });
 
-    // ============================================
-    // Input Image Generators
-    // ============================================
-    function generateImage(type, size) {
-        const img = [];
-        for (let r = 0; r < size; r++) {
-            img[r] = [];
-            for (let c = 0; c < size; c++) {
-                let v = 0;
-                switch (type) {
-                    case 'checkerboard':
-                        v = ((r + c) % 2 === 0) ? 220 : 40;
-                        break;
-                    case 'diagonal':
-                        v = (r === c || r === c + 1 || r === c - 1) ? 255 : 30;
-                        break;
-                    case 'cross':
-                        v = (r === Math.floor(size / 2) || c === Math.floor(size / 2)) ? 240 : 20;
-                        break;
-                    case 'random':
-                        v = Math.floor(Math.random() * 256);
-                        break;
-                    case 'gradient':
-                        v = Math.round((c / (size - 1)) * 255);
-                        break;
-                    default:
-                        v = 128;
-                }
-                img[r][c] = v;
-            }
-        }
-        return img;
+function hit(canvas, e) {
+    if (!geo) return null;
+    const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    for (const [name, g] of Object.entries(geo.grids)) {
+        const c = Math.floor((x - g.x) / geo.cs), r = Math.floor((y - g.y) / geo.cs);
+        if (r >= 0 && c >= 0 && r < g.n && c < g.n) return [name, r, c];
     }
+    return null;
+}
 
-    // ============================================
-    // Convolution Engine
-    // ============================================
-    function computeOutputSize(inputSize, kernelSize, stride, padding) {
-        const padAmount = (padding === 'same') ? Math.floor(kernelSize / 2) : 0;
-        return Math.floor((inputSize - kernelSize + 2 * padAmount) / stride) + 1;
+/** The focused position, as [stage, r, c] with stage conv or pool (a relu cell is the same position as conv). */
+function asAt(h) { return !h ? null : h[0] === 'relu' ? ['conv', h[1], h[2]] : h[0] === 'conv' || h[0] === 'pool' ? h : null; }
+
+// ---- drawing ----
+
+function gridLabel(ctx, g, text, sub, W, right = W) {
+    const M = mono();
+    ctx.font = `600 12px ${M}`; const w = ctx.measureText(text).width;
+    ctx.font = `11px ${M}`; const ws = sub ? ctx.measureText(sub).width + 6 : 0;
+    let x = Math.max(2, Math.min(g.x, right - w - ws - 4));   // keep a narrow grid's label inside the canvas
+    if (x + w + ws > right && sub) { sub = null; x = Math.max(2, Math.min(g.x, right - w - 4)); }   // no room: drop the size
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = col('ink'); ctx.font = `600 12px ${M}`; ctx.fillText(text, x, g.y - 8);
+    if (sub) { ctx.font = `11px ${M}`; ctx.fillStyle = col('muted'); ctx.fillText(sub, x + w + 6, g.y - 8); }
+}
+
+function drawGrid(ctx, g, value, fillOf, opts = {}) {
+    const cs = geo.cs, M = mono(), text = cs >= 20;
+    ctx.font = `${clamp(cs * 0.34, 8, 12)}px ${M}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let r = 0; r < g.n; r++) for (let c = 0; c < g.n; c++) {
+        const R = cellAt(g, r, c), v = value(r, c), dim = opts.dim && opts.dim(r, c), padCell = opts.pad && opts.pad(r, c);
+        ctx.globalAlpha = dim ? 0.22 : 1;
+        ctx.fillStyle = col('surface'); ctx.fillRect(R.x, R.y, R.w, R.h);
+        if (!padCell) { ctx.fillStyle = fillOf(v); ctx.fillRect(R.x, R.y, R.w, R.h); }
+        ctx.strokeStyle = col('grid'); ctx.lineWidth = 1; ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
+        if (padCell) { ctx.setLineDash([2, 2]); ctx.strokeStyle = col('axis'); ctx.strokeRect(R.x + 2.5, R.y + 2.5, R.w - 5, R.h - 5); ctx.setLineDash([]); }
+        if (text && !dim) { ctx.fillStyle = opts.ink ? opts.ink(v) : col('ink'); ctx.fillText(padCell ? '0' : short(v), R.x + R.w / 2, R.y + R.h / 2 + 0.5); }
     }
+    ctx.globalAlpha = 1;
+}
 
-    function padImage(image, padAmount) {
-        if (padAmount === 0) return image;
-        const h = image.length;
-        const w = image[0].length;
-        const newH = h + 2 * padAmount;
-        const newW = w + 2 * padAmount;
-        const padded = [];
-        for (let r = 0; r < newH; r++) {
-            padded[r] = [];
-            for (let c = 0; c < newW; c++) {
-                const sr = r - padAmount;
-                const sc = c - padAmount;
-                if (sr >= 0 && sr < h && sc >= 0 && sc < w) {
-                    padded[r][c] = image[sr][sc];
-                } else {
-                    padded[r][c] = 0;
-                }
+function box(ctx, g, r, c, size, colour, width = 2.5, dash = null, fillA = 0) {
+    const R = cellAt(g, r, c), w = size * geo.cs;
+    if (fillA) { ctx.fillStyle = col(colour, fillA); ctx.fillRect(R.x, R.y, w, w); }
+    ctx.strokeStyle = col(colour); ctx.lineWidth = width; if (dash) ctx.setLineDash(dash);
+    ctx.strokeRect(R.x, R.y, w, w); ctx.setLineDash([]);
+}
+
+function arrow(ctx, x1, y1, x2, y2) {
+    ctx.strokeStyle = col('axis'); ctx.fillStyle = col('axis'); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const a = Math.atan2(y2 - y1, x2 - x1), h = 7;
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - h * Math.cos(a - 0.4), y2 - h * Math.sin(a - 0.4)); ctx.lineTo(x2 - h * Math.cos(a + 0.4), y2 - h * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill();
+}
+
+function renderPipe(el, s, d, viz) {
+    const canvas = el.querySelector('canvas');
+    if (!canvas.dataset.bound) {
+        canvas.dataset.bound = '1';
+        canvas.addEventListener('pointermove', e => {
+            const h = hit(canvas, e), cur = viz.ui.hover;
+            canvas.style.cursor = h && h[0] !== 'k' && !readonly() ? 'pointer' : '';
+            if (String(h) !== String(cur)) viz.setUI({ hover: h });
+        });
+        canvas.addEventListener('pointerleave', () => viz.setUI({ hover: null }));
+        canvas.addEventListener('pointerdown', e => {
+            if (readonly() || e.button !== 0) return;
+            const h = hit(canvas, e), st = viz.state;
+            if (!h || h[0] === 'k') return;
+            stop(viz);
+            if (h[0] === 'in') {   // paint: toggle a real (unpadded) pixel between 0 and 1
+                const p = padOf(st), r = h[1] - p, c = h[2] - p;
+                if (r < 0 || c < 0 || r >= N || c >= N) return;
+                const px = viz.derived().img.flat();
+                px[r * N + c] = px[r * N + c] >= 0.5 ? 0 : 1;
+                return viz.set({ pixels: px });
             }
-        }
-        return padded;
-    }
-
-    function convolve(image, kernel, stride, padding) {
-        const kSize = kernel.length;
-        const padAmount = (padding === 'same') ? Math.floor(kSize / 2) : 0;
-        const paddedImg = padImage(image, padAmount);
-        const outSize = computeOutputSize(image.length, kSize, stride, padding);
-        const output = [];
-
-        for (let i = 0; i < outSize; i++) {
-            output[i] = [];
-            for (let j = 0; j < outSize; j++) {
-                let sum = 0;
-                for (let m = 0; m < kSize; m++) {
-                    for (let n = 0; n < kSize; n++) {
-                        sum += paddedImg[i * stride + m][j * stride + n] * kernel[m][n];
-                    }
-                }
-                output[i][j] = sum;
-            }
-        }
-        return output;
-    }
-
-    function computeConvolutionAtPosition(paddedImg, kernel, stride, outRow, outCol) {
-        const kSize = kernel.length;
-        let sum = 0;
-        const terms = [];
-        for (let m = 0; m < kSize; m++) {
-            for (let n = 0; n < kSize; n++) {
-                const iv = paddedImg[outRow * stride + m][outCol * stride + n];
-                const kv = kernel[m][n];
-                terms.push({ inputVal: iv, kernelVal: kv, product: iv * kv });
-                sum += iv * kv;
-            }
-        }
-        return { sum, terms };
-    }
-
-    // ============================================
-    // Pooling
-    // ============================================
-    function maxPool(featureMap, poolSize) {
-        const inSize = featureMap.length;
-        const outSize = Math.floor(inSize / poolSize);
-        const result = [];
-        for (let i = 0; i < outSize; i++) {
-            result[i] = [];
-            for (let j = 0; j < outSize; j++) {
-                let maxVal = -Infinity;
-                for (let m = 0; m < poolSize; m++) {
-                    for (let n = 0; n < poolSize; n++) {
-                        const val = featureMap[i * poolSize + m][j * poolSize + n];
-                        if (val > maxVal) maxVal = val;
-                    }
-                }
-                result[i][j] = maxVal;
-            }
-        }
-        return result;
-    }
-
-    function avgPool(featureMap, poolSize) {
-        const inSize = featureMap.length;
-        const outSize = Math.floor(inSize / poolSize);
-        const result = [];
-        for (let i = 0; i < outSize; i++) {
-            result[i] = [];
-            for (let j = 0; j < outSize; j++) {
-                let sum = 0;
-                for (let m = 0; m < poolSize; m++) {
-                    for (let n = 0; n < poolSize; n++) {
-                        sum += featureMap[i * poolSize + m][j * poolSize + n];
-                    }
-                }
-                result[i][j] = sum / (poolSize * poolSize);
-            }
-        }
-        return result;
-    }
-
-    // ============================================
-    // Color Helpers
-    // ============================================
-    function getColors() {
-        const isDark = VizLib.ThemeManager.isDarkTheme();
-        return {
-            bg:              isDark ? EAIColor('canvas', 'dark') : EAIColor('surface', 'light'),
-            cellBorder:      isDark ? EAIColor('grid', 'dark') : EAIColor('axis', 'light'),
-            text:            isDark ? EAIColor('ink-soft', 'dark') : EAIColor('ink-soft', 'light'),
-            textMuted:       isDark ? EAIColor('muted', 'dark') : EAIColor('axis', 'light'),
-            highlight:       isDark ? EAIColor('gold-strong', 0.45, 'dark') : EAIColor('gold', 0.45),
-            highlightBorder: isDark ? EAIColor('gold-strong', 'dark') : EAIColor('gold-strong', 'light'),
-            positiveMax:     isDark ? EAIColor('blue', 'dark') : EAIColor('blue', 'light'),
-            negativeMax:     isDark ? EAIColor('red', 'dark') : EAIColor('red', 'light'),
-            zeroColor:       isDark ? EAIColor('surface', 'dark') : EAIColor('surface', 'light'),
-            poolMax:         isDark ? EAIColor('blue', 'dark') : EAIColor('blue', 'light'),
-            poolAvg:         isDark ? EAIColor('green', 'dark') : EAIColor('green', 'light')
-        };
-    }
-
-    /**
-     * Map a grayscale value (0-255) to a fill color
-     */
-    function grayscaleColor(value, isDark) {
-        const v = Math.max(0, Math.min(255, Math.round(value)));
-        if (isDark) {
-            // In dark theme, map 0->dark bg, 255->light fg
-            const lo = 29;  // #1d2021 approx
-            const hi = 235; // #ebdbb2 approx
-            const mapped = lo + (v / 255) * (hi - lo);
-            const m = Math.round(mapped);
-            return `rgb(${m},${m},${m})`;
-        }
-        return `rgb(${v},${v},${v})`;
-    }
-
-    /**
-     * Diverging color for feature map values: negative=red, zero=white/bg, positive=blue
-     */
-    function divergingColor(value, minVal, maxVal, colors) {
-        const absMax = Math.max(Math.abs(minVal), Math.abs(maxVal), 1);
-        const t = value / absMax; // -1 to 1
-
-        // Parse hex colors
-        function hexToRGB(hex) {
-            return {
-                r: parseInt(hex.slice(1, 3), 16),
-                g: parseInt(hex.slice(3, 5), 16),
-                b: parseInt(hex.slice(5, 7), 16)
-            };
-        }
-
-        const neg = hexToRGB(colors.negativeMax);
-        const zero = hexToRGB(colors.zeroColor);
-        const pos = hexToRGB(colors.positiveMax);
-
-        let r, g, b;
-        if (t < 0) {
-            const s = -t; // 0 to 1
-            r = Math.round(zero.r + (neg.r - zero.r) * s);
-            g = Math.round(zero.g + (neg.g - zero.g) * s);
-            b = Math.round(zero.b + (neg.b - zero.b) * s);
-        } else {
-            const s = t;
-            r = Math.round(zero.r + (pos.r - zero.r) * s);
-            g = Math.round(zero.g + (pos.g - zero.g) * s);
-            b = Math.round(zero.b + (pos.b - zero.b) * s);
-        }
-        return `rgb(${r},${g},${b})`;
-    }
-
-    // ============================================
-    // Rendering Helpers
-    // ============================================
-    function drawGridValues(ctx, grid, canvasW, canvasH, colorFn, colors, highlightRect) {
-        const rows = grid.length;
-        const cols = grid[0].length;
-        const cellW = canvasW / cols;
-        const cellH = canvasH / rows;
-
-        for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-                const x = c * cellW;
-                const y = r * cellH;
-
-                // Fill cell
-                ctx.fillStyle = colorFn(grid[r][c]);
-                ctx.fillRect(x, y, cellW, cellH);
-
-                // Cell border
-                ctx.strokeStyle = colors.cellBorder;
-                ctx.lineWidth = 0.5;
-                ctx.strokeRect(x, y, cellW, cellH);
-
-                // Value text
-                const val = grid[r][c];
-                const displayVal = Number.isInteger(val) ? val.toString() : val.toFixed(1);
-                ctx.fillStyle = (val > 128 && !VizLib.ThemeManager.isDarkTheme()) ||
-                                (val < 128 && VizLib.ThemeManager.isDarkTheme())
-                                ? EAIColor('ink-soft') : EAIColor('sunken');
-                ctx.font = `${Math.max(9, Math.min(13, cellW * 0.35))}px ${getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim() || 'monospace'}`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(displayVal, x + cellW / 2, y + cellH / 2);
-            }
-        }
-
-        // Highlight rectangle (filter window)
-        if (highlightRect) {
-            const hx = highlightRect.col * cellW;
-            const hy = highlightRect.row * cellH;
-            const hw = highlightRect.size * cellW;
-            const hh = highlightRect.size * cellH;
-            ctx.fillStyle = colors.highlight;
-            ctx.fillRect(hx, hy, hw, hh);
-            ctx.strokeStyle = colors.highlightBorder;
-            ctx.lineWidth = 2.5;
-            ctx.strokeRect(hx, hy, hw, hh);
-        }
-    }
-
-    function drawFeatureMap(ctx, grid, canvasW, canvasH, colors, highlightPos) {
-        if (!grid || grid.length === 0) return;
-        const rows = grid.length;
-        const cols = grid[0].length;
-        const cellW = canvasW / cols;
-        const cellH = canvasH / rows;
-
-        // Find min/max
-        let minVal = Infinity, maxVal = -Infinity;
-        for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-                if (grid[r][c] < minVal) minVal = grid[r][c];
-                if (grid[r][c] > maxVal) maxVal = grid[r][c];
-            }
-        }
-
-        for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-                const x = c * cellW;
-                const y = r * cellH;
-
-                ctx.fillStyle = divergingColor(grid[r][c], minVal, maxVal, colors);
-                ctx.fillRect(x, y, cellW, cellH);
-
-                ctx.strokeStyle = colors.cellBorder;
-                ctx.lineWidth = 0.5;
-                ctx.strokeRect(x, y, cellW, cellH);
-
-                // Value text
-                const val = grid[r][c];
-                const displayVal = Number.isInteger(val) ? val.toString() : val.toFixed(0);
-                // Determine text brightness from cell luminance
-                const absMax = Math.max(Math.abs(minVal), Math.abs(maxVal), 1);
-                const intensity = Math.abs(val / absMax);
-                ctx.fillStyle = intensity > 0.45 ? EAIColor('surface') : colors.text;
-                ctx.font = `${Math.max(9, Math.min(13, cellW * 0.35))}px ${getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim() || 'monospace'}`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(displayVal, x + cellW / 2, y + cellH / 2);
-            }
-        }
-
-        // Highlight current output cell
-        if (highlightPos) {
-            const hx = highlightPos.col * cellW;
-            const hy = highlightPos.row * cellH;
-            ctx.strokeStyle = colors.highlightBorder;
-            ctx.lineWidth = 3;
-            ctx.strokeRect(hx, hy, cellW, cellH);
-        }
-    }
-
-    function drawPoolingMap(ctx, grid, canvasW, canvasH, accentColor, colors) {
-        if (!grid || grid.length === 0) {
-            VizLib.resetCanvasTransform(ctx, ctx._dpr || 1);
-            VizLib.clearCanvas(ctx, canvasW, canvasH, colors.bg);
-            ctx.fillStyle = colors.textMuted;
-            ctx.font = '12px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('Run convolution first', canvasW / 2, canvasH / 2);
-            return;
-        }
-        const rows = grid.length;
-        const cols = grid[0].length;
-        const cellW = canvasW / cols;
-        const cellH = canvasH / rows;
-
-        // Min/max
-        let minVal = Infinity, maxVal = -Infinity;
-        for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-                if (grid[r][c] < minVal) minVal = grid[r][c];
-                if (grid[r][c] > maxVal) maxVal = grid[r][c];
-            }
-        }
-
-        for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-                const x = c * cellW;
-                const y = r * cellH;
-
-                ctx.fillStyle = divergingColor(grid[r][c], minVal, maxVal, colors);
-                ctx.fillRect(x, y, cellW, cellH);
-
-                ctx.strokeStyle = colors.cellBorder;
-                ctx.lineWidth = 0.5;
-                ctx.strokeRect(x, y, cellW, cellH);
-
-                const val = grid[r][c];
-                const displayVal = val.toFixed(0);
-                const absMax = Math.max(Math.abs(minVal), Math.abs(maxVal), 1);
-                const intensity = Math.abs(val / absMax);
-                ctx.fillStyle = intensity > 0.45 ? EAIColor('surface') : colors.text;
-                ctx.font = `${Math.max(8, Math.min(12, cellW * 0.35))}px ${getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim() || 'monospace'}`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(displayVal, x + cellW / 2, y + cellH / 2);
-            }
-        }
-    }
-
-    // ============================================
-    // Main Visualizer
-    // ============================================
-    class CNNVisualizer {
-        constructor() {
-            // Canvases
-            this.inputCanvas = document.getElementById('input-canvas');
-            this.featureCanvas = document.getElementById('feature-canvas');
-            this.maxpoolCanvas = document.getElementById('maxpool-canvas');
-            this.avgpoolCanvas = document.getElementById('avgpool-canvas');
-
-            // Set up HiDPI
-            const inputSetup = VizLib.CanvasUtils.setupHiDPICanvas(this.inputCanvas);
-            this.inputCtx = inputSetup.ctx;
-            this.inputCtx._dpr = inputSetup.dpr;
-            this.inputW = inputSetup.logicalWidth;
-            this.inputH = inputSetup.logicalHeight;
-            this.inputDpr = inputSetup.dpr;
-
-            const featureSetup = VizLib.CanvasUtils.setupHiDPICanvas(this.featureCanvas);
-            this.featureCtx = featureSetup.ctx;
-            this.featureCtx._dpr = featureSetup.dpr;
-            this.featureW = featureSetup.logicalWidth;
-            this.featureH = featureSetup.logicalHeight;
-            this.featureDpr = featureSetup.dpr;
-
-            const maxpoolSetup = VizLib.CanvasUtils.setupHiDPICanvas(this.maxpoolCanvas);
-            this.maxpoolCtx = maxpoolSetup.ctx;
-            this.maxpoolCtx._dpr = maxpoolSetup.dpr;
-            this.maxpoolW = maxpoolSetup.logicalWidth;
-            this.maxpoolH = maxpoolSetup.logicalHeight;
-            this.maxpoolDpr = maxpoolSetup.dpr;
-
-            const avgpoolSetup = VizLib.CanvasUtils.setupHiDPICanvas(this.avgpoolCanvas);
-            this.avgpoolCtx = avgpoolSetup.ctx;
-            this.avgpoolCtx._dpr = avgpoolSetup.dpr;
-            this.avgpoolW = avgpoolSetup.logicalWidth;
-            this.avgpoolH = avgpoolSetup.logicalHeight;
-            this.avgpoolDpr = avgpoolSetup.dpr;
-
-            // State
-            this.inputImage = generateImage('checkerboard', INPUT_SIZE);
-            this.filterSize = 3;
-            this.stride = 1;
-            this.padding = 'none';
-            this.kernel = this._copyKernel(PRESETS_3x3['identity']);
-            this.featureMap = null;
-            this.maxPoolMap = null;
-            this.avgPoolMap = null;
-            this.currentPreset = 'identity';
-
-            // Animation state
-            this.animating = false;
-            this.animTimer = null;
-            this.currentPos = { row: -1, col: -1 }; // -1 means not started
-            this.speed = 5;
-            this.partialFeatureMap = null; // progressively built during animation
-
-            this._buildKernelGrid();
-            this._bindControls();
-            this._bindThemeChange();
-            this._computeAll();
-            this._renderAll();
-        }
-
-        // ---- Kernel Grid UI ----
-        _buildKernelGrid() {
-            const grid = document.getElementById('kernel-grid');
-            grid.innerHTML = '';
-            grid.className = 'cnn-kernel-grid size-' + this.filterSize;
-
-            for (let m = 0; m < this.filterSize; m++) {
-                for (let n = 0; n < this.filterSize; n++) {
-                    const inp = document.createElement('input');
-                    inp.type = 'number';
-                    inp.className = 'cnn-kernel-input';
-                    inp.step = '0.5';
-                    inp.value = this.kernel[m][n];
-                    inp.dataset.row = m;
-                    inp.dataset.col = n;
-                    inp.addEventListener('change', () => {
-                        this.kernel[m][n] = parseFloat(inp.value) || 0;
-                        this._setActivePreset('custom');
-                        this._computeAll();
-                        this._renderAll();
-                    });
-                    grid.appendChild(inp);
-                }
-            }
-        }
-
-        _updateKernelGridValues() {
-            const inputs = document.querySelectorAll('#kernel-grid .cnn-kernel-input');
-            let idx = 0;
-            for (let m = 0; m < this.filterSize; m++) {
-                for (let n = 0; n < this.filterSize; n++) {
-                    if (inputs[idx]) {
-                        inputs[idx].value = this.kernel[m][n];
-                    }
-                    idx++;
-                }
-            }
-        }
-
-        _setActivePreset(name) {
-            this.currentPreset = name;
-            document.querySelectorAll('#preset-buttons .btn').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.preset === name);
-            });
-        }
-
-        // ---- Controls ----
-        _bindControls() {
-            // Preset buttons
-            document.querySelectorAll('#preset-buttons .btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const preset = btn.dataset.preset;
-                    if (preset === 'custom') {
-                        this._setActivePreset('custom');
-                        return;
-                    }
-                    const presets = (this.filterSize === 3) ? PRESETS_3x3 : PRESETS_5x5;
-                    if (presets[preset]) {
-                        this.kernel = this._copyKernel(presets[preset]);
-                        this._setActivePreset(preset);
-                        this._updateKernelGridValues();
-                        this._stopAnimation();
-                        this._computeAll();
-                        this._renderAll();
-                    }
-                });
-            });
-
-            // Input image select
-            document.getElementById('input-select').addEventListener('change', (e) => {
-                this.inputImage = generateImage(e.target.value, INPUT_SIZE);
-                this._stopAnimation();
-                this._computeAll();
-                this._renderAll();
-            });
-
-            // Filter size
-            document.getElementById('filter-size-select').addEventListener('change', (e) => {
-                this.filterSize = parseInt(e.target.value);
-                const presets = (this.filterSize === 3) ? PRESETS_3x3 : PRESETS_5x5;
-                const presetName = (presets[this.currentPreset]) ? this.currentPreset : 'identity';
-                this.kernel = this._copyKernel(presets[presetName]);
-                this._setActivePreset(presetName);
-                this._buildKernelGrid();
-                this._stopAnimation();
-                this._computeAll();
-                this._renderAll();
-            });
-
-            // Stride
-            document.getElementById('stride-select').addEventListener('change', (e) => {
-                this.stride = parseInt(e.target.value);
-                this._stopAnimation();
-                this._computeAll();
-                this._renderAll();
-            });
-
-            // Padding
-            document.getElementById('padding-select').addEventListener('change', (e) => {
-                this.padding = e.target.value;
-                this._stopAnimation();
-                this._computeAll();
-                this._renderAll();
-            });
-
-            // Animate button
-            document.getElementById('btn-animate').addEventListener('click', () => {
-                if (this.animating) {
-                    this._stopAnimation();
-                } else {
-                    this._startAnimation();
-                }
-            });
-
-            // Step button
-            document.getElementById('btn-step').addEventListener('click', () => {
-                this._stopAnimation();
-                this._stepForward();
-            });
-
-            // Reset button
-            document.getElementById('btn-reset').addEventListener('click', () => {
-                this._stopAnimation();
-                this.currentPos = { row: -1, col: -1 };
-                this.partialFeatureMap = null;
-                this._computeAll();
-                this._renderAll();
-                this._updateComputationDisplay(null);
-                this._updateStatus('Ready');
-            });
-
-            // Speed slider
-            const speedSlider = document.getElementById('speed-slider');
-            const speedValue = document.getElementById('speed-value');
-            speedSlider.addEventListener('input', (e) => {
-                this.speed = parseInt(e.target.value);
-                speedValue.textContent = this.speed;
-                // If animating, restart with new speed
-                if (this.animating) {
-                    this._stopAnimation();
-                    this._startAnimation();
-                }
-            });
-        }
-
-        _bindThemeChange() {
-            VizLib.ThemeManager.onThemeChange(() => this._renderAll());
-        }
-
-        // ---- Computation ----
-        _computeAll() {
-            this.featureMap = convolve(this.inputImage, this.kernel, this.stride, this.padding);
-            // Pooling on the full feature map
-            if (this.featureMap.length >= POOL_WINDOW) {
-                this.maxPoolMap = maxPool(this.featureMap, POOL_WINDOW);
-                this.avgPoolMap = avgPool(this.featureMap, POOL_WINDOW);
-            } else {
-                this.maxPoolMap = null;
-                this.avgPoolMap = null;
-            }
-            this._updateMetrics();
-        }
-
-        _updateMetrics() {
-            const outSize = this.featureMap ? this.featureMap.length : 0;
-            document.getElementById('metric-input-size').textContent = `${INPUT_SIZE} x ${INPUT_SIZE}`;
-            document.getElementById('metric-filter-size').textContent = `${this.filterSize} x ${this.filterSize}`;
-            document.getElementById('metric-output-size').textContent = `${outSize} x ${outSize}`;
-            document.getElementById('metric-stride').textContent = this.stride;
-            document.getElementById('metric-padding').textContent = (this.padding === 'same') ? 'Same' : 'None';
-
-            // Update badges
-            document.getElementById('input-badge').innerHTML = `${INPUT_SIZE} &times; ${INPUT_SIZE}`;
-            document.getElementById('output-badge').innerHTML = `${outSize} &times; ${outSize}`;
-
-            if (this.featureMap && outSize > 0) {
-                let minV = Infinity, maxV = -Infinity;
-                for (let r = 0; r < outSize; r++) {
-                    for (let c = 0; c < outSize; c++) {
-                        if (this.featureMap[r][c] < minV) minV = this.featureMap[r][c];
-                        if (this.featureMap[r][c] > maxV) maxV = this.featureMap[r][c];
-                    }
-                }
-                document.getElementById('metric-min-val').textContent = minV.toFixed(1);
-                document.getElementById('metric-max-val').textContent = maxV.toFixed(1);
-            } else {
-                document.getElementById('metric-min-val').textContent = '-';
-                document.getElementById('metric-max-val').textContent = '-';
-            }
-        }
-
-        _updateStatus(text) {
-            document.getElementById('metric-status').textContent = text;
-        }
-
-        // ---- Animation ----
-        _startAnimation() {
-            this.animating = true;
-            const btn = document.getElementById('btn-animate');
-            btn.innerHTML = '<i class="fa fa-pause"></i> Pause';
-            btn.classList.remove('btn-success');
-            btn.classList.add('btn-warning');
-
-            // If no position set, start from beginning
-            if (this.currentPos.row < 0) {
-                this.currentPos = { row: 0, col: 0 };
-                this._initPartialFeatureMap();
-            }
-
-            const outSize = computeOutputSize(INPUT_SIZE, this.filterSize, this.stride, this.padding);
-            const delay = Math.max(50, 600 - this.speed * 55);
-
-            const tick = () => {
-                if (!this.animating) return;
-                this._computeAtCurrentPos();
-                this._renderAll();
-
-                // Advance position
-                let { row, col } = this.currentPos;
-                col++;
-                if (col >= outSize) {
-                    col = 0;
-                    row++;
-                }
-                if (row >= outSize) {
-                    // Done
-                    this._stopAnimation();
-                    this._updateStatus('Complete');
-                    return;
-                }
-                this.currentPos = { row, col };
-                this.animTimer = setTimeout(tick, delay);
-            };
-
-            tick();
-        }
-
-        _stopAnimation() {
-            this.animating = false;
-            if (this.animTimer) {
-                clearTimeout(this.animTimer);
-                this.animTimer = null;
-            }
-            const btn = document.getElementById('btn-animate');
-            btn.innerHTML = '<i class="fa fa-play"></i> Animate';
-            btn.classList.remove('btn-warning');
-            btn.classList.add('btn-success');
-        }
-
-        _stepForward() {
-            const outSize = computeOutputSize(INPUT_SIZE, this.filterSize, this.stride, this.padding);
-            if (outSize === 0) return;
-
-            if (this.currentPos.row < 0) {
-                this.currentPos = { row: 0, col: 0 };
-                this._initPartialFeatureMap();
-            } else {
-                // Advance
-                let { row, col } = this.currentPos;
-                col++;
-                if (col >= outSize) {
-                    col = 0;
-                    row++;
-                }
-                if (row >= outSize) {
-                    this._updateStatus('Complete');
-                    return;
-                }
-                this.currentPos = { row, col };
-            }
-
-            this._computeAtCurrentPos();
-            this._renderAll();
-        }
-
-        _initPartialFeatureMap() {
-            const outSize = computeOutputSize(INPUT_SIZE, this.filterSize, this.stride, this.padding);
-            this.partialFeatureMap = [];
-            for (let r = 0; r < outSize; r++) {
-                this.partialFeatureMap[r] = [];
-                for (let c = 0; c < outSize; c++) {
-                    this.partialFeatureMap[r][c] = null;
-                }
-            }
-        }
-
-        _computeAtCurrentPos() {
-            const { row, col } = this.currentPos;
-            const padAmount = (this.padding === 'same') ? Math.floor(this.filterSize / 2) : 0;
-            const paddedImg = padImage(this.inputImage, padAmount);
-            const result = computeConvolutionAtPosition(paddedImg, this.kernel, this.stride, row, col);
-
-            if (this.partialFeatureMap) {
-                this.partialFeatureMap[row][col] = result.sum;
-            }
-
-            this._updateComputationDisplay(result);
-            const outSize = computeOutputSize(INPUT_SIZE, this.filterSize, this.stride, this.padding);
-            const total = outSize * outSize;
-            const current = row * outSize + col + 1;
-            this._updateStatus(`Position (${row}, ${col}) - ${current}/${total}`);
-        }
-
-        _updateComputationDisplay(result) {
-            const box = document.getElementById('computation-box');
-            if (!result) {
-                box.innerHTML = '<span class="text-muted">Press Animate or Step to begin</span>';
-                return;
-            }
-
-            const { row, col } = this.currentPos;
-            let html = `<strong>Output(${row}, ${col}):</strong>\n`;
-            const terms = result.terms;
-            const parts = [];
-            for (let i = 0; i < terms.length; i++) {
-                const t = terms[i];
-                parts.push(`<span class="comp-multiply">${t.inputVal}*${t.kernelVal}</span>`);
-            }
-            html += parts.join(' + ') + '\n';
-            html += `= <span class="comp-result">${result.sum.toFixed(1)}</span>`;
-            box.innerHTML = html;
-        }
-
-        // ---- Rendering ----
-        _renderAll() {
-            const colors = getColors();
-            const isDark = VizLib.ThemeManager.isDarkTheme();
-
-            // Input canvas
-            VizLib.resetCanvasTransform(this.inputCtx, this.inputDpr);
-            VizLib.clearCanvas(this.inputCtx, this.inputW, this.inputH, colors.bg);
-
-            // Determine highlight rect on input image
-            let inputHighlight = null;
-            if (this.currentPos.row >= 0) {
-                const padAmount = (this.padding === 'same') ? Math.floor(this.filterSize / 2) : 0;
-                const startRow = this.currentPos.row * this.stride - padAmount;
-                const startCol = this.currentPos.col * this.stride - padAmount;
-                inputHighlight = { row: startRow, col: startCol, size: this.filterSize };
-            }
-
-            // If padding is 'same', we need to draw the padded image
-            const padAmount = (this.padding === 'same') ? Math.floor(this.filterSize / 2) : 0;
-            const displayImage = padImage(this.inputImage, padAmount);
-
-            drawGridValues(
-                this.inputCtx, displayImage, this.inputW, this.inputH,
-                (v) => grayscaleColor(v, isDark),
-                colors,
-                inputHighlight ? {
-                    row: inputHighlight.row + padAmount,
-                    col: inputHighlight.col + padAmount,
-                    size: this.filterSize
-                } : null
-            );
-
-            // Feature map canvas
-            VizLib.resetCanvasTransform(this.featureCtx, this.featureDpr);
-            VizLib.clearCanvas(this.featureCtx, this.featureW, this.featureH, colors.bg);
-
-            // Use partial feature map during animation, full otherwise
-            const displayFeatureMap = this.partialFeatureMap || this.featureMap;
-
-            if (displayFeatureMap && displayFeatureMap.length > 0) {
-                // Build a display-ready version (replace null with 0 for rendering)
-                const outSize = displayFeatureMap.length;
-                const renderMap = [];
-                for (let r = 0; r < outSize; r++) {
-                    renderMap[r] = [];
-                    for (let c = 0; c < outSize; c++) {
-                        renderMap[r][c] = (displayFeatureMap[r][c] !== null) ? displayFeatureMap[r][c] : 0;
-                    }
-                }
-
-                const featureHighlight = (this.currentPos.row >= 0) ?
-                    { row: this.currentPos.row, col: this.currentPos.col } : null;
-
-                drawFeatureMap(
-                    this.featureCtx, renderMap, this.featureW, this.featureH,
-                    colors, featureHighlight
-                );
-
-                // Overlay "not yet computed" cells with dimming
-                if (this.partialFeatureMap) {
-                    const cellW = this.featureW / outSize;
-                    const cellH = this.featureH / outSize;
-                    this.featureCtx.fillStyle = isDark ? EAIColor('canvas', 0.6, 'dark') : 'rgba(200,200,200,0.5)';
-                    for (let r = 0; r < outSize; r++) {
-                        for (let c = 0; c < outSize; c++) {
-                            if (this.partialFeatureMap[r][c] === null) {
-                                this.featureCtx.fillRect(c * cellW, r * cellH, cellW, cellH);
-                            }
-                        }
-                    }
-                }
-            } else {
-                this.featureCtx.fillStyle = colors.textMuted;
-                this.featureCtx.font = '14px sans-serif';
-                this.featureCtx.textAlign = 'center';
-                this.featureCtx.textBaseline = 'middle';
-                this.featureCtx.fillText('Feature map will appear here', this.featureW / 2, this.featureH / 2);
-            }
-
-            // Pooling canvases
-            VizLib.resetCanvasTransform(this.maxpoolCtx, this.maxpoolDpr);
-            VizLib.clearCanvas(this.maxpoolCtx, this.maxpoolW, this.maxpoolH, colors.bg);
-            drawPoolingMap(this.maxpoolCtx, this.maxPoolMap, this.maxpoolW, this.maxpoolH, colors.poolMax, colors);
-
-            VizLib.resetCanvasTransform(this.avgpoolCtx, this.avgpoolDpr);
-            VizLib.clearCanvas(this.avgpoolCtx, this.avgpoolW, this.avgpoolH, colors.bg);
-            drawPoolingMap(this.avgpoolCtx, this.avgPoolMap, this.avgpoolW, this.avgpoolH, colors.poolAvg, colors);
-        }
-
-        // ---- Utility ----
-        _copyKernel(k) {
-            return k.map(row => row.slice());
-        }
-    }
-
-    // ============================================
-    // Bootstrap
-    // ============================================
-    function init() {
-        new CNNVisualizer();
-
-        // Wire up info-panel tabs (btn-group variant)
-        const tabButtons = document.querySelectorAll('.info-panel-tabs [data-tab]');
-        tabButtons.forEach(btn => {
-            btn.addEventListener('click', () => {
-                tabButtons.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                const panel = btn.closest('.panel');
-                panel.querySelectorAll('.info-tab-content').forEach(c => c.classList.remove('active'));
-                const target = panel.querySelector('#tab-' + btn.dataset.tab);
-                if (target) target.classList.add('active');
-            });
+            viz.set({ at: asAt(h), sweep: false });
         });
     }
+    const width = canvas.getBoundingClientRect().width || 600;
+    geo = plan(s, d, width);
+    canvas.style.aspectRatio = (width / geo.height).toFixed(4);
+    const { ctx, width: W, height: H } = fitCanvas(canvas);
+    geo = plan(s, d, W);
+    ctx.clearRect(0, 0, W, H);
+    const g = geo.grids, cs = geo.cs, p = d.p;
 
-    window.addEventListener('vizlib-ready', init);
-})();
+    // shared colour scale for the feature map, ReLU and pool, so they compare
+    const big = Math.max(1e-9, ...d.feat.flat().map(Math.abs));
+    const div = v => (v < 0 ? col('blue', 0.1 + 0.75 * Math.min(1, -v / big)) : col('red', 0.1 + 0.75 * Math.min(1, v / big)));
+    const gray = v => col('ink', 0.06 + 0.8 * clamp(v, 0, 1));
+    const inkOn = v => (v > 0.55 ? col('surface') : col('ink'));
+    const wBig = Math.max(1e-9, ...d.K.flat().map(Math.abs));
+
+    // the slide: positions after the current one are not computed yet
+    const sweepAt = s.sweep && s.at && s.at[0] === 'conv' ? s.at[1] * d.conv + s.at[2] : null;
+    const notYet = (r, c) => sweepAt !== null && r * d.conv + c > sweepAt;
+    const poolNotYet = (i, j) => sweepAt !== null && (2 * i + 1) * d.conv + 2 * j + 1 > sweepAt;
+
+    const isPad = (r, c) => r < p || c < p || r >= p + N || c >= p + N;
+    drawGrid(ctx, g.in, (r, c) => d.padded[r][c], gray, { pad: isPad, ink: inkOn });
+    drawGrid(ctx, g.k, (r, c) => d.K[r][c], v => (v < 0 ? col('blue', 0.12 + 0.6 * -v / wBig) : col('red', 0.12 + 0.6 * v / wBig)));
+    drawGrid(ctx, g.conv, (r, c) => d.feat[r][c], div, { dim: notYet });
+    if (g.relu) drawGrid(ctx, g.relu, (r, c) => d.act[r][c], div, { dim: notYet });
+    if (g.pool) drawGrid(ctx, g.pool, (r, c) => d.pooled[r][c], div, { dim: poolNotYet });
+
+    gridLabel(ctx, g.in, 'Input', p ? `${N}×${N}, padded to ${d.sizes.padded}×${d.sizes.padded}` : `${N}×${N}`, W);
+    gridLabel(ctx, g.k, 'Kernel', `${s.ksize}×${s.ksize}`, W);
+    gridLabel(ctx, g.conv, 'Feature map', `${d.conv}×${d.conv}`, W);
+    if (g.relu) gridLabel(ctx, g.relu, 'ReLU', `${d.conv}×${d.conv}`, W);
+    if (g.pool) gridLabel(ctx, g.pool, poolName[s.pool], `${d.pooled.length}×${d.pooled.length}`, W, g.relu ? g.relu.x : W);
+
+    // flow arrows
+    const mid = gg => gg.y + gg.n * cs / 2;
+    arrow(ctx, g.in.x + g.in.n * cs + 4, mid(g.k), g.k.x - 4, mid(g.k));
+    ctx.fillStyle = col('ink'); ctx.font = '600 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText('⊛', (g.in.x + g.in.n * cs + g.k.x) / 2, mid(g.k) - 4);
+    arrow(ctx, g.k.x + g.k.n * cs + 4, mid(g.k), g.conv.x - 4, mid(g.k));
+    ctx.font = `11px ${mono()}`; ctx.fillStyle = col('muted'); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`stride ${s.stride}`, g.k.x, g.k.y + g.k.n * cs + 6);
+    if (p) ctx.fillText(`pad ${p}`, g.k.x, g.k.y + g.k.n * cs + 20);
+    const below = g.conv.y + g.conv.n * cs;
+    if (g.relu) arrow(ctx, g.conv.x + g.conv.n * cs / 2, below + 4, g.relu.x + g.relu.n * cs / 2, g.relu.y - 22);
+    else if (g.pool) arrow(ctx, g.conv.x + g.conv.n * cs / 2, below + 4, g.pool.x + g.pool.n * cs / 2, g.pool.y - 22);
+    if (g.relu && g.pool) arrow(ctx, g.relu.x - 4, mid(g.relu), g.pool.x + g.pool.n * cs + 4, mid(g.relu));
+
+    // the focused position
+    const at = asAt(viz.ui.hover) || s.at;
+    if (at && at[0] === 'conv' && at[1] < d.conv && at[2] < d.conv) {
+        const [, r, c] = at;
+        box(ctx, g.in, r * s.stride, c * s.stride, s.ksize, 'gold-strong', 2.5, null, 0.22);
+        box(ctx, g.k, 0, 0, s.ksize, 'gold-strong', 2);
+        box(ctx, g.conv, r, c, 1, 'ink', 2.5);
+        if (g.relu) box(ctx, g.relu, r, c, 1, 'ink', 2.5);
+        if (g.pool && r >> 1 < g.pool.n && c >> 1 < g.pool.n) box(ctx, g.pool, r >> 1, c >> 1, 1, 'gold-strong', 1.5, [3, 2]);
+        // where the window's numbers go
+        const a = cellAt(g.in, r * s.stride, c * s.stride + s.ksize - 1), b = cellAt(g.conv, r, c);
+        ctx.strokeStyle = col('gold-strong', 0.45); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(a.x + cs, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(a.x + cs, a.y + s.ksize * cs); ctx.lineTo(b.x, b.y + cs); ctx.stroke(); ctx.setLineDash([]);
+    } else if (at && at[0] === 'pool' && g.pool && at[1] < g.pool.n && at[2] < g.pool.n) {
+        const [, i, j] = at, f = receptive(s, i, j);
+        box(ctx, g.in, f.r, f.c, f.size, 'gold-strong', 2, [5, 3], 0.18);
+        box(ctx, g.conv, 2 * i, 2 * j, 2, 'gold-strong', 2, null, 0.15);
+        if (g.relu) box(ctx, g.relu, 2 * i, 2 * j, 2, 'gold-strong', 2.5, null, 0.15);
+        box(ctx, g.pool, i, j, 1, 'ink', 2.5);
+    }
+    const h = viz.ui.hover;
+    if (h && h[0] === 'in' && !readonly()) { const R = cellAt(g.in, h[1], h[2]); ctx.strokeStyle = col('blue'); ctx.lineWidth = 2; ctx.strokeRect(R.x + 1, R.y + 1, R.w - 2, R.h - 2); }
+
+    el.querySelector('figcaption').textContent = readonly() ? '' : 'Hover or click a feature-map, ReLU or pool cell to see where it comes from. Click input pixels to paint them.';
+}
+
+// ---- the arithmetic for the focused cell ----
+
+function renderCalc(el, s, d, viz) {
+    const t = d.detail;
+    if (!t) { el.innerHTML = '<p class="cnn-empty">Click a cell of the feature map or the pool to see its arithmetic.</p>'; return; }
+    if (t.kind === 'conv') {
+        const k = s.ksize, rows = Array.from({ length: k }, (_, m) => t.terms.filter(q => q.m === m));
+        const nz = t.terms.filter(q => q.p !== 0);
+        el.innerHTML = `<div class="cnn-calc-head"><strong>Feature map (${t.r}, ${t.c})</strong> = Σ input × kernel over the ${k}×${k} window at (${t.r * s.stride}, ${t.c * s.stride})${d.p ? ' in the padded input' : ''}</div>`
+            + `<div class="cnn-calc-body"><table class="cnn-products" aria-label="Products of the window and the kernel">${rows.map(row => '<tr>' + row.map(q =>
+                `<td class="${q.p > 0 ? 'cnn-pos' : q.p < 0 ? 'cnn-neg' : ''}"><span>${short(q.x)}×${short(q.w)}</span></td>`).join('') + '</tr>').join('')}</table>`
+            + `<div class="cnn-sum"><code>${nz.length ? nz.map(q => num(q.p)).join(' + ').replace(/\+ −/g, '− ') : '0'}</code><div>= <strong>${num(t.sum)}</strong>`
+            + (s.relu ? ` → ReLU → <strong>${num(t.out)}</strong>${t.sum < 0 ? ' (negative, so 0)' : ''}` : '') + '</div>'
+            + `<div class="cnn-note">${s.kernel === 'custom' ? 'Your own kernel.' : `${KERNELS[s.kernel].label}: ${KERNELS[s.kernel].note}.`}</div></div></div>`;
+    } else {
+        const fn = s.pool === 'avg' ? 'mean' : 'max', f = t.field;
+        el.innerHTML = `<div class="cnn-calc-head"><strong>${poolName[s.pool]} (${t.r}, ${t.c})</strong> = ${fn} of a 2×2 block of the ${s.relu ? 'ReLU output' : 'feature map'}</div>`
+            + `<div class="cnn-calc-body"><div class="cnn-sum"><code>${fn}(${t.values.map(num).join(', ')})</code><div>= <strong>${num(t.out)}</strong></div>`
+            + `<div class="cnn-note">Its receptive field: a ${f.size}×${f.size} patch of the ${d.p ? 'padded ' : ''}input (dashed). One pool cell summarizes more of the image than one feature-map cell (${s.ksize}×${s.ksize}).</div></div></div>`;
+    }
+}
+
+// ---- playback: slide the kernel ----
+
+let timer = 0;
+function stop(viz) { clearTimeout(timer); timer = 0; if (viz.ui.playing) viz.setUI({ playing: false }); }
+function move(viz, delta) {
+    const s = viz.state, d = viz.derived(), n = d.positions;
+    const cur = s.sweep && s.at && s.at[0] === 'conv' ? s.at[1] * d.conv + s.at[2] : -1;
+    const i = clamp(cur + delta, 0, n - 1);
+    viz.set({ at: ['conv', Math.floor(i / d.conv), i % d.conv], sweep: true });
+    return i;
+}
+function play(viz) {
+    if (timer) return stop(viz);
+    const s = viz.state, d = viz.derived();
+    if (!(s.sweep && s.at && s.at[0] === 'conv') || s.at[1] * d.conv + s.at[2] >= d.positions - 1) viz.set({ at: ['conv', 0, 0], sweep: true });
+    viz.setUI({ playing: true });
+    const tick = () => {
+        const i = move(viz, 1);
+        if (i >= viz.derived().positions - 1) return stop(viz);
+        timer = setTimeout(tick, 420);
+    };
+    timer = setTimeout(tick, 420);
+}
+
+function renderPlay(el, s, d, viz) {
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.innerHTML = '<div class="cnn-play"><span class="cnn-play-label">Slide the kernel</span><span class="btn-group btn-group-sm">'
+            + '<button type="button" class="btn btn-default" data-act="prev" title="Previous position"><i class="fa fa-step-backward"></i></button>'
+            + '<button type="button" class="btn btn-primary" data-act="play"></button>'
+            + '<button type="button" class="btn btn-default" data-act="next" title="Next position">Next <i class="fa fa-step-forward"></i></button>'
+            + '<button type="button" class="btn btn-default" data-act="all" title="Show the whole feature map">Show all</button></span>'
+            + '<span class="cnn-pos" role="status"></span></div>';
+        el.addEventListener('click', e => {
+            const a = e.target.closest('[data-act]')?.dataset.act; if (!a || readonly()) return;
+            if (a === 'play') return play(viz);
+            stop(viz);
+            if (a === 'next') move(viz, 1);
+            else if (a === 'prev') move(viz, -1);
+            else viz.set({ sweep: false });
+        });
+    }
+    el.querySelector('[data-act="play"]').innerHTML = viz.ui.playing ? '<i class="fa fa-pause"></i> Pause' : '<i class="fa fa-play"></i> Play';
+    const on = s.sweep && s.at && s.at[0] === 'conv', i = on ? s.at[1] * d.conv + s.at[2] : null;
+    el.querySelector('[data-act="all"]').disabled = !on;
+    el.querySelector('[data-act="prev"]').disabled = !on || i === 0;
+    el.querySelector('.cnn-pos').textContent = on ? `position ${i + 1} of ${d.positions} (row ${s.at[1]}, column ${s.at[2]})` : `${d.positions} positions`;
+}
+
+// ---- the kernel editor ----
+
+function renderKernel(el, s, d, viz) {
+    const key = `${s.ksize}`;
+    if (el.dataset.key !== key) {
+        el.dataset.key = key;
+        el.innerHTML = '<div class="cnn-kernel"><div class="cnn-presets btn-group btn-group-sm" role="radiogroup" aria-label="Kernel">'
+            + KERNEL_ORDER.map(k => `<button type="button" class="btn btn-default" data-k="${k}">${KERNELS[k].label}</button>`).join('')
+            + '<button type="button" class="btn btn-default" data-k="custom" disabled title="Edit a weight to make your own">Custom</button></div>'
+            + `<div class="cnn-weights size-${s.ksize}" role="group" aria-label="Kernel weights">`
+            + Array.from({ length: s.ksize * s.ksize }, (_, i) => `<input type="number" step="0.5" class="form-control input-sm" data-i="${i}" aria-label="Weight row ${Math.floor(i / s.ksize)}, column ${i % s.ksize}">`).join('')
+            + '</div></div>';
+        if (!el.dataset.bound) {
+            el.dataset.bound = '1';
+            el.addEventListener('click', e => {
+                const b = e.target.closest('[data-k]'); if (!b || readonly() || b.dataset.k === 'custom') return;
+                viz.set({ kernel: b.dataset.k, weights: null });
+            });
+            el.addEventListener('change', e => {
+                const inp = e.target.closest('[data-i]'); if (!inp) return;
+                if (readonly()) { inp.value = viz.derived().K.flat()[+inp.dataset.i]; return; }
+                const w = viz.derived().K.flat(); w[+inp.dataset.i] = Number.isFinite(+inp.value) && inp.value !== '' ? +inp.value : 0;
+                viz.set({ kernel: 'custom', weights: w });
+            });
+        }
+    }
+    el.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('active', b.dataset.k === s.kernel));
+    const flat = d.K.flat();
+    el.querySelectorAll('[data-i]').forEach(inp => {
+        const v = flat[+inp.dataset.i], shown = Number.isInteger(v) ? String(v) : String(Math.round(v * 1e4) / 1e4);
+        if (document.activeElement !== inp && inp.value !== shown) inp.value = shown;
+        inp.readOnly = readonly();
+        inp.classList.toggle('cnn-w-pos', v > 0); inp.classList.toggle('cnn-w-neg', v < 0);
+    });
+}
+
+// ---- the Math tab: sizes, parameters, receptive field ----
+
+function renderSizes(el, s, d) {
+    const p = padOf(s), dense = N * N * d.conv * d.conv;
+    el.innerHTML = '<h4><i class="fa fa-arrows-alt"></i> Output size</h4>'
+        + '<div class="math-formula-display"><code>out = ⌊(n − k + 2p) / s⌋ + 1</code></div>'
+        + `<p class="cnn-live"><code>${sizeText(s)}</code></p>`
+        + `<p class="formula-desc">n = ${N} input, k = ${s.ksize} kernel, p = ${p} padding${s.pad === 'same' ? ' (same: ⌊k/2⌋)' : ' (valid: none)'}, s = ${s.stride} stride.`
+        + (s.stride === 2 ? ' Stride 2 skips every other position, so the map is about half as wide.' : '') + '</p>'
+        + (d.pooled ? `<p class="formula-desc">Then 2×2 pooling with stride 2: ⌊${d.conv} / 2⌋ = ${d.pooled.length}.${d.conv % 2 ? ' The last row and column are dropped.' : ''}</p>` : '')
+        + '<h4><i class="fa fa-cubes"></i> Parameters</h4>'
+        + `<table class="table table-condensed cnn-table"><tbody><tr><td>This kernel</td><td>${s.ksize}×${s.ksize} weights + 1 bias = <strong>${d.params}</strong></td></tr>`
+        + `<tr><td>A dense layer, same input and output</td><td>${N * N} × ${d.conv * d.conv} = <strong>${dense.toLocaleString()}</strong> weights</td></tr></tbody></table>`
+        + '<p class="formula-desc">The kernel is shared: the same weights are used at every position. That is why a convolution needs so few, and why it finds a pattern wherever it appears.</p>'
+        + '<h4><i class="fa fa-expand"></i> Receptive field</h4>'
+        + `<p class="formula-desc">One feature-map cell sees ${s.ksize}×${s.ksize} input pixels.`
+        + (d.pooled ? ` One pool cell sees ${receptive(s, 0, 0).size}×${receptive(s, 0, 0).size}: each layer of conv and pooling widens what a cell summarizes.` : '') + '</p>';
+}
+
+function renderBadge(el, s, d) {
+    el.textContent = `${N}×${N} → ${d.conv}×${d.conv}` + (d.pooled ? ` → ${d.pooled.length}×${d.pooled.length}` : '');
+}
+
+// ---- the page ----
+
+const viz = defineViz({
+    id: 'cnn',
+    version: STATE_VERSION,
+    state: STATE_DEFAULTS,
+    ui: { hover: null, playing: false },
+    legacy: LEGACY_PARAMS,
+    migrate: migrateState,
+    normalize: normalizeState,
+    derive,
+    groups: { controls: ['play', 'kernel', 'settings'] },
+    views: {
+        badge: { el: '#cnn-badge', render: renderBadge },
+        pipe: { el: '#cnn-pipe', figure: true, render: renderPipe },
+        calc: { el: '#cnn-calc', render: renderCalc },
+        play: { el: '#cnn-play', render: renderPlay },
+        kernel: { el: '#cnn-kernel', render: renderKernel },
+        settings: {
+            el: '#cnn-settings',
+            controls: [
+                [{ type: 'select', key: 'image', label: 'Input', options: IMAGE_ORDER.map(k => ({ value: k, label: IMAGES[k].label })), patch: v => ({ image: v, pixels: null }) },
+                 { type: 'button', label: 'Clear', icon: 'fa-eraser', title: 'A blank input to paint on', onClick: v => v.set({ pixels: Array(N * N).fill(0) }) }],
+                [{ type: 'segmented', key: 'ksize', label: 'Kernel', options: [{ value: 3, label: '3×3' }, { value: 5, label: '5×5' }], patch: v => ({ ksize: +v, sweep: false }) },
+                 { type: 'segmented', key: 'stride', label: 'Stride', options: [{ value: 1, label: '1' }, { value: 2, label: '2' }], patch: v => ({ stride: +v, sweep: false }) },
+                 { type: 'segmented', key: 'pad', label: 'Padding', options: [{ value: 'valid', label: 'Valid' }, { value: 'same', label: 'Same' }], patch: v => ({ pad: v, sweep: false }) }],
+                [{ type: 'toggle', key: 'relu', label: 'ReLU' },
+                 { type: 'segmented', key: 'pool', label: 'Pooling', options: [{ value: 'max', label: 'Max' }, { value: 'avg', label: 'Average' }, { value: 'none', label: 'None' }] }],
+            ],
+        },
+        sizes: { el: '#cnn-sizes', render: renderSizes },
+    },
+});
+
+viz.on('change', (s, source) => { if (timer && source !== 'local') stop(viz); });

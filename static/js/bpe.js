@@ -1,1005 +1,334 @@
 /**
- * BPE (Byte Pair Encoding) Visualizer
+ * BPE visualizer, on the viz runtime (see VIZ_RUNTIME.md). Training, encoding and the state are in bpe-model.js.
  *
- * Animated visualization of the BPE subword tokenization algorithm:
- * split text into characters → count pair frequencies → merge most frequent →
- * grow vocabulary. Pre-computes all merge steps, then reveals them via animation.
+ * Parts: badge, corpus (figure: every word as its current tokens; the pair the next merge takes outlined), play (step
+ * through the merges), pairs (the pair counts now), rules (the merges learned, click one to go there), encode
+ * (tokenize a new word with the rules so far), words (the custom corpus), settings, vocab (the Vocabulary tab),
+ * math (the Math tab). Group controls = play + words + settings.
  */
-(function() {
-    'use strict';
+import { defineViz, fitCanvas } from './lib/viz-runtime.js';
+import { EOW, PRESETS, PRESET_ORDER, MAX_MERGES, MAX_WORD_LEN, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState,
+         normalizeState, derive, describe, parseWords } from './bpe-model.js';
 
-    // ============================================
-    // Constants
-    // ============================================
-    const CANVAS_W = 720;
-    const CANVAS_H = 700;
-    const MONO = "'SF Mono','Menlo','Monaco','Consolas','Courier New',monospace";
-    const EOW = '_';
+const col = (name, a) => window.EAIColor(name, a);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const readonly = () => document.documentElement.hasAttribute('data-readonly');
+const mono = () => getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim() || 'monospace';
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const chip = (t, cls = '') => `<span class="bpe-chip${t.length > 1 ? ' bpe-merged' : ''}${t === EOW || t.endsWith(EOW) ? ' bpe-eow' : ''} ${cls}">${esc(t)}</span>`;
+const pairText = p => `${p.a} + ${p.b}`;
 
-    // Zone Y positions
-    const ZONE = {
-        A: { y: 20,  h: 200 }, // Current Tokenization
-        B: { y: 240, h: 180 }, // Top Pair Frequencies
-        C: { y: 440, h: 90  }, // Merge Operation
-        D: { y: 545, h: 140 }, // Merge Rules + Vocabulary
-    };
+// ---- the corpus: each word as its tokens ----
 
-    // Preset corpora
-    const PRESETS = {
-        'default': ['low', 'low', 'lowest', 'newer', 'wider'],
-        'hello':   ['hello', 'world', 'hello', 'there', 'help', 'held'],
-    };
+let geo = null;
 
-    // ============================================
-    // BPE Algorithm Functions
-    // ============================================
-    function splitIntoChars(words) {
-        // Returns array of token arrays, one per word. Each token is a string.
-        // Appends EOW marker to end of each word.
-        return words.map(w => {
-            const chars = w.split('');
-            chars.push(EOW);
-            return chars;
-        });
-    }
+function layout(ctx, d, width) {
+    const M = mono(), fs = clamp(width / 34, 11, 19), ch = fs * 1.7, pad = fs * 0.45, gap = 3;
+    ctx.font = `${fs}px ${M}`;
+    const groups = [];
+    let x = 8, y = 8;
+    const rowGap = fs * 0.9, groupGap = fs * 1.4;
+    d.types.forEach((t, i) => {
+        const tk = d.at.tokens[i];
+        const countW = t.count > 1 ? ctx.measureText(`×${t.count}`).width + 4 : 0;
+        const widths = tk.map(s => ctx.measureText(s).width + 2 * pad);
+        const w = widths.reduce((a, b) => a + b, 0) + gap * (tk.length - 1) + countW;
+        if (x > 8 && x + w > width - 8) { x = 8; y += ch + rowGap; }
+        let cx = x;
+        const chips = tk.map((s, j) => { const c = { s, x: cx, w: widths[j] }; cx += widths[j] + gap; return c; });
+        groups.push({ i, x, y, w, chips, countX: cx - gap + 4 });
+        x += w + groupGap;
+    });
+    return { fs, ch, groups, height: y + ch + 10 };
+}
 
-    function countPairs(tokenizedWords) {
-        const freq = {};
-        for (const tokens of tokenizedWords) {
-            for (let i = 0; i < tokens.length - 1; i++) {
-                const key = tokens[i] + '\t' + tokens[i + 1];
-                freq[key] = (freq[key] || 0) + 1;
-            }
-        }
-        return freq;
-    }
-
-    function findBestPair(pairFreqs) {
-        let bestKey = null;
-        let bestCount = 0;
-        for (const key in pairFreqs) {
-            if (pairFreqs[key] > bestCount) {
-                bestCount = pairFreqs[key];
-                bestKey = key;
-            }
-        }
-        if (!bestKey) return null;
-        const parts = bestKey.split('\t');
-        return { a: parts[0], b: parts[1], count: bestCount };
-    }
-
-    function applyMerge(tokenizedWords, pair) {
-        const merged = pair.a + pair.b;
-        return tokenizedWords.map(tokens => {
-            const result = [];
-            let i = 0;
-            while (i < tokens.length) {
-                if (i < tokens.length - 1 && tokens[i] === pair.a && tokens[i + 1] === pair.b) {
-                    result.push(merged);
-                    i += 2;
-                } else {
-                    result.push(tokens[i]);
-                    i++;
-                }
-            }
-            return result;
-        });
-    }
-
-    function countTotalTokens(tokenizedWords) {
-        let total = 0;
-        for (const tokens of tokenizedWords) total += tokens.length;
-        return total;
-    }
-
-    function getVocabulary(tokenizedWords) {
-        const vocab = new Set();
-        for (const tokens of tokenizedWords) {
-            for (const t of tokens) vocab.add(t);
-        }
-        return Array.from(vocab).sort();
-    }
-
-    // ============================================
-    // Pre-compute all merge steps
-    // ============================================
-    function precomputeMerges(words, maxMerges) {
-        let tokenized = splitIntoChars(words);
-        const initialTokens = countTotalTokens(tokenized);
-
-        const history = [];
-
-        // Step 0: initial state
-        history.push({
-            step: 0,
-            tokens: tokenized.map(t => t.slice()),
-            pairFreqs: countPairs(tokenized),
-            bestPair: null,
-            rule: null,
-            vocabulary: getVocabulary(tokenized),
-            totalTokens: initialTokens,
-        });
-
-        for (let i = 0; i < maxMerges; i++) {
-            const pairFreqs = countPairs(tokenized);
-            const best = findBestPair(pairFreqs);
-            if (!best) break;
-
-            const merged = best.a + best.b;
-            tokenized = applyMerge(tokenized, best);
-
-            history.push({
-                step: i + 1,
-                tokens: tokenized.map(t => t.slice()),
-                pairFreqs: pairFreqs,
-                bestPair: best,
-                rule: { from: [best.a, best.b], to: merged, num: i + 1 },
-                vocabulary: getVocabulary(tokenized),
-                totalTokens: countTotalTokens(tokenized),
-            });
-        }
-
-        return { history, initialTokens };
-    }
-
-    // ============================================
-    // Theme-aware color helper
-    // ============================================
-    function getThemeColors() {
-        const s = getComputedStyle(document.documentElement);
-        const g = name => s.getPropertyValue(name).trim();
-        return {
-            charBg:       g('--bpe-char-bg'),
-            charBorder:   g('--bpe-char-border'),
-            charText:     g('--bpe-char-text'),
-            mergedBg:     g('--bpe-merged-bg'),
-            mergedBorder: g('--bpe-merged-border'),
-            mergedText:   g('--bpe-merged-text'),
-            activeBg:     g('--bpe-active-bg'),
-            activeBorder: g('--bpe-active-border'),
-            activeText:   g('--bpe-active-text'),
-            activeGlow:   g('--bpe-active-glow'),
-            eowBg:        g('--bpe-eow-bg'),
-            eowBorder:    g('--bpe-eow-border'),
-            eowText:      g('--bpe-eow-text'),
-            barFill:      g('--bpe-bar-fill'),
-            barHighlight: g('--bpe-bar-highlight'),
-            barBg:        g('--bpe-bar-bg'),
-            arrowColor:   g('--bpe-arrow-color'),
-            arrowGlow:    g('--bpe-arrow-glow'),
-            vocabPillBg:  g('--bpe-vocab-pill-bg'),
-            vocabPillBorder: g('--bpe-vocab-pill-border'),
-            vocabPillText:   g('--bpe-vocab-pill-text'),
-            vocabNewBg:      g('--bpe-vocab-new-bg'),
-            vocabNewBorder:  g('--bpe-vocab-new-border'),
-            vocabNewText:    g('--bpe-vocab-new-text'),
-            ruleText:        g('--bpe-rule-text'),
-            ruleHighlight:   g('--bpe-rule-highlight'),
-            sectionTitle:    g('--bpe-section-title'),
-            labelColor:      g('--bpe-label-color'),
-            canvasText:      g('--bpe-canvas-text'),
-            canvasBg:        g('--viz-canvas-bg'),
-            textMuted:       g('--viz-text-muted'),
+function renderCorpus(el, s, d, viz) {
+    const canvas = el.querySelector('canvas');
+    if (!canvas.dataset.bound) {
+        canvas.dataset.bound = '1';
+        const groupAt = e => {
+            if (!geo) return null;
+            const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+            return geo.groups.find(g => x >= g.x - 3 && x <= g.x + g.w + 3 && y >= g.y - 3 && y <= g.y + geo.ch + 3) || null;
         };
-    }
-
-    // ============================================
-    // Main Visualizer Class
-    // ============================================
-    let clamp;
-
-    class BPEVisualizer {
-        constructor() {
-            this.canvas = document.getElementById('bpe-canvas');
-            this.ctx = this.canvas.getContext('2d');
-
-            // HiDPI setup
-            if (window.VizLib && window.VizLib.CanvasUtils) {
-                window.VizLib.CanvasUtils.setupHiDPICanvas(this.canvas);
-            }
-
-            // State
-            this.words = PRESETS['default'].slice();
-            this.maxMerges = 10;
-            this.speed = 5;
-            this.mergeHistory = [];
-            this.initialTokens = 0;
-
-            // Animation state machine
-            this.phase = 'IDLE';
-            this.currentMergeStep = 0; // which merge we're animating (1-indexed in history)
-            this.phaseProgress = 0;
-            this.phaseStartTime = 0;
-            this.isProcessing = false;
-            this.animId = null;
-
-            // DOM elements
-            this.corpusSelect = document.getElementById('corpus-select');
-            this.customCorpusRow = document.getElementById('custom-corpus-row');
-            this.customCorpusInput = document.getElementById('custom-corpus');
-            this.maxMergesValue = document.getElementById('max-merges-value');
-            this.btnMergesDown = document.getElementById('btn-merges-down');
-            this.btnMergesUp = document.getElementById('btn-merges-up');
-            this.btnRun = document.getElementById('btn-run');
-            this.btnStep = document.getElementById('btn-step');
-            this.btnReset = document.getElementById('btn-reset');
-            this.speedSlider = document.getElementById('speed-slider');
-            this.speedValue = document.getElementById('speed-value');
-
-            this.bindEvents();
-            this.reset();
-        }
-
-        bindEvents() {
-            this.btnRun.addEventListener('click', () => this.runAll());
-            this.btnStep.addEventListener('click', () => this.stepOnce());
-            this.btnReset.addEventListener('click', () => this.reset());
-
-            this.speedSlider.addEventListener('input', () => {
-                this.speed = parseInt(this.speedSlider.value);
-                this.speedValue.textContent = this.speed;
-            });
-
-            this.corpusSelect.addEventListener('change', () => {
-                if (this.corpusSelect.value === 'custom') {
-                    this.customCorpusRow.classList.add('visible');
-                } else {
-                    this.customCorpusRow.classList.remove('visible');
-                }
-                this.reset();
-            });
-
-            this.customCorpusInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') this.reset();
-            });
-
-            this.btnMergesDown.addEventListener('click', () => {
-                if (this.maxMerges > 1) {
-                    this.maxMerges--;
-                    this.maxMergesValue.textContent = this.maxMerges;
-                    this.reset();
-                }
-            });
-
-            this.btnMergesUp.addEventListener('click', () => {
-                if (this.maxMerges < 20) {
-                    this.maxMerges++;
-                    this.maxMergesValue.textContent = this.maxMerges;
-                    this.reset();
-                }
-            });
-
-            document.addEventListener('themechange', () => this.draw());
-        }
-
-        // ============================================
-        // Corpus helpers
-        // ============================================
-        getCorpusWords() {
-            const sel = this.corpusSelect.value;
-            if (sel === 'custom') {
-                const text = this.customCorpusInput.value.trim();
-                if (!text) return PRESETS['default'].slice();
-                return text.split(/[,\s]+/).filter(w => w.length > 0).map(w => w.toLowerCase());
-            }
-            return (PRESETS[sel] || PRESETS['default']).slice();
-        }
-
-        // ============================================
-        // Reset — pre-compute and show initial state
-        // ============================================
-        reset() {
-            this.stopAnimation();
-            this.words = this.getCorpusWords();
-
-            const { history, initialTokens } = precomputeMerges(this.words, this.maxMerges);
-            this.mergeHistory = history;
-            this.initialTokens = initialTokens;
-
-            this.phase = 'IDLE';
-            this.currentMergeStep = 0;
-            this.phaseProgress = 1;
-            this.isProcessing = false;
-
-            this.updateMetrics();
-            this.draw();
-        }
-
-        // ============================================
-        // Phase management
-        // ============================================
-        getPhaseDuration() {
-            return Math.max(200, 1400 - this.speed * 120);
-        }
-
-        getNextPhase() {
-            switch (this.phase) {
-                case 'IDLE':           return 'SHOW_INPUT';
-                case 'SHOW_INPUT':     return 'SPLIT_CHARS';
-                case 'SPLIT_CHARS':
-                    this.currentMergeStep = 0;
-                    if (this.mergeHistory.length > 1) return 'SCAN_PAIRS';
-                    return 'COMPLETE';
-                case 'SCAN_PAIRS':     return 'HIGHLIGHT_PAIR';
-                case 'HIGHLIGHT_PAIR': return 'ANIMATE_MERGE';
-                case 'ANIMATE_MERGE':  return 'UPDATE_TOKENS';
-                case 'UPDATE_TOKENS':
-                    this.currentMergeStep++;
-                    if (this.currentMergeStep < this.mergeHistory.length - 1) return 'SCAN_PAIRS';
-                    return 'COMPLETE';
-                default:               return 'COMPLETE';
-            }
-        }
-
-        advancePhase() {
-            const next = this.getNextPhase();
-            if (next === this.phase && next === 'COMPLETE') return false;
-
-            this.phase = next;
-            this.phaseProgress = 0;
-            this.phaseStartTime = performance.now();
-
-            this.updateMetrics();
-            return true;
-        }
-
-        // ============================================
-        // Step / Run
-        // ============================================
-        stepOnce() {
-            if (this.phase === 'COMPLETE') return;
-            this.stopAnimation();
-            const advanced = this.advancePhase();
-            if (advanced) {
-                this.phaseProgress = 1;
-                this.draw();
-            }
-        }
-
-        runAll() {
-            if (this.isProcessing) return;
-            if (this.phase === 'COMPLETE') {
-                // Re-run: reset to IDLE but keep pre-computed data
-                this.phase = 'IDLE';
-                this.currentMergeStep = 0;
-                this.phaseProgress = 1;
-            }
-
-            this.isProcessing = true;
-            this.btnRun.disabled = true;
-
-            const animate = (now) => {
-                if (!this.isProcessing) return;
-
-                const elapsed = now - this.phaseStartTime;
-                const duration = this.getPhaseDuration();
-                this.phaseProgress = clamp(elapsed / duration, 0, 1);
-
-                this.draw();
-
-                if (this.phaseProgress >= 1) {
-                    if (this.phase === 'COMPLETE') {
-                        this.stopAnimation();
-                        return;
-                    }
-                    const advanced = this.advancePhase();
-                    if (!advanced) {
-                        this.stopAnimation();
-                        return;
-                    }
-                }
-
-                this.animId = requestAnimationFrame(animate);
-            };
-
-            if (this.phase === 'IDLE') {
-                this.advancePhase();
-            }
-            this.phaseStartTime = performance.now();
-            this.animId = requestAnimationFrame(animate);
-        }
-
-        stopAnimation() {
-            if (this.animId) {
-                cancelAnimationFrame(this.animId);
-                this.animId = null;
-            }
-            this.isProcessing = false;
-            this.btnRun.disabled = false;
-        }
-
-        // ============================================
-        // Metrics
-        // ============================================
-        updateMetrics() {
-            const phaseNames = {
-                'IDLE': 'Idle', 'SHOW_INPUT': 'Show Input', 'SPLIT_CHARS': 'Split Characters',
-                'SCAN_PAIRS': 'Scanning Pairs', 'HIGHLIGHT_PAIR': 'Best Pair',
-                'ANIMATE_MERGE': 'Merging', 'UPDATE_TOKENS': 'Updating',
-                'COMPLETE': 'Complete'
-            };
-
-            document.getElementById('metric-phase').textContent = phaseNames[this.phase] || this.phase;
-
-            const totalMerges = this.mergeHistory.length - 1;
-            const displayStep = this.getCurrentDisplayStep();
-            document.getElementById('metric-merge-step').textContent = displayStep + ' / ' + totalMerges;
-
-            const state = this.getCurrentState();
-            document.getElementById('metric-vocab-size').textContent = state.vocabulary.length;
-            document.getElementById('metric-total-tokens').textContent = state.totalTokens;
-
-            const compression = this.initialTokens / Math.max(1, state.totalTokens);
-            document.getElementById('metric-compression').textContent = compression.toFixed(2) + 'x';
-
-            // Best pair
-            const mergeState = this.getMergeState();
-            if (mergeState && mergeState.bestPair) {
-                const bp = mergeState.bestPair;
-                document.getElementById('metric-best-pair').textContent =
-                    '("' + bp.a + '", "' + bp.b + '") × ' + bp.count;
-            } else {
-                document.getElementById('metric-best-pair').textContent = '-';
-            }
-        }
-
-        getCurrentDisplayStep() {
-            if (this.phase === 'IDLE' || this.phase === 'SHOW_INPUT' || this.phase === 'SPLIT_CHARS') return 0;
-            if (this.phase === 'COMPLETE') return this.mergeHistory.length - 1;
-            // During merge loop, currentMergeStep is 0-indexed but points to the merge we're doing
-            if (this.phase === 'UPDATE_TOKENS') return this.currentMergeStep + 1;
-            return this.currentMergeStep;
-        }
-
-        // Get the token state to display (before or after current merge)
-        getCurrentState() {
-            if (this.phase === 'IDLE') {
-                return { tokens: [], vocabulary: [], totalTokens: 0 };
-            }
-            if (this.phase === 'SHOW_INPUT') {
-                return { tokens: [], vocabulary: [], totalTokens: 0 };
-            }
-
-            // Index into history: after UPDATE_TOKENS for step N, show history[N+1]
-            let idx = 0;
-            if (this.phase === 'SPLIT_CHARS') {
-                idx = 0;
-            } else if (this.phase === 'SCAN_PAIRS' || this.phase === 'HIGHLIGHT_PAIR' || this.phase === 'ANIMATE_MERGE') {
-                idx = this.currentMergeStep;
-            } else if (this.phase === 'UPDATE_TOKENS') {
-                idx = this.currentMergeStep + 1;
-            } else if (this.phase === 'COMPLETE') {
-                idx = this.mergeHistory.length - 1;
-            }
-
-            idx = Math.min(idx, this.mergeHistory.length - 1);
-            return this.mergeHistory[idx];
-        }
-
-        // Get the merge-in-progress state (the step we're about to apply or just applied)
-        getMergeState() {
-            if (this.phase === 'SCAN_PAIRS' || this.phase === 'HIGHLIGHT_PAIR' || this.phase === 'ANIMATE_MERGE') {
-                const nextIdx = this.currentMergeStep + 1;
-                if (nextIdx < this.mergeHistory.length) return this.mergeHistory[nextIdx];
-            }
-            if (this.phase === 'UPDATE_TOKENS') {
-                const idx = this.currentMergeStep + 1;
-                if (idx < this.mergeHistory.length) return this.mergeHistory[idx];
-            }
-            return null;
-        }
-
-        // ============================================
-        // Drawing
-        // ============================================
-        draw() {
-            const ctx = this.ctx;
-            const C = getThemeColors();
-            const dpr = window.devicePixelRatio || 1;
-
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-            ctx.fillStyle = C.canvasBg;
-            ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-            this.drawZoneA(ctx, C); // Current Tokenization
-            this.drawZoneB(ctx, C); // Pair Frequencies
-            this.drawZoneC(ctx, C); // Merge Operation
-            this.drawZoneD(ctx, C); // Rules + Vocabulary
-        }
-
-        // ============================================
-        // Zone A: Current Tokenization
-        // ============================================
-        drawZoneA(ctx, C) {
-            const { y: zy, h: zh } = ZONE.A;
-
-            // Section title
-            ctx.font = 'bold 11px ' + MONO;
-            ctx.fillStyle = C.sectionTitle;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-            ctx.fillText('CURRENT TOKENIZATION', 15, zy + 2);
-
-            if (this.phase === 'IDLE') return;
-
-            // Show input phase: fade in the raw text
-            if (this.phase === 'SHOW_INPUT') {
-                ctx.save();
-                ctx.globalAlpha = this.phaseProgress;
-                ctx.font = '14px ' + MONO;
-                ctx.fillStyle = C.canvasText;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('Corpus: ' + this.words.join(', '), CANVAS_W / 2, zy + zh / 2);
-                ctx.restore();
-                return;
-            }
-
-            // Draw token boxes for each word
-            const state = this.getCurrentState();
-            if (!state.tokens || state.tokens.length === 0) return;
-
-            const mergeState = this.getMergeState();
-            const bestPair = mergeState ? mergeState.bestPair : null;
-            const isHighlighting = (this.phase === 'HIGHLIGHT_PAIR' || this.phase === 'ANIMATE_MERGE');
-
-            const padX = 15;
-            const padY = zy + 20;
-            const boxH = 26;
-            const boxGap = 3;
-            const wordGap = 14;
-            const maxRowW = CANVAS_W - padX * 2;
-
-            let curY = padY;
-
-            for (let wi = 0; wi < state.tokens.length; wi++) {
-                const tokens = state.tokens[wi];
-                // Measure row width
-                ctx.font = '12px ' + MONO;
-                const boxWidths = tokens.map(t => ctx.measureText(t).width + 16);
-                const rowW = boxWidths.reduce((a, b) => a + b, 0) + (tokens.length - 1) * boxGap;
-                const scale = rowW > maxRowW ? maxRowW / rowW : 1;
-
-                // Word label
-                ctx.font = '10px ' + MONO;
-                ctx.fillStyle = C.labelColor;
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(this.words[wi] + ':', padX, curY + boxH / 2);
-                const labelW = ctx.measureText(this.words[wi] + ':').width + 10;
-
-                let curX = padX + labelW;
-
-                for (let ti = 0; ti < tokens.length; ti++) {
-                    const token = tokens[ti];
-                    const bw = boxWidths[ti] * scale;
-
-                    // Determine token type and colors
-                    let bg, border, text;
-                    const isEOW = token === EOW;
-                    const isMerged = token.length > 1 && !isEOW;
-                    const isActive = isHighlighting && bestPair &&
-                        ti < tokens.length - 1 &&
-                        tokens[ti] === bestPair.a && tokens[ti + 1] === bestPair.b;
-                    const isActiveSecond = isHighlighting && bestPair &&
-                        ti > 0 &&
-                        tokens[ti - 1] === bestPair.a && tokens[ti] === bestPair.b;
-
-                    if (isActive || isActiveSecond) {
-                        bg = C.activeBg;
-                        border = C.activeBorder;
-                        text = C.activeText;
-                    } else if (isEOW) {
-                        bg = C.eowBg;
-                        border = C.eowBorder;
-                        text = C.eowText;
-                    } else if (isMerged) {
-                        bg = C.mergedBg;
-                        border = C.mergedBorder;
-                        text = C.mergedText;
-                    } else {
-                        bg = C.charBg;
-                        border = C.charBorder;
-                        text = C.charText;
-                    }
-
-                    // Animation: merge sliding
-                    let drawX = curX;
-                    if (this.phase === 'ANIMATE_MERGE' && bestPair) {
-                        if (isActive) {
-                            // Slide slightly right
-                            drawX = curX + (bw * 0.15) * this.phaseProgress;
-                        } else if (isActiveSecond) {
-                            // Slide slightly left
-                            drawX = curX - (bw * 0.15) * this.phaseProgress;
-                        }
-                    }
-
-                    // Glow for active
-                    if ((isActive || isActiveSecond) && this.phase === 'HIGHLIGHT_PAIR') {
-                        ctx.save();
-                        ctx.shadowColor = C.activeGlow;
-                        ctx.shadowBlur = 8 + 4 * Math.sin(this.phaseProgress * Math.PI);
-                        ctx.fillStyle = bg;
-                        this.roundRect(ctx, drawX, curY, bw, boxH, 4);
-                        ctx.fill();
-                        ctx.restore();
-                    }
-
-                    // Box
-                    ctx.fillStyle = bg;
-                    ctx.strokeStyle = border;
-                    ctx.lineWidth = (isActive || isActiveSecond) ? 2 : 1;
-                    this.roundRect(ctx, drawX, curY, bw, boxH, 4);
-                    ctx.fill();
-                    ctx.stroke();
-
-                    // Token text
-                    ctx.fillStyle = text;
-                    ctx.font = '12px ' + MONO;
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(token, drawX + bw / 2, curY + boxH / 2);
-
-                    curX += bw + boxGap * scale;
-                }
-
-                curY += boxH + wordGap;
-                if (curY > zy + zh - 10) break; // Don't overflow zone
-            }
-        }
-
-        // ============================================
-        // Zone B: Top Pair Frequencies
-        // ============================================
-        drawZoneB(ctx, C) {
-            const { y: zy, h: zh } = ZONE.B;
-
-            // Section title
-            ctx.font = 'bold 11px ' + MONO;
-            ctx.fillStyle = C.sectionTitle;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-            ctx.fillText('PAIR FREQUENCIES', 15, zy + 2);
-
-            // Only show during merge loop or complete
-            const showPhases = ['SCAN_PAIRS', 'HIGHLIGHT_PAIR', 'ANIMATE_MERGE', 'UPDATE_TOKENS', 'COMPLETE'];
-            if (!showPhases.includes(this.phase)) return;
-
-            // Get pair freqs from current state (before merge)
-            let pairFreqs;
-            if (this.phase === 'COMPLETE') {
-                // Show last step's freqs
-                const lastIdx = this.mergeHistory.length - 1;
-                pairFreqs = countPairs(this.mergeHistory[lastIdx].tokens);
-            } else {
-                const state = this.getCurrentState();
-                pairFreqs = state.pairFreqs || {};
-            }
-
-            // Sort and take top 8
-            const sorted = Object.entries(pairFreqs)
-                .map(([key, count]) => {
-                    const parts = key.split('\t');
-                    return { a: parts[0], b: parts[1], count };
-                })
-                .sort((a, b) => b.count - a.count)
-                .slice(0, 8);
-
-            if (sorted.length === 0) return;
-
-            const mergeState = this.getMergeState();
-            const bestPair = mergeState ? mergeState.bestPair : null;
-
-            const barAreaX = 140;
-            const barAreaW = CANVAS_W - barAreaX - 30;
-            const barH = 16;
-            const barGap = 4;
-            const startY = zy + 20;
-            const maxCount = sorted[0].count;
-
-            for (let i = 0; i < sorted.length; i++) {
-                const pair = sorted[i];
-                const by = startY + i * (barH + barGap);
-                if (by + barH > zy + zh) break;
-
-                const isBest = bestPair && pair.a === bestPair.a && pair.b === bestPair.b;
-
-                // Pair label
-                ctx.font = '11px ' + MONO;
-                ctx.fillStyle = isBest ? C.arrowColor : C.labelColor;
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('("' + pair.a + '", "' + pair.b + '")', barAreaX - 10, by + barH / 2);
-
-                // Bar background
-                ctx.fillStyle = C.barBg;
-                this.roundRect(ctx, barAreaX, by, barAreaW, barH, 3);
-                ctx.fill();
-
-                // Bar fill
-                let barProgress = pair.count / maxCount;
-                if (this.phase === 'SCAN_PAIRS') {
-                    barProgress *= this.phaseProgress;
-                }
-                const barW = Math.max(4, barAreaW * barProgress);
-                ctx.fillStyle = isBest ? C.barHighlight : C.barFill;
-                this.roundRect(ctx, barAreaX, by, barW, barH, 3);
-                ctx.fill();
-
-                // Glow for best pair
-                if (isBest && this.phase === 'HIGHLIGHT_PAIR') {
-                    ctx.save();
-                    ctx.shadowColor = C.activeGlow;
-                    ctx.shadowBlur = 6 + 3 * Math.sin(this.phaseProgress * Math.PI);
-                    ctx.fillStyle = C.barHighlight;
-                    this.roundRect(ctx, barAreaX, by, barW, barH, 3);
-                    ctx.fill();
-                    ctx.restore();
-                }
-
-                // Count label
-                ctx.fillStyle = isBest ? C.arrowColor : C.canvasText;
-                ctx.font = '10px ' + MONO;
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('×' + pair.count, barAreaX + barW + 6, by + barH / 2);
-            }
-        }
-
-        // ============================================
-        // Zone C: Merge Operation
-        // ============================================
-        drawZoneC(ctx, C) {
-            const { y: zy, h: zh } = ZONE.C;
-
-            // Section title
-            ctx.font = 'bold 11px ' + MONO;
-            ctx.fillStyle = C.sectionTitle;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-            ctx.fillText('MERGE OPERATION', 15, zy + 2);
-
-            const mergeState = this.getMergeState();
-            if (!mergeState || !mergeState.bestPair) return;
-
-            const showPhases = ['HIGHLIGHT_PAIR', 'ANIMATE_MERGE', 'UPDATE_TOKENS'];
-            if (!showPhases.includes(this.phase)) return;
-
-            const bp = mergeState.bestPair;
-            const merged = bp.a + bp.b;
-            const centerX = CANVAS_W / 2;
-            const centerY = zy + zh / 2 + 5;
-
-            // Left side: ("a", "b")
-            const leftText = '("' + bp.a + '", "' + bp.b + '")';
-            ctx.font = 'bold 16px ' + MONO;
-            const leftW = ctx.measureText(leftText).width;
-            const rightText = '"' + merged + '"';
-            const rightW = ctx.measureText(rightText).width;
-            const arrowW = 60;
-            const totalW = leftW + arrowW + rightW;
-            const startX = centerX - totalW / 2;
-
-            // Draw left tokens
-            ctx.fillStyle = C.activeText;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(leftText, startX, centerY);
-
-            // Arrow
-            const arrowStartX = startX + leftW + 10;
-            const arrowEndX = arrowStartX + arrowW - 20;
-
-            let arrowProgress = 1;
-            if (this.phase === 'ANIMATE_MERGE') {
-                arrowProgress = this.phaseProgress;
-            } else if (this.phase === 'HIGHLIGHT_PAIR') {
-                arrowProgress = 0.3;
-            }
-
-            // Arrow glow
-            ctx.save();
-            ctx.shadowColor = C.arrowGlow;
-            ctx.shadowBlur = 6;
-            ctx.strokeStyle = C.arrowColor;
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(arrowStartX, centerY);
-            const curArrowEnd = arrowStartX + (arrowEndX - arrowStartX) * arrowProgress;
-            ctx.lineTo(curArrowEnd, centerY);
-            ctx.stroke();
-
-            // Arrow head
-            if (arrowProgress > 0.5) {
-                ctx.fillStyle = C.arrowColor;
-                ctx.beginPath();
-                ctx.moveTo(curArrowEnd + 8, centerY);
-                ctx.lineTo(curArrowEnd - 2, centerY - 5);
-                ctx.lineTo(curArrowEnd - 2, centerY + 5);
-                ctx.closePath();
-                ctx.fill();
-            }
-            ctx.restore();
-
-            // Right side: merged result
-            const mergedAlpha = this.phase === 'ANIMATE_MERGE' ? this.phaseProgress : (this.phase === 'UPDATE_TOKENS' ? 1 : 0.3);
-            ctx.save();
-            ctx.globalAlpha = mergedAlpha;
-            ctx.font = 'bold 16px ' + MONO;
-            ctx.fillStyle = C.mergedText;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(rightText, arrowEndX + 20, centerY);
-            ctx.restore();
-
-            // Rule number
-            if (mergeState.rule) {
-                ctx.font = '10px ' + MONO;
-                ctx.fillStyle = C.labelColor;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'top';
-                ctx.fillText('Rule #' + mergeState.rule.num, centerX, centerY + 20);
-            }
-        }
-
-        // ============================================
-        // Zone D: Merge Rules + Vocabulary
-        // ============================================
-        drawZoneD(ctx, C) {
-            const { y: zy, h: zh } = ZONE.D;
-            const halfW = CANVAS_W / 2;
-
-            // ---- Left half: Merge Rules ----
-            ctx.font = 'bold 11px ' + MONO;
-            ctx.fillStyle = C.sectionTitle;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-            ctx.fillText('MERGE RULES', 15, zy + 2);
-
-            const ruleStartY = zy + 20;
-            const ruleLineH = 16;
-            const currentDisplayStep = this.getCurrentDisplayStep();
-
-            // Collect all rules up to current step
-            const rules = [];
-            for (let i = 1; i < this.mergeHistory.length; i++) {
-                const h = this.mergeHistory[i];
-                if (h.rule && h.step <= currentDisplayStep) {
-                    rules.push(h.rule);
-                }
-                // Also include rule being animated
-                if (h.rule && h.step === currentDisplayStep + 1 &&
-                    (this.phase === 'ANIMATE_MERGE' || this.phase === 'UPDATE_TOKENS')) {
-                    rules.push(h.rule);
-                }
-            }
-
-            for (let i = 0; i < rules.length; i++) {
-                const rule = rules[i];
-                const ry = ruleStartY + i * ruleLineH;
-                if (ry + ruleLineH > zy + zh) break;
-
-                const isLatest = i === rules.length - 1 &&
-                    (this.phase === 'UPDATE_TOKENS' || this.phase === 'ANIMATE_MERGE');
-
-                ctx.font = '11px ' + MONO;
-                ctx.fillStyle = isLatest ? C.ruleHighlight : C.ruleText;
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'middle';
-                const ruleText = rule.num + '. ("' + rule.from[0] + '","' + rule.from[1] + '") \u2192 "' + rule.to + '"';
-                ctx.fillText(ruleText, 20, ry + ruleLineH / 2);
-            }
-
-            if (rules.length === 0) {
-                ctx.font = '11px ' + MONO;
-                ctx.fillStyle = C.labelColor;
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('(no merges yet)', 20, ruleStartY + ruleLineH / 2);
-            }
-
-            // ---- Right half: Vocabulary ----
-            ctx.font = 'bold 11px ' + MONO;
-            ctx.fillStyle = C.sectionTitle;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-            ctx.fillText('VOCABULARY', halfW + 15, zy + 2);
-
-            const state = this.getCurrentState();
-            const vocab = state.vocabulary || [];
-            if (vocab.length === 0) return;
-
-            // Determine which tokens are new (added in latest merge)
-            const mergeState = this.getMergeState();
-            const newToken = (mergeState && mergeState.rule &&
-                (this.phase === 'UPDATE_TOKENS' || this.phase === 'ANIMATE_MERGE'))
-                ? mergeState.rule.to : null;
-
-            const pillH = 20;
-            const pillGap = 4;
-            const pillPadX = 8;
-            const vocabStartY = zy + 20;
-            const vocabAreaW = halfW - 30;
-
-            ctx.font = '10px ' + MONO;
-
-            let px = halfW + 15;
-            let py = vocabStartY;
-
-            for (let i = 0; i < vocab.length; i++) {
-                const token = vocab[i];
-                const tw = ctx.measureText(token).width + pillPadX * 2;
-                const pw = Math.max(tw, 24);
-
-                // Wrap to next line
-                if (px + pw > halfW + 15 + vocabAreaW) {
-                    px = halfW + 15;
-                    py += pillH + pillGap;
-                }
-
-                if (py + pillH > zy + zh) break;
-
-                const isNew = token === newToken;
-
-                // Pill background
-                ctx.fillStyle = isNew ? C.vocabNewBg : C.vocabPillBg;
-                ctx.strokeStyle = isNew ? C.vocabNewBorder : C.vocabPillBorder;
-                ctx.lineWidth = isNew ? 1.5 : 1;
-                this.roundRect(ctx, px, py, pw, pillH, pillH / 2);
-                ctx.fill();
-                ctx.stroke();
-
-                // Pill text
-                ctx.fillStyle = isNew ? C.vocabNewText : C.vocabPillText;
-                ctx.font = '10px ' + MONO;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(token, px + pw / 2, py + pillH / 2);
-
-                px += pw + pillGap;
-            }
-        }
-
-        // ============================================
-        // Drawing helpers
-        // ============================================
-        roundRect(ctx, x, y, w, h, r) {
-            ctx.beginPath();
-            ctx.moveTo(x + r, y);
-            ctx.lineTo(x + w - r, y);
-            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-            ctx.lineTo(x + w, y + h - r);
-            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-            ctx.lineTo(x + r, y + h);
-            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-            ctx.lineTo(x, y + r);
-            ctx.quadraticCurveTo(x, y, x + r, y);
-            ctx.closePath();
-        }
-    }
-
-    // ============================================
-    // Bootstrap
-    // ============================================
-    function init() {
-        clamp = VizLib.MathUtils.clamp;
-        new BPEVisualizer();
-
-        // Wire up info-panel tabs
-        const tabButtons = document.querySelectorAll('.info-panel-tabs [data-tab]');
-        tabButtons.forEach(btn => {
-            btn.addEventListener('click', () => {
-                tabButtons.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                const panel = btn.closest('.panel');
-                panel.querySelectorAll('.info-tab-content').forEach(c => c.classList.remove('active'));
-                const target = panel.querySelector('#tab-' + btn.dataset.tab);
-                if (target) target.classList.add('active');
-            });
+        canvas.addEventListener('pointermove', e => {
+            const g = groupAt(e);
+            canvas.style.cursor = g && !readonly() ? 'pointer' : '';
+            const word = g ? g.i : null;
+            if (word !== viz.ui.word) viz.setUI({ word });
+        });
+        canvas.addEventListener('pointerleave', () => viz.setUI({ word: null }));
+        canvas.addEventListener('pointerdown', e => {
+            if (readonly() || e.button !== 0) return;
+            const g = groupAt(e);
+            if (g) viz.set({ probe: viz.derived().types[g.i].word });
         });
     }
+    const width = canvas.getBoundingClientRect().width || 600;
+    const probe = document.createElement('canvas').getContext('2d');
+    geo = layout(probe, d, width);
+    canvas.style.aspectRatio = (width / geo.height).toFixed(4);
+    const { ctx, width: W, height: Ht } = fitCanvas(canvas);
+    geo = layout(ctx, d, W);
+    ctx.clearRect(0, 0, W, Ht);
+    const M = mono(), { fs, ch } = geo;
+    const hp = viz.ui.pair, next = d.next, last = d.last;
+    for (const g of geo.groups) {
+        const t = d.types[g.i];
+        if (viz.ui.word === g.i && !readonly()) { ctx.fillStyle = col('ink', 0.05); ctx.fillRect(g.x - 4, g.y - 4, g.w + 8, ch + 8); }
+        g.chips.forEach((c, j) => {
+            const merged = c.s.length > 1, fresh = last && c.s === last.merged;
+            ctx.fillStyle = fresh ? col('gold', 0.42) : merged ? col('blue', 0.16) : col('surface');
+            ctx.fillRect(c.x, g.y, c.w, ch);
+            ctx.strokeStyle = col(merged ? 'blue' : 'axis', merged ? 0.6 : 1); ctx.lineWidth = 1;
+            ctx.strokeRect(c.x + 0.5, g.y + 0.5, c.w - 1, ch - 1);
+            ctx.fillStyle = c.s === EOW ? col('muted') : col('ink');
+            ctx.font = `${fs}px ${M}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(c.s, c.x + c.w / 2, g.y + ch / 2 + 0.5);
+        });
+        // the pair the next merge takes (or the hovered pair), outlined across both tokens
+        for (const [p, colour, dash] of [[next, 'gold-strong', null], [hp, 'red', [3, 2]]]) {
+            if (!p) continue;
+            for (let j = 0; j + 1 < g.chips.length; j++) {
+                if (g.chips[j].s === p.a && g.chips[j + 1].s === p.b) {
+                    const a = g.chips[j], b = g.chips[j + 1];
+                    ctx.strokeStyle = col(colour); ctx.lineWidth = 2.2; if (dash) ctx.setLineDash(dash);
+                    ctx.strokeRect(a.x - 2, g.y - 2, b.x + b.w - a.x + 4, ch + 4); ctx.setLineDash([]);
+                    j++;   // the next merge does not overlap
+                }
+            }
+        }
+        if (t.count > 1) {
+            ctx.fillStyle = col('muted'); ctx.font = `${fs * 0.82}px ${M}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillText(`×${t.count}`, g.countX, g.y + ch / 2 + 0.5);
+        }
+    }
+    el.querySelector('figcaption').textContent = readonly() ? ''
+        : d.next ? `Outlined: ${pairText(d.next)}, the pair the next merge takes (${d.next.count} times). Click a word to tokenize it below.`
+            : 'No merges left. Click a word to tokenize it below.';
+}
 
-    window.addEventListener('vizlib-ready', init);
-})();
+// ---- stepping through the merges ----
+
+/** Animation speed 1–10 (the page's own setting, not saved); 5 is the old fixed pace. */
+const pace = (viz, ms) => Math.round(ms * Math.pow(0.7, (viz.ui.speed || 5) - 5));
+let timer = 0;
+function stop(viz) { clearTimeout(timer); timer = 0; if (viz.ui.playing) viz.setUI({ playing: false }); }
+function play(viz) {
+    if (timer) return stop(viz);
+    if (viz.derived().done) viz.set({ step: 0 });
+    viz.setUI({ playing: true });
+    const tick = () => {
+        if (viz.derived().done) return stop(viz);
+        viz.set({ step: viz.state.step + 1 });
+        if (viz.derived().done) return stop(viz);
+        timer = setTimeout(tick, pace(viz, 900));
+    };
+    timer = setTimeout(tick, pace(viz, 500));
+}
+
+function renderPlay(el, s, d, viz) {
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.innerHTML = '<div class="bpe-play"><span class="btn-group btn-group-sm">'
+            + '<button type="button" class="btn btn-default" data-act="first" title="Back to characters"><i class="fa fa-fast-backward"></i></button>'
+            + '<button type="button" class="btn btn-default" data-act="prev" title="Undo one merge"><i class="fa fa-step-backward"></i></button>'
+            + '<button type="button" class="btn btn-primary" data-act="play"></button>'
+            + '<button type="button" class="btn btn-default" data-act="next" title="Make the next merge">Merge <i class="fa fa-step-forward"></i></button>'
+            + '<button type="button" class="btn btn-default" data-act="last" title="Make every merge"><i class="fa fa-fast-forward"></i></button></span>'
+            + '<span class="bpe-pos" role="status"></span></div>';
+        el.addEventListener('click', e => {
+            const a = e.target.closest('[data-act]')?.dataset.act; if (!a || readonly()) return;
+            if (a === 'play') return play(viz);
+            stop(viz);
+            const st = viz.state, n = viz.derived().n;
+            viz.set({ step: a === 'first' ? 0 : a === 'last' ? n : clamp(st.step + (a === 'next' ? 1 : -1), 0, n) });
+        });
+    }
+    el.querySelector('[data-act="play"]').innerHTML = viz.ui.playing ? '<i class="fa fa-pause"></i> Pause' : '<i class="fa fa-play"></i> Run';
+    el.querySelectorAll('[data-act="first"],[data-act="prev"]').forEach(b => { b.disabled = s.step === 0; });
+    el.querySelectorAll('[data-act="next"],[data-act="last"]').forEach(b => { b.disabled = d.done; });
+    el.querySelector('.bpe-pos').innerHTML = `merge ${s.step} of ${d.n}`
+        + (d.last ? ` · made <strong>${esc(d.last.merged)}</strong>` : '')
+        + (d.next ? ` · next: ${esc(pairText(d.next))}` : ' · done');
+}
+
+// ---- pair counts ----
+
+function renderPairs(el, s, d, viz) {
+    const canvas = el.querySelector('canvas');
+    const pairs = [...d.at.pairs].sort((a, b) => b.count - a.count).slice(0, 12);   // a stable sort keeps first-seen order on ties
+    if (!canvas.dataset.bound) {
+        canvas.dataset.bound = '1';
+        canvas.addEventListener('pointermove', e => {
+            const b = canvas.getBoundingClientRect(), i = Math.floor((e.clientY - b.top - 6) / (canvas._rowH || 20));
+            const p = canvas._pairs?.[i] || null;
+            const cur = viz.ui.pair;
+            if ((p && p.a + '\t' + p.b) !== (cur && cur.a + '\t' + cur.b)) viz.setUI({ pair: p ? { a: p.a, b: p.b } : null });
+        });
+        canvas.addEventListener('pointerleave', () => viz.setUI({ pair: null }));
+    }
+    const rowH = 20, height = 12 + Math.max(1, pairs.length) * rowH;
+    const width = canvas.getBoundingClientRect().width || 300;
+    canvas.style.aspectRatio = (width / height).toFixed(4);
+    const { ctx, width: W, height: Ht } = fitCanvas(canvas);
+    ctx.clearRect(0, 0, W, Ht);
+    canvas._pairs = pairs; canvas._rowH = rowH;
+    const M = mono(), max = Math.max(1, ...pairs.map(p => p.count));
+    ctx.font = `12px ${M}`;
+    const labelW = Math.min(W * 0.45, Math.max(60, ...pairs.map(p => ctx.measureText(pairText(p)).width + 12)));
+    if (!pairs.length) {
+        ctx.fillStyle = col('muted'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('No pairs left: every word is one token.', 4, 16);
+    }
+    pairs.forEach((p, i) => {
+        const y = 6 + i * rowH, best = d.next && p.a === d.next.a && p.b === d.next.b;
+        const hov = viz.ui.pair && viz.ui.pair.a === p.a && viz.ui.pair.b === p.b;
+        ctx.fillStyle = col(best ? 'ink' : 'ink-soft'); ctx.font = `${best ? '600 ' : ''}12px ${M}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(pairText(p), labelW - 6, y + rowH / 2);
+        const bw = (W - labelW - 34) * p.count / max;
+        ctx.fillStyle = best ? col('gold', 0.85) : hov ? col('red', 0.55) : col('blue', 0.45);
+        ctx.fillRect(labelW, y + 3, Math.max(1, bw), rowH - 6);
+        ctx.fillStyle = col('ink-soft'); ctx.font = `11px ${M}`; ctx.textAlign = 'left';
+        ctx.fillText(String(p.count), labelW + bw + 5, y + rowH / 2);
+    });
+    el.querySelector('.bpe-pairs-note').textContent = d.at.pairs.length > pairs.length ? `Top ${pairs.length} of ${d.at.pairs.length} pairs.` : `${d.at.pairs.length} pairs.`;
+}
+
+// ---- the merges learned ----
+
+function renderRules(el, s, d, viz) {
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.addEventListener('click', e => {
+            const li = e.target.closest('[data-i]'); if (!li || readonly()) return;
+            stop(viz); viz.set({ step: +li.dataset.i + 1 });
+        });
+    }
+    el.innerHTML = d.n ? '<ol class="bpe-rules">' + d.rules.map((r, i) =>
+        `<li data-i="${i}" class="${i < s.step ? 'bpe-done' : 'bpe-later'}${i === s.step ? ' bpe-next' : ''}${i === s.step - 1 ? ' bpe-last' : ''}" title="Go to after this merge">`
+        + `${chip(r.a)}<span class="bpe-plus">+</span>${chip(r.b)}<span class="bpe-arrow">→</span>${chip(r.merged)}<span class="bpe-count">${r.count}</span></li>`).join('') + '</ol>'
+        : '<p class="bpe-empty">No pairs to merge.</p>';
+}
+
+// ---- tokenize a new word ----
+
+function renderEncode(el, s, d, viz) {
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.innerHTML = '<div class="bpe-encode-row"><label for="bpe-probe">Word</label>'
+            + `<input id="bpe-probe" type="text" class="form-control input-sm" maxlength="${MAX_WORD_LEN}" autocomplete="off" spellcheck="false">`
+            + '<span class="bpe-result" role="status"></span></div><ol class="bpe-trace"></ol>';
+        const inp = el.querySelector('input');
+        inp.addEventListener('input', () => {
+            if (readonly()) { inp.value = viz.state.probe; return; }
+            const w = inp.value.toLowerCase().replace(/[^a-z0-9']/g, '');
+            if (w) viz.set({ probe: w });
+        });
+        inp.addEventListener('blur', () => { inp.value = viz.state.probe; });
+    }
+    const inp = el.querySelector('input');
+    if (document.activeElement !== inp && inp.value !== s.probe) inp.value = s.probe;
+    inp.readOnly = readonly();
+    const known = d.types.some(t => t.word === s.probe);
+    el.querySelector('.bpe-result').innerHTML = `${d.enc.tokens.map(t => chip(t)).join('')} <span class="bpe-n">${d.enc.tokens.length} token${d.enc.tokens.length === 1 ? '' : 's'}${known ? ', in the corpus' : ', not in the corpus'}</span>`;
+    el.querySelector('.bpe-trace').innerHTML = d.enc.trace.map(t =>
+        `<li>${t.rule === null ? '<span class="bpe-why">characters</span>' : `<span class="bpe-why">rule ${t.rule + 1}: ${esc(pairText(d.rules[t.rule]))}</span>`}${t.tokens.map(x => chip(x)).join('')}</li>`).join('')
+        + (s.step === 0 ? '<li class="bpe-empty">No rules learned yet: make a merge.</li>' : '');
+}
+
+// ---- the custom corpus ----
+
+function renderWords(el, s, d, viz) {
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.innerHTML = '<div class="bpe-words"><label for="bpe-words-input">Words</label>'
+            + '<input id="bpe-words-input" type="text" class="form-control input-sm" autocomplete="off" spellcheck="false" placeholder="low×5 lower×2 newest×6 widest×3">'
+            + '<div class="bpe-help">Separate words with spaces or commas; <code>word×3</code> repeats a word.</div></div>';
+        const inp = el.querySelector('input');
+        inp.addEventListener('input', () => {
+            if (readonly()) { inp.value = viz.state.words; return; }
+            if (parseWords(inp.value).length) { stop(viz); viz.set({ words: inp.value, step: 0 }); }
+        });
+        inp.addEventListener('blur', () => { inp.value = viz.state.words; });
+    }
+    const box = el.querySelector('.bpe-words');
+    box.hidden = s.corpus !== 'custom';
+    const inp = el.querySelector('input');
+    if (document.activeElement !== inp && inp.value !== s.words) inp.value = s.words;
+    inp.readOnly = readonly();
+}
+
+// ---- the Vocabulary and Math tabs ----
+
+function renderVocab(el, s, d) {
+    const { base, merged } = d.vocab;
+    el.innerHTML = `<h4><i class="fa fa-book"></i> Vocabulary: ${base.length + merged.length} tokens</h4>`
+        + `<p class="formula-desc">${base.length} base symbols (every character in the corpus, and <code>_</code> for the end of a word), then one token per merge.</p>`
+        + `<div class="bpe-vocab">${base.map(t => chip(t)).join('')}</div>`
+        + (merged.length ? `<div class="bpe-vocab bpe-vocab-merged">${merged.map((t, i) => chip(t, i === merged.length - 1 ? 'bpe-newest' : '')).join('')}</div>`
+            : '<p class="bpe-empty">No merges yet.</p>');
+}
+
+function renderMath(el, s, d) {
+    const p = d.next;
+    let freq = '';
+    if (p) {
+        const terms = [];
+        d.types.forEach((t, i) => {
+            const tk = d.at.tokens[i]; let n = 0;
+            for (let j = 0; j + 1 < tk.length; j++) if (tk[j] === p.a && tk[j + 1] === p.b) n++;
+            if (n) terms.push(`${n > 1 ? n + '·' : ''}${t.count} (${esc(t.word)})`);
+        });
+        freq = `<p class="bpe-live"><code>freq(${esc(p.a)}, ${esc(p.b)}) = ${terms.join(' + ')} = ${p.count}</code></p>`;
+    }
+    el.innerHTML = '<h4><i class="fa fa-superscript"></i> Pair frequency</h4>'
+        + '<div class="math-formula-display"><code>freq(a, b) = Σ<sub>w</sub> count(w) · (times a b appears in w)</code></div>'
+        + (freq || '<p class="formula-desc">No pairs left.</p>')
+        + '<h4><i class="fa fa-compress"></i> Compression</h4>'
+        + '<div class="math-formula-display"><code>ratio = tokens at the start / tokens now</code></div>'
+        + `<p class="bpe-live"><code>${d.initial} / ${d.total} = ${d.ratio.toFixed(2)}×</code></p>`
+        + (d.last ? `<p class="formula-desc">The last merge removed ${d.last.count} tokens: every occurrence of the pair became one.</p>` : '')
+        + '<h4><i class="fa fa-book"></i> Vocabulary</h4>'
+        + '<div class="math-formula-display"><code>|V<sub>k</sub>| = |V<sub>0</sub>| + k</code></div>'
+        + `<p class="bpe-live"><code>${d.vocab.base.length} + ${s.step} = ${d.vocab.base.length + s.step}</code></p>`
+        + '<p class="formula-desc">Real tokenizers start from the 256 bytes rather than characters, so any text can be encoded, and run tens of thousands of merges on a huge corpus (GPT-2: 50,000).</p>';
+}
+
+function renderBadge(el, s, d) { el.textContent = describe(s, d); }
+
+// ---- the page ----
+
+const viz = defineViz({
+    id: 'bpe',
+    version: STATE_VERSION,
+    state: STATE_DEFAULTS,
+    ui: { word: null, pair: null, playing: false, speed: 5 },
+    legacy: LEGACY_PARAMS,
+    migrate: migrateState,
+    normalize: normalizeState,
+    derive,
+    groups: { controls: ['play', 'words', 'settings'] },
+    views: {
+        badge: { el: '#bpe-badge', render: renderBadge },
+        corpus: { el: '#bpe-corpus', figure: true, render: renderCorpus },
+        play: { el: '#bpe-play', render: renderPlay },
+        pairs: { el: '#bpe-pairs', render: renderPairs },
+        rules: { el: '#bpe-rules', render: renderRules },
+        encode: { el: '#bpe-encode', render: renderEncode },
+        words: { el: '#bpe-words', render: renderWords },
+        settings: {
+            el: '#bpe-settings',
+            controls: [
+                [{ type: 'select', key: 'corpus', label: 'Corpus', options: [...PRESET_ORDER.map(k => ({ value: k, label: PRESETS[k].label })), { value: 'custom', label: 'Your own words…' }],
+                   patch: (v, st) => ({ corpus: v, step: 0, words: v === 'custom' && !st.words ? PRESETS[st.corpus]?.text || '' : st.words }) },
+                 { type: 'stepper', key: 'max', label: 'Merges', min: 1, max: MAX_MERGES }],
+                [{ type: 'slider', key: 'speed', label: 'Speed', min: 1, max: 10, step: 1 }],
+            ],
+        },
+        vocab: { el: '#bpe-vocab', render: renderVocab },
+        math: { el: '#bpe-math', render: renderMath },
+    },
+});
+
+viz.on('change', (s, source) => { if (timer && source !== 'local') stop(viz); });

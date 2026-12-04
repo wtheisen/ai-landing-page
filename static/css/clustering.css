@@ -1,131 +1,51 @@
-/**
- * Clustering Visualizer Styles
- *
- * Visualization-specific styles only. Common styles are in visualizations.css.
- * Colors for clusters 0-7 use shared --viz-class-* variables.
- */
+/* K-means clustering visualizer. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
-/* ============================================
-   Clustering-Specific CSS Custom Properties
-   ============================================ */
-:root {
-    /* Centroid styling */
-    --cluster-centroid-stroke: var(--book-ink-soft);
-    --cluster-centroid-fill: var(--book-surface);
+.cl-tools .viz-controls { flex-direction: row; flex-wrap: wrap; }
 
-    /* Voronoi region opacity */
-    --cluster-voronoi-opacity: 0.12;
+/* the plot */
+.cl-plot { margin: 0; }
+.cl-canvas-wrap { position: relative; }
+.cl-plot canvas { display: block; width: 100%; aspect-ratio: 7 / 6; max-height: 72vh; touch-action: none; background: var(--book-canvas); }
+.cl-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; pointer-events: none;
+            color: var(--book-muted); font-size: 1.05em; }
+.cl-empty[hidden] { display: none; }
+.cl-plot figcaption { font-size: clamp(0.85em, 1.1vw, 0.95em); color: var(--book-ink-soft); padding: 0.35em 0.6em 0.1em; min-height: 1.6em; }
+.cl-readout { font-family: var(--viz-mono-font); color: var(--book-ink); }
+.cl-hint { color: var(--book-muted); }
+.cl-legend { display: flex; flex-wrap: wrap; gap: 0.2em 0.9em; padding: 0.15em 0.6em 0.4em; font-size: 0.8em; color: var(--book-muted); }
+.cl-legend > span { display: inline-flex; align-items: center; gap: 0.35em; }
+.cl-dot { display: inline-block; width: 0.75em; height: 0.75em; border-radius: 50%; background: var(--book-muted); }
+.cl-ring { display: inline-block; width: 0.95em; height: 0.95em; border-radius: 50%; border: 1.5px solid var(--book-ink); }
+.cl-diamond { display: inline-block; width: 0.65em; height: 0.65em; transform: rotate(45deg); border: 2.5px solid var(--viz-class-0); background: var(--book-canvas); }
+.cl-diamond-empty { border-style: dashed; }
 
-    /* History trail */
-    --cluster-history-opacity: 0.4;
-}
+/* data and run */
+.cl-controls-body > * + * { margin-top: 0.6em; }
+.cl-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em; }
+.cl-play [data-act="play"] { min-width: 6em; }
+.cl-speed { display: inline-flex; align-items: center; gap: 0.3em; margin-left: auto; font-size: 0.9em; color: var(--book-muted); }
+.cl-speed output { font-family: var(--viz-mono-font); min-width: 1.5em; text-align: center; color: var(--book-ink); }
+.cl-status { font-family: var(--viz-mono-font); font-size: 0.9em; margin: 0.5em 0 0.3em; min-height: 1.3em; color: var(--book-ink); }
 
-[data-theme="gruvbox-dark"] {
-    --cluster-centroid-stroke: #ebdbb2;
-    --cluster-centroid-fill: #3c3836;
-    --cluster-voronoi-opacity: 0.15;
-    --cluster-history-opacity: 0.5;
-}
+/* metrics */
+.cl-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5em, 1fr)); gap: 0.4em; margin-bottom: 0.5em; }
+.cl-metrics > div { border: 1px solid var(--book-grid); border-radius: 4px; padding: 0.3em 0.5em; background: var(--book-surface); }
+.cl-metrics span { display: block; font-size: 0.75em; color: var(--book-muted); }
+.cl-metrics b { font-family: var(--viz-mono-font); font-size: 1.05em; color: var(--book-ink); }
+.cl-sizes { display: flex; flex-wrap: wrap; gap: 0.3em 0.8em; font-family: var(--viz-mono-font); font-size: 0.9em; margin-bottom: 0.4em; }
+.cl-size { display: inline-flex; align-items: center; gap: 0.3em; }
+.cl-size i { display: inline-block; width: 0.75em; height: 0.75em; border-radius: 50%; }
+.cl-size-empty { color: var(--book-red); font-weight: 700; }
+.cl-inertia { display: block; width: 100%; max-width: 28em; color: var(--book-muted); font-size: 10px; }
+.cl-inertia text { fill: currentColor; }
+.cl-inertia-line { fill: none; stroke: var(--book-blue); stroke-width: 2; }
+.cl-inertia-dot { fill: var(--book-blue); }
 
-/* ============================================
-   Canvas Styling
-   ============================================ */
-#clustering-canvas {
-    cursor: crosshair;
-    position: relative;
-    z-index: 2;
-}
-
-/* ============================================
-   Legend Colors
-   ============================================ */
-.legend-color.cluster-centroid {
-    background-color: var(--cluster-centroid-fill);
-    border: 2px solid var(--cluster-centroid-stroke);
-    border-radius: 0;
-    transform: rotate(45deg);
-    width: 12px;
-    height: 12px;
-}
-
-/* ============================================
-   Controls Panel Layout
-   ============================================ */
-.cluster-controls-panel {
-    display: flex;
-    gap: 20px;
-}
-
-.cluster-options-col {
-    flex: 1;
-}
-
-.cluster-option-group {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-    margin-bottom: 6px;
-}
-
-.cluster-option-group:last-child {
-    margin-bottom: 0;
-}
-
-.cluster-options-col .option-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.cluster-options-col .option-row > label:first-child {
-    min-width: 55px;
-    font-size: 12px;
-    margin: 0;
-}
-
-.cluster-options-col .option-row select {
-    width: auto;
-    min-width: 120px;
-    font-size: 12px;
-}
-
-.cluster-options-col .checkbox-label {
-    font-size: 12px;
-    margin-right: 10px;
-}
-
-/* Right column: Playback */
-.cluster-playback-col {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    border-left: 1px solid var(--viz-border);
-    padding-left: 20px;
-}
-
-.cluster-playback-col .btn-toolbar {
-    display: flex;
-    gap: 4px;
-}
-
-.cluster-playback-col .btn-toolbar .btn {
-    padding: 4px 8px;
-}
-
-/* ============================================
-   Responsive Adjustments
-   ============================================ */
-@media (max-width: 992px) {
-    .cluster-controls-panel {
-        flex-direction: column;
-    }
-
-    .cluster-playback-col {
-        border-left: none;
-        border-top: 1px solid var(--viz-border);
-        padding-left: 0;
-        padding-top: 15px;
-    }
-}
+/* the tabs */
+.cl-teaching p { color: var(--book-ink-soft); }
+.cl-eq { font-family: var(--viz-mono-font); padding: 0.4em 0.6em; margin: 0.3em 0; border: 1px solid var(--book-grid); border-radius: 4px;
+         background: var(--book-surface); overflow-x: auto; }
+.cl-experiments { padding-left: 1.3em; }
+.cl-experiments p { margin: 0.2em 0 0.6em; }
+#cl-stage p { margin: 0 0 0.5em; }
+[data-readonly] .cl-hint { display: none; }

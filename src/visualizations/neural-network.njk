@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "neural-network.html"
-extraScript: "static/js/neural-network.js"
+extraModule: "static/js/neural-network.js?v=runtime-1"
 tags: visualization
 cardTitle: "Feed-Forward Neural Network"
 cardIcon: fa-brain
@@ -15,195 +15,111 @@ cardDescription: "Build and train neural networks interactively. Watch forward p
 cardTags:
   - Deep Learning
   - Neural Networks
-cardHaystack: "neural network feed-forward feedforward deep learning activation function relu sigmoid tanh decision boundary XOR"
+cardHaystack: "neural network feed-forward feedforward deep learning activation function relu sigmoid tanh decision boundary XOR hidden units softmax"
 cardOrder: 15
 cardImage: static/img/vis_cards/neural-network.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/metrics-panel.njk" import metricsPanel %}
-{% from "components/speed-control.njk" import speedControl %}
-{% from "components/stepper-control.njk" import stepperControl %}
 
-<link rel="stylesheet" href="static/css/neural-network.css">
+<link rel="stylesheet" href="static/css/neural-network.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, tool, plot, network, play,
+   curve, settings (group: controls = play + settings), trace. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Canvases + Controls -->
     <div class="col-md-7">
-        <!-- Decision Boundary Panel -->
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-th"></i> Decision Boundary</span>
+                <div class="panel-heading-content nn-heading">
+                    <span class="panel-title-text"><i class="fa fa-brain"></i> Decision regions</span>
+                    <span id="nn-badge" class="viz-badge nn-badge" role="status"></span>
                 </div>
             </div>
+            <div class="nn-toolbar"><div id="nn-tool"></div></div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="boundary-canvas" width="560" height="400"></canvas>
-                </div>
+                <figure id="nn-plot" class="nn-plot">
+                    <canvas data-fig-canvas tabindex="0" aria-label="The data and the network's predicted class over the input square. Hollow points are misclassified."></canvas>
+                    <figcaption><span class="nn-status" role="status"></span><span class="nn-hint"></span></figcaption>
+                </figure>
             </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'class-0', label: 'Class 0'},
-                        {class: 'class-1', label: 'Class 1'},
-                        {class: 'nn-boundary', label: 'Boundary', type: 'line'}
-                    ]
-                ) }}
+            <div class="panel-body nn-play-body"><div id="nn-play"></div></div>
+            <div class="nn-curve-wrap">
+                <h5>Training curve</h5>
+                <figure id="nn-curve"><svg viewBox="0 0 560 136" role="img" aria-label="Loss and accuracy after each epoch; click to go to an epoch"></svg><figcaption></figcaption></figure>
             </div>
         </div>
 
-        <!-- Network Architecture Panel -->
         <div class="panel panel-default">
-            <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-brain"></i> Network Architecture</span>
-                </div>
-            </div>
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-sitemap"></i> Network</h3></div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="network-canvas" width="560" height="200"></canvas>
-                </div>
+                <figure id="nn-network" class="nn-network">
+                    <canvas aria-label="The network: each hidden and output unit drawn as a map of its value over the input square; lines are weights, blue positive, red negative."></canvas>
+                    <figcaption class="nn-net-caption"></figcaption>
+                </figure>
             </div>
         </div>
 
-        <!-- Controls Panel -->
         <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-sliders"></i> Controls</h3>
-            </div>
-            <div class="panel-body compact-panel nn-controls-panel">
-                <div class="nn-options-col">
-                    <div class="nn-option-group">
-                        <div class="option-row">
-                            <label>Dataset:</label>
-                            <select id="dataset-select" class="form-control input-sm">
-                                <option value="xor" selected>XOR</option>
-                                <option value="moons">Moons</option>
-                                <option value="circles">Circles</option>
-                                <option value="spiral">Spiral</option>
-                                <option value="blobs">Blobs</option>
-                            </select>
-                        </div>
-                        <div class="option-row">
-                            <label>Activation:</label>
-                            <select id="activation-select" class="form-control input-sm">
-                                <option value="relu" selected>ReLU</option>
-                                <option value="sigmoid">Sigmoid</option>
-                                <option value="tanh">Tanh</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="nn-option-group">
-                        <div class="option-row">
-                            <label>Layers:</label>
-                            {{ stepperControl(id='layers', value='1', title='layer') }}
-                        </div>
-                        <div class="option-row">
-                            <label>Neurons:</label>
-                            {{ stepperControl(id='neurons', value='4', title='neurons') }}
-                        </div>
-                    </div>
-                    <div class="nn-option-group">
-                        <div class="option-row">
-                            <label>LR:</label>
-                            <input type="range" id="lr-slider" min="0.001" max="0.5" step="0.001" value="0.05">
-                            <span id="lr-value" class="range-value">0.050</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="nn-playback-col">
-                    <div class="btn-toolbar" role="toolbar">
-                        <button id="btn-train" class="btn btn-sm btn-success" title="Train">
-                            <i class="fa fa-play"></i>
-                        </button>
-                        <button id="btn-pause" class="btn btn-sm btn-warning" title="Pause" disabled>
-                            <i class="fa fa-pause"></i>
-                        </button>
-                        <button id="btn-step" class="btn btn-sm btn-info" title="Step (1 epoch)">
-                            <i class="fa fa-step-forward"></i>
-                        </button>
-                        <button id="btn-reset" class="btn btn-sm btn-danger" title="Reset">
-                            <i class="fa fa-refresh"></i>
-                        </button>
-                    </div>
-                    {{ speedControl() }}
-                    <div class="playback-status">
-                        <span id="epoch-display">Epoch: 0</span>
-                    </div>
-                </div>
-            </div>
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-sliders"></i> Settings</h3></div>
+            <div class="panel-body"><div id="nn-settings"></div></div>
         </div>
     </div>
 
-    <!-- Right Column: Info + Metrics -->
     <div class="col-md-5">
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-                    <h4><i class="fa fa-brain"></i> Feed-Forward Neural Network</h4>
+                    <h4><i class="fa fa-brain"></i> Feed-forward neural network</h4>
                     <p>
-                        A feed-forward neural network passes inputs through layers of
-                        interconnected neurons, each applying a weighted sum followed by a
-                        non-linear activation function. The network learns by adjusting
-                        weights via backpropagation to minimize classification error.
+                        Each hidden unit takes a weighted sum of the layer before it, adds a bias and applies an
+                        activation function. The output layer turns its sums into class probabilities with softmax.
+                        Training nudges every weight downhill on the cross-entropy loss, one point at a time.
                     </p>
-                    <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
+                    <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
                     <ul class="interaction-list">
-                        <li><strong>Press Play</strong> to train the network continuously</li>
-                        <li><strong>Step</strong> to advance one epoch at a time</li>
-                        <li><strong>Click</strong> on the decision boundary canvas to add points</li>
-                        <li><strong>Adjust layers/neurons</strong> to change the architecture</li>
-                        <li><strong>Switch activation</strong> to see ReLU vs Sigmoid vs Tanh</li>
-                        <li><strong>Try XOR or Spiral</strong> to see why depth matters</li>
+                        <li><strong>Train</strong> runs epochs; <strong>Epoch</strong> runs one. Drag the epoch slider or click the curve to go back.</li>
+                        <li><strong>Inspect</strong>, then click a point: the Trace tab follows it through every layer.</li>
+                        <li><strong>Hover or click a unit</strong> in the Network panel to see what it computes over the whole input square.</li>
+                        <li><strong>Add</strong> or <strong>Delete</strong> points to make your own data.</li>
                     </ul>
+                    <h4><i class="fa fa-lightbulb-o"></i> Try this</h4>
+                    <ol>
+                        <li>XOR with one layer of 2 units, then 4. Why does 2 struggle?</li>
+                        <li>Spiral: one layer of 4 units, then two layers of 8. Watch the hidden units of layer 2.</li>
+                        <li>Overlap: a big network keeps lowering the loss. Is it learning anything general?</li>
+                        <li>Set η to 1 on Spiral with three layers. What happens to the loss?</li>
+                    </ol>
                 '},
+                {id: 'trace', icon: 'fa-crosshairs', label: 'Trace', content: '<div id="nn-trace"></div>'},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
-                    <h4><i class="fa fa-cogs"></i> Forward Pass</h4>
+                    <h4><i class="fa fa-arrow-right"></i> Forward pass</h4>
                     <ol class="algorithm-steps">
-                        <li>Input features <code>[x1, x2]</code> enter the network</li>
-                        <li>Each neuron computes <code>z = Wx + b</code></li>
-                        <li>Apply activation: <code>a = f(z)</code></li>
-                        <li>Output layer uses softmax for class probabilities</li>
-                        <li>Predict the class with highest probability</li>
+                        <li>The point enters centred: <code>a⁰ = (2x − 1, 2y − 1)</code></li>
+                        <li>Each layer: <code>zˡ = Wˡ aˡ⁻¹ + bˡ</code>, then <code>aˡ = f(zˡ)</code></li>
+                        <li>Output: <code>p = softmax(zᴸ)</code>; predict the largest</li>
                     </ol>
-                    <h4><i class="fa fa-refresh"></i> Backpropagation</h4>
+                    <h4><i class="fa fa-arrow-left"></i> Backward pass (one point)</h4>
                     <ol class="algorithm-steps">
-                        <li>Compute cross-entropy loss at output</li>
-                        <li>Propagate gradients backward through layers</li>
-                        <li>Update weights: <code>W -= lr * dL/dW</code></li>
-                        <li>Repeat for each training sample (SGD)</li>
+                        <li>Output error: <code>δᴸ = p − y</code> (y one-hot)</li>
+                        <li>Back one layer: <code>δˡ = (Wˡ⁺¹)ᵀ δˡ⁺¹ ⊙ f′(zˡ)</code></li>
+                        <li>Update: <code>Wˡ −= η δˡ (aˡ⁻¹)ᵀ</code>, <code>bˡ −= η δˡ</code></li>
                     </ol>
+                    <p class="note">One epoch visits every point once, in a shuffled order. The shuffle and the starting weights are seeded, so the same settings always train the same way.</p>
                 '},
                 {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
-                    <h4><i class="fa fa-superscript"></i> Activation Functions</h4>
+                    <h4>Activations</h4>
                     <ul class="formula-list">
-                        <li><strong>ReLU</strong>: <code>f(x) = max(0, x)</code></li>
-                        <li><strong>Sigmoid</strong>: <code>f(x) = 1 / (1 + e^-x)</code></li>
-                        <li><strong>Tanh</strong>: <code>f(x) = (e^x - e^-x) / (e^x + e^-x)</code></li>
+                        <li><strong>ReLU</strong>: <code>f(z) = max(0, z)</code>, <code>f′ = 1 if z &gt; 0 else 0</code></li>
+                        <li><strong>Tanh</strong>: <code>f(z) = tanh z</code>, <code>f′ = 1 − tanh² z</code></li>
+                        <li><strong>Sigmoid</strong>: <code>f(z) = 1 / (1 + e⁻ᶻ)</code>, <code>f′ = f(1 − f)</code></li>
                     </ul>
-                    <h4><i class="fa fa-line-chart"></i> Cross-Entropy Loss</h4>
-                    <p><code>L = -[y log(p) + (1-y) log(1-p)]</code></p>
-                    <p class="formula-desc">Measures how far predicted probabilities are from true labels.</p>
-                    <h4><i class="fa fa-arrow-down"></i> Weight Update</h4>
-                    <p><code>W = W - lr * dL/dW</code></p>
-                    <p class="formula-desc">Gradient descent moves weights in the direction that reduces loss.</p>
+                    <h4>Softmax and cross-entropy</h4>
+                    <p><code>pₖ = eᶻᵏ / Σⱼ eᶻʲ</code> and <code>L = −ln p_c</code> for the true class c.</p>
+                    <p class="formula-desc">Together their gradient is simply <code>p − y</code>: that is where backpropagation starts.</p>
+                    <h4>Starting weights</h4>
+                    <p class="formula-desc">Gaussian, with standard deviation <code>√(2 / fan-in)</code> into ReLU units (He) and <code>√(2 / (fan-in + fan-out))</code> otherwise (Xavier); biases start at 0.</p>
                 '}
-            ]
-        ) }}
-
-        {{ metricsPanel(
-            title='Metrics',
-            metrics=[
-                {icon: 'fa-repeat', label: 'Epoch', id: 'metric-epoch', default: '0'},
-                {icon: 'fa-line-chart', label: 'Loss', id: 'metric-loss', default: '-'},
-                {icon: 'fa-check-circle', label: 'Accuracy', id: 'metric-accuracy', default: '0%'},
-                {icon: 'fa-sitemap', label: 'Architecture', id: 'metric-architecture', default: '2-4-2'},
-                {icon: 'fa-sliders', label: 'Learning Rate', id: 'metric-lr', default: '0.050'},
-                {icon: 'fa-info-circle', label: 'Status', id: 'metric-status', default: 'Ready'}
             ]
         ) }}
     </div>

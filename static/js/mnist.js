@@ -1,1442 +1,335 @@
 /**
- * Dimensionality Reduction Visualizer
+ * Embeddings visualizer (MNIST and CIFAR-10), on the viz runtime (see VIZ_RUNTIME.md). The model and the state are in
+ * mnist-model.js; the projections and the images load from static/json.
  *
- * Interactive visualization of image datasets projected into 2D
- * using PCA, t-SNE, and UMAP algorithms.
- *
- * Supports two datasets:
- * 1. MNIST - 28x28 grayscale handwritten digits (0-9)
- * 2. CIFAR-10 - 32x32 RGB images of 10 object classes
- *
- * For each dataset, supports two data sources:
- * 1. Raw pixels - direct pixel vector to 2D projection
- * 2. CNN embeddings - learned features with training evolution
+ * Parts: badge, plot (figure: every image as a point; hover to see it, click to pick it), legend (click a class to
+ * pick it out, the eye hides it), play (step through training), timeline (accuracy by epoch; click an epoch), pick (the
+ * picked image and its nearest neighbours in the picture), settings, classes (Classes tab), math (Math tab).
+ * Group controls = play + settings.
  */
+import { defineViz, fitCanvas } from './lib/viz-runtime.js';
+import { DATASETS, DATASET_ORDER, SOURCES, METHODS, METHOD_ORDER, SNAPSHOTS, K, NEIGHBOURS, STATE_VERSION, STATE_DEFAULTS,
+         LEGACY_PARAMS, migrateState, normalizeState, derive as deriveModel, describe, files } from './mnist-model.js';
 
-(function() {
-    'use strict';
+const col = (name, a) => window.EAIColor(name, a);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const readonly = () => document.documentElement.hasAttribute('data-readonly');
+const mono = () => getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim() || 'monospace';
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const pct = v => `${(100 * v).toFixed(0)}%`;
+const classCol = (k, a) => col(`class-${k}`, a);
 
-    // ============================================
-    // Constants (using shared ThemeManager for colors)
-    // ============================================
+// ---- data: the points file and the images file for (dataset, source), fetched once each ----
 
-    // Get ThemeManager from shared library (loaded via base.njk)
-    const getThemeManager = () => window.VizLib?.ThemeManager;
-
-    // Helper to get colors based on current theme
-    const getColors = (isDark) => {
-        const TM = getThemeManager();
-        if (TM) {
-            return TM.getColors('categorical');
-        }
-        // Fallback if VizLib not loaded yet
-        return isDark ? [
-            EAIColor('class-0', 'dark'), EAIColor('class-1', 'dark'), EAIColor('class-2', 'dark'), EAIColor('class-3', 'dark'), EAIColor('class-4', 'dark'),
-            EAIColor('class-5', 'dark'), EAIColor('class-6', 'dark'), EAIColor('class-7', 'dark'), EAIColor('class-8', 'dark'), EAIColor('class-9', 'dark')
-        ] : [
-            EAIColor('class-0', 'light'), EAIColor('class-1', 'light'), EAIColor('class-2', 'light'), EAIColor('class-3', 'light'), EAIColor('class-4', 'light'),
-            EAIColor('class-5', 'light'), EAIColor('class-6', 'light'), EAIColor('class-7', 'light'), EAIColor('class-8', 'light'), EAIColor('class-9', 'light')
-        ];
-    };
-
-    // Labels use shared ThemeManager when available
-    const getLabels = (dataset) => {
-        const TM = getThemeManager();
-        if (TM) {
-            return TM.getLabels(dataset);
-        }
-        // Fallback
-        return dataset === 'cifar10'
-            ? ['airplane', 'automobile', 'bird', 'cat', 'deer', 'dog', 'frog', 'horse', 'ship', 'truck']
-            : ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    };
-
-    // Data URLs
-    // Embeddings and images are split for lazy loading
-    // Images are only loaded on first hover to improve initial load time
-    const DATA_URLS = {
-        mnist: {
-            raw: 'static/json/mnist-embeddings.json',
-            rawImages: 'static/json/mnist-embeddings-images.json',
-            cnn: 'static/json/mnist-training-embeddings.json',
-            cnnImages: 'static/json/mnist-training-embeddings-images.json'
-        },
-        cifar10: {
-            raw: 'static/json/cifar10-embeddings.json',
-            rawImages: 'static/json/cifar10-embeddings-images.json',
-            cnn: 'static/json/cifar10-training-embeddings.json',
-            cnnImages: 'static/json/cifar10-training-embeddings-images.json'
-        }
-    };
-
-    // ============================================
-    // Quadtree for efficient point lookup (uses shared VizLib.Quadtree)
-    // ============================================
-
-    const getQuadtreeClass = () => window.VizLib.Quadtree;
-
-    // ============================================
-    // Data Manager
-    // ============================================
-
-    class DataManager {
-        constructor() {
-            this.currentDataset = 'mnist';  // 'mnist' or 'cifar10'
-            this.rawData = { mnist: null, cifar10: null };
-            this.cnnData = { mnist: null, cifar10: null };
-            // Images are lazy-loaded separately for faster initial load
-            this.rawImages = { mnist: null, cifar10: null };
-            this.cnnImages = { mnist: null, cifar10: null };
-            this.currentSource = 'cnn';  // 'raw' or 'cnn'
-            this.currentSnapshotIndex = 0;
-            this.currentAlgorithm = 'tsne';
-            this.visibleClasses = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-            this.highlightedClass = null;
-            this._imagesLoading = { raw: {}, cnn: {} };  // Track loading state per dataset
-        }
-
-        async loadRawData() {
-            const dataset = this.currentDataset;
-            if (this.rawData[dataset]) return;
-            const url = DATA_URLS[dataset].raw;
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(`Failed to load raw data: ${response.statusText}`);
-            this.rawData[dataset] = await response.json();
-        }
-
-        async loadCNNData() {
-            const dataset = this.currentDataset;
-            if (this.cnnData[dataset]) return;
-            const url = DATA_URLS[dataset].cnn;
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(`Failed to load CNN data: ${response.statusText}`);
-            this.cnnData[dataset] = await response.json();
-        }
-
-        // Lazy load images for the current dataset/source
-        async loadImages() {
-            const dataset = this.currentDataset;
-            const source = this.currentSource;
-            const imagesStore = source === 'raw' ? this.rawImages : this.cnnImages;
-            const loadingStore = this._imagesLoading[source];
-
-            // Already loaded
-            if (imagesStore[dataset]) return imagesStore[dataset];
-
-            // Already loading - wait for it
-            if (loadingStore[dataset]) return loadingStore[dataset];
-
-            // Start loading
-            const url = source === 'raw' ?
-                DATA_URLS[dataset].rawImages :
-                DATA_URLS[dataset].cnnImages;
-
-            loadingStore[dataset] = (async () => {
-                const response = await fetch(url);
-                if (!response.ok) throw new Error(`Failed to load images: ${response.statusText}`);
-                imagesStore[dataset] = await response.json();
-                return imagesStore[dataset];
-            })();
-
-            return loadingStore[dataset];
-        }
-
-        // Get image for a sample (may be undefined if images not loaded yet)
-        getImage(sampleIndex) {
-            const dataset = this.currentDataset;
-            const images = this.currentSource === 'raw' ?
-                this.rawImages[dataset] :
-                this.cnnImages[dataset];
-            return images?.[sampleIndex];
-        }
-
-        // Check if images are loaded
-        hasImages() {
-            const dataset = this.currentDataset;
-            const images = this.currentSource === 'raw' ?
-                this.rawImages[dataset] :
-                this.cnnImages[dataset];
-            return images !== null;
-        }
-
-        setDataset(dataset) {
-            this.currentDataset = dataset;
-            this.currentSnapshotIndex = 0;
-        }
-
-        setSource(source) {
-            this.currentSource = source;
-        }
-
-        setSnapshotIndex(index) {
-            this.currentSnapshotIndex = index;
-        }
-
-        getCurrentSamples() {
-            const dataset = this.currentDataset;
-            if (this.currentSource === 'raw') {
-                const samples = this.rawData[dataset]?.samples || [];
-                // Add index for image lookup if not already present
-                if (samples.length > 0 && samples[0].idx === undefined) {
-                    samples.forEach((s, i) => s.idx = i);
-                }
-                return samples;
-            } else {
-                const cnnData = this.cnnData[dataset];
-                if (!cnnData) return [];
-
-                const snapshots = cnnData.snapshots || [];
-                const snapshot = snapshots[this.currentSnapshotIndex];
-                if (!snapshot) return [];
-
-                // New format: samples stored separately, snapshots have only embeddings
-                if (cnnData.samples && snapshot.embeddings) {
-                    // Cache merged samples to avoid recreating on every call
-                    const cacheKey = `${dataset}_${this.currentSnapshotIndex}`;
-                    if (this._samplesCache?.key === cacheKey) {
-                        return this._samplesCache.samples;
-                    }
-
-                    // Merge sample data with snapshot embeddings, include index for image lookup
-                    const mergedSamples = cnnData.samples.map((sample, i) => ({
-                        ...sample,
-                        idx: i,
-                        embeddings: snapshot.embeddings[i]
-                    }));
-
-                    this._samplesCache = { key: cacheKey, samples: mergedSamples };
-                    return mergedSamples;
-                }
-
-                // Legacy format: samples embedded in snapshot
-                const samples = snapshot.samples || [];
-                if (samples.length > 0 && samples[0].idx === undefined) {
-                    samples.forEach((s, i) => s.idx = i);
-                }
-                return samples;
-            }
-        }
-
-        getCurrentSnapshot() {
-            if (this.currentSource !== 'cnn') return null;
-            const dataset = this.currentDataset;
-            return this.cnnData[dataset]?.snapshots?.[this.currentSnapshotIndex] || null;
-        }
-
-        getSnapshotCount() {
-            const dataset = this.currentDataset;
-            return this.cnnData[dataset]?.snapshots?.length || 0;
-        }
-
-        getSnapshotEpochs() {
-            const dataset = this.currentDataset;
-            return this.cnnData[dataset]?.metadata?.snapshotEpochs || [];
-        }
-
-        getTotalEpochs() {
-            const dataset = this.currentDataset;
-            return this.cnnData[dataset]?.metadata?.epochs || 10;
-        }
-
-        getClassLabels() {
-            // Use shared ThemeManager when available
-            return getLabels(this.currentDataset);
-        }
-
-        getColors(isDarkTheme) {
-            // Use shared ThemeManager when available
-            return getColors(isDarkTheme);
-        }
-
-        getImageSize() {
-            return this.currentDataset === 'mnist' ? 28 : 32;
-        }
-
-        getImageChannels() {
-            return this.currentDataset === 'mnist' ? 1 : 3;
-        }
-
-        getRawDimensions() {
-            return this.currentDataset === 'mnist' ? 784 : 3072;
-        }
-
-        getVisibleSamples() {
-            return this.getCurrentSamples().filter(s => this.visibleClasses.has(s.label));
-        }
-
-        getEmbedding(sample) {
-            return sample.embeddings[this.currentAlgorithm];
-        }
-
-        setAlgorithm(algorithm) {
-            this.currentAlgorithm = algorithm;
-        }
-
-        toggleClass(classIdx) {
-            if (this.visibleClasses.has(classIdx)) {
-                this.visibleClasses.delete(classIdx);
-            } else {
-                this.visibleClasses.add(classIdx);
-            }
-        }
-
-        isClassVisible(classIdx) {
-            return this.visibleClasses.has(classIdx);
-        }
-
-        showAllClasses() {
-            this.visibleClasses = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-        }
-
-        hideAllClasses() {
-            this.visibleClasses.clear();
-        }
-
-        setHighlightedClass(classIdx) {
-            this.highlightedClass = classIdx;
-        }
-
-        clearHighlight() {
-            this.highlightedClass = null;
-        }
+const cache = new Map(), pending = new Map();
+let viz = null;
+function fetchOnce(url, then) {
+    if (cache.has(url)) return cache.get(url);
+    if (!pending.has(url)) {
+        pending.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.json(); })
+            .then(json => { const v = then ? then(json) : json; cache.set(url, v); return v; })
+            .then(v => (v instanceof Promise ? v : null))
+            .then(() => viz?.refresh())
+            .catch(() => { pending.delete(url); const el = document.querySelector('#mn-badge'); if (el) el.textContent = 'Could not load the data.'; }));
     }
-
-    // ============================================
-    // Scatter Plot Renderer (Canvas)
-    // ============================================
-
-    class ScatterRenderer {
-        constructor(canvas, dataManager) {
-            this.canvas = canvas;
-            this.ctx = canvas.getContext('2d');
-            this.data = dataManager;
-            this.pointSize = 5;
-            this.opacity = 0.7;
-            this.showAxes = true;
-            this.padding = 50;
-            this.quadtree = null;
-            this.screenPoints = [];
-            this.isDarkTheme = false;
-
-            // Zoom and pan state
-            this.zoom = 1.0;
-            this.panX = 0;  // Pan offset in normalized coordinates
-            this.panY = 0;
-
-            // Setup high-DPI canvas scaling using shared utility
-            const setupHiDPICanvas =
-                window.VizLib?.CanvasUtils?.setupHiDPICanvas ||
-                window.VizLib?.setupHiDPICanvas;
-            if (!setupHiDPICanvas) {
-                throw new Error('VizLib Canvas setup is not available');
-            }
-            const { dpr, logicalWidth, logicalHeight } = setupHiDPICanvas(this.canvas);
-            this.dpr = dpr;
-            this.logicalWidth = logicalWidth;
-            this.logicalHeight = logicalHeight;
-        }
-
-        resetView() {
-            this.zoom = 1.0;
-            this.panX = 0;
-            this.panY = 0;
-        }
-
-        // Convert screen coordinates to normalized data coordinates (0-1 range)
-        screenToNormalized(sx, sy) {
-            // Use logical dimensions (CSS pixels, not device pixels)
-            const width = this.logicalWidth;
-            const height = this.logicalHeight;
-            const plotWidth = width - 2 * this.padding;
-            const plotHeight = height - 2 * this.padding;
-            const centerX = width / 2;
-            const centerY = height / 2;
-
-            // Reverse the zoom/pan transform
-            const nx = ((sx - centerX) / this.zoom + centerX - this.padding) / plotWidth - this.panX + 0.5;
-            const ny = ((sy - centerY) / this.zoom + centerY - this.padding) / plotHeight - this.panY + 0.5;
-            return [nx, 1 - ny];  // Flip Y back
-        }
-
-        updateTheme() {
-            this.isDarkTheme = document.documentElement.getAttribute('data-theme') === 'gruvbox-dark';
-        }
-
-        getColor(classIdx) {
-            const colors = this.data.getColors(this.isDarkTheme);
-            return colors[classIdx];
-        }
-
-        render() {
-            this.updateTheme();
-            const ctx = this.ctx;
-            // Use logical dimensions (CSS pixels) for all drawing
-            const width = this.logicalWidth;
-            const height = this.logicalHeight;
-            const dpr = this.dpr;
-
-            // Reset transform and apply DPI scaling for crisp rendering
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-            // Clear canvas
-            ctx.clearRect(0, 0, width, height);
-
-            // Background
-            const bgColor = this.isDarkTheme ? EAIColor('canvas', 'dark') : EAIColor('surface', 'light');
-            ctx.fillStyle = bgColor;
-            ctx.fillRect(0, 0, width, height);
-
-            // Get visible samples
-            const samples = this.data.getVisibleSamples();
-            if (samples.length === 0) {
-                this.drawNoDataMessage(ctx, width, height);
-                return;
-            }
-
-            // Compute bounds for ALL current samples for consistent scaling
-            // Use cached bounds if available
-            const allSamples = this.data.getCurrentSamples();
-            const boundsKey = `${this.data.currentDataset}_${this.data.currentSource}_${this.data.currentSnapshotIndex}_${this.data.currentAlgorithm}`;
-
-            let xMin, xMax, yMin, yMax;
-            if (this._boundsCache?.key === boundsKey) {
-                ({ xMin, xMax, yMin, yMax } = this._boundsCache);
-            } else {
-                // Compute bounds efficiently without spread operator
-                xMin = Infinity; xMax = -Infinity;
-                yMin = Infinity; yMax = -Infinity;
-                for (const sample of allSamples) {
-                    const [x, y] = this.data.getEmbedding(sample);
-                    if (x < xMin) xMin = x;
-                    if (x > xMax) xMax = x;
-                    if (y < yMin) yMin = y;
-                    if (y > yMax) yMax = y;
-                }
-                this._boundsCache = { key: boundsKey, xMin, xMax, yMin, yMax };
-            }
-
-            // Add padding to bounds
-            const xRange = xMax - xMin || 1;
-            const yRange = yMax - yMin || 1;
-            const xPad = xRange * 0.05;
-            const yPad = yRange * 0.05;
-
-            // Scale functions with zoom and pan
-            const plotWidth = width - 2 * this.padding;
-            const plotHeight = height - 2 * this.padding;
-            const centerX = width / 2;
-            const centerY = height / 2;
-
-            // Base scale: data -> normalized (0-1) -> screen
-            const baseScaleX = x => this.padding + (x - (xMin - xPad)) / (xRange + 2 * xPad) * plotWidth;
-            const baseScaleY = y => this.padding + (1 - (y - (yMin - yPad)) / (yRange + 2 * yPad)) * plotHeight;
-
-            // Apply zoom (centered on canvas center) and pan
-            const scaleX = x => {
-                const base = baseScaleX(x);
-                const normalized = (base - this.padding) / plotWidth;  // 0-1
-                const panned = normalized + this.panX - 0.5;  // Apply pan, center at 0
-                return centerX + panned * plotWidth * this.zoom;
-            };
-            const scaleY = y => {
-                const base = baseScaleY(y);
-                const normalized = (base - this.padding) / plotHeight;  // 0-1
-                const panned = normalized + this.panY - 0.5;  // Apply pan, center at 0
-                return centerY + panned * plotHeight * this.zoom;
-            };
-
-            // Draw axes
-            if (this.showAxes) {
-                this.drawAxes(ctx, xMin - xPad, xMax + xPad, yMin - yPad, yMax + yPad, scaleX, scaleY);
-            }
-
-            // Build quadtree and prepare screen points
-            const QuadtreeClass = getQuadtreeClass();
-            this.quadtree = new QuadtreeClass({ x: 0, y: 0, width, height });
-            this.screenPoints = [];
-
-            // Calculate screen positions
-            for (const sample of samples) {
-                const [ex, ey] = this.data.getEmbedding(sample);
-                const sx = scaleX(ex);
-                const sy = scaleY(ey);
-                const screenPoint = { x: sx, y: sy, sample };
-                this.screenPoints.push(screenPoint);
-                this.quadtree.insert(screenPoint);
-            }
-
-            const highlightedClass = this.data.highlightedClass;
-
-            // Batch points by color for faster drawing
-            const pointsByColor = new Map();
-
-            for (const sp of this.screenPoints) {
-                let opacity;
-                if (highlightedClass !== null) {
-                    opacity = sp.sample.label === highlightedClass ? 1.0 : 0.15;
-                } else {
-                    opacity = this.opacity;
-                }
-
-                const colorKey = `${sp.sample.label}_${opacity}`;
-                if (!pointsByColor.has(colorKey)) {
-                    pointsByColor.set(colorKey, {
-                        color: this.hexToRgba(this.getColor(sp.sample.label), opacity),
-                        points: [],
-                        isHighlighted: highlightedClass !== null && sp.sample.label === highlightedClass
-                    });
-                }
-                pointsByColor.get(colorKey).points.push(sp);
-            }
-
-            // Draw non-highlighted first, then highlighted on top
-            const sortedColors = [...pointsByColor.entries()].sort((a, b) =>
-                (a[1].isHighlighted ? 1 : 0) - (b[1].isHighlighted ? 1 : 0)
-            );
-
-            for (const [, { color, points }] of sortedColors) {
-                ctx.fillStyle = color;
-                ctx.beginPath();
-                for (const sp of points) {
-                    ctx.moveTo(sp.x + this.pointSize, sp.y);
-                    ctx.arc(sp.x, sp.y, this.pointSize, 0, Math.PI * 2);
-                }
-                ctx.fill();
-            }
-        }
-
-        drawAxes(ctx, xMin, xMax, yMin, yMax, scaleX, scaleY) {
-            const axisColor = this.isDarkTheme ? EAIColor('grid', 'dark') : EAIColor('grid', 'light');
-            const textColor = this.isDarkTheme ? EAIColor('muted', 'dark') : EAIColor('muted', 'light');
-            const width = this.logicalWidth;
-            const height = this.logicalHeight;
-
-            ctx.strokeStyle = axisColor;
-            ctx.lineWidth = 1;
-            ctx.fillStyle = textColor;
-            ctx.font = '10px Menlo, Monaco, Consolas, monospace';
-
-            // Draw border
-            ctx.beginPath();
-            ctx.strokeRect(this.padding, this.padding,
-                          width - 2 * this.padding,
-                          height - 2 * this.padding);
-
-            // X axis label
-            ctx.textAlign = 'center';
-            ctx.fillText('Component 1', width / 2, height - 10);
-
-            // Y axis label
-            ctx.save();
-            ctx.translate(15, height / 2);
-            ctx.rotate(-Math.PI / 2);
-            ctx.fillText('Component 2', 0, 0);
-            ctx.restore();
-        }
-
-        drawNoDataMessage(ctx, width, height) {
-            const textColor = this.isDarkTheme ? EAIColor('muted', 'dark') : EAIColor('muted', 'light');
-            ctx.fillStyle = textColor;
-            ctx.font = '14px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('No classes selected. Use the filter to show classes.', width / 2, height / 2);
-        }
-
-        hexToRgba(hex, alpha) {
-            return window.VizLib.ThemeManager.hexToRgba(hex, alpha);
-        }
-
-        findPointAt(x, y) {
-            if (!this.quadtree) return null;
-            const candidates = this.quadtree.queryRadius(x, y, this.pointSize + 3);
-            if (candidates.length === 0) return null;
-
-            let closest = null;
-            let minDist = Infinity;
-            for (const p of candidates) {
-                const dist = Math.hypot(p.x - x, p.y - y);
-                if (dist < minDist && dist <= this.pointSize + 3) {
-                    minDist = dist;
-                    closest = p;
-                }
-            }
-            return closest?.sample || null;
-        }
-    }
-
-    // ============================================
-    // Image Renderer
-    // ============================================
-
-    class ImageRenderer {
-        // Cache for decoded images
-        static imageCache = new Map();
-
-        static renderToCanvas(canvas, imageData, imageSize, channels, scale = 3) {
-            const ctx = canvas.getContext('2d');
-            ctx.imageSmoothingEnabled = false;
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            // Check if image is base64 PNG string or pixel array
-            if (typeof imageData === 'string') {
-                // Base64 PNG - use cached Image object or create new one
-                let img = this.imageCache.get(imageData);
-                if (img && img.complete) {
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                } else {
-                    // Create and cache image
-                    img = new Image();
-                    img.onload = () => {
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    };
-                    img.src = 'data:image/png;base64,' + imageData;
-                    this.imageCache.set(imageData, img);
-
-                    // Limit cache size
-                    if (this.imageCache.size > 100) {
-                        const firstKey = this.imageCache.keys().next().value;
-                        this.imageCache.delete(firstKey);
-                    }
-                }
-            } else {
-                // Legacy: pixel array
-                const pixelData = ctx.createImageData(imageSize, imageSize);
-
-                if (channels === 1) {
-                    // Grayscale (MNIST)
-                    for (let i = 0; i < imageData.length; i++) {
-                        const val = imageData[i];
-                        const idx = i * 4;
-                        pixelData.data[idx] = val;
-                        pixelData.data[idx + 1] = val;
-                        pixelData.data[idx + 2] = val;
-                        pixelData.data[idx + 3] = 255;
-                    }
-                } else {
-                    // RGB (CIFAR-10)
-                    for (let i = 0; i < imageSize * imageSize; i++) {
-                        const idx = i * 4;
-                        const pixelIdx = i * 3;
-                        pixelData.data[idx] = imageData[pixelIdx];
-                        pixelData.data[idx + 1] = imageData[pixelIdx + 1];
-                        pixelData.data[idx + 2] = imageData[pixelIdx + 2];
-                        pixelData.data[idx + 3] = 255;
-                    }
-                }
-
-                const tempCanvas = document.createElement('canvas');
-                tempCanvas.width = imageSize;
-                tempCanvas.height = imageSize;
-                tempCanvas.getContext('2d').putImageData(pixelData, 0, 0);
-                ctx.drawImage(tempCanvas, 0, 0, canvas.width, canvas.height);
-            }
-        }
-    }
-
-    // ============================================
-    // UI Controller
-    // ============================================
-
-    class UIController {
-        constructor(dataManager, renderer) {
-            this.data = dataManager;
-            this.renderer = renderer;
-            this.tooltip = document.getElementById('digit-tooltip');
-            this.tooltipCanvas = document.getElementById('tooltip-canvas');
-            this.hoveredSample = null;
-            this.isPlaying = false;
-            this.playInterval = null;
-        }
-
-        init() {
-            this.setupDatasetSelector();
-            this.setupDataSourceToggle();
-            this.setupAlgorithmTabs();
-            this.setupClassFilter();
-            this.setupDisplayOptions();
-            this.setupInfoTabs();
-            this.setupCanvasInteraction();
-            this.setupComparisonTable();
-            this.setupHighlightClear();
-            this.setupTrainingTimeline();
-            this.buildLegend();
-            this.hideLoading();
-        }
-
-        hideLoading() {
-            const overlay = document.getElementById('loading-overlay');
-            if (overlay) overlay.style.display = 'none';
-        }
-
-        showLoading(message = 'Loading...') {
-            const overlay = document.getElementById('loading-overlay');
-            if (overlay) {
-                overlay.querySelector('.loading-text').textContent = message;
-                overlay.style.display = 'flex';
-            }
-        }
-
-        setupDatasetSelector() {
-            const btnMNIST = document.getElementById('btn-mnist');
-            const btnCIFAR = document.getElementById('btn-cifar10');
-
-            btnMNIST?.addEventListener('click', async () => {
-                if (this.data.currentDataset === 'mnist') return;
-                btnMNIST.classList.add('active');
-                btnCIFAR.classList.remove('active');
-                await this.switchDataset('mnist');
-            });
-
-            btnCIFAR?.addEventListener('click', async () => {
-                if (this.data.currentDataset === 'cifar10') return;
-                btnCIFAR.classList.add('active');
-                btnMNIST.classList.remove('active');
-                await this.switchDataset('cifar10');
-            });
-        }
-
-        async switchDataset(dataset) {
-            this.showLoading(`Loading ${dataset.toUpperCase()} data...`);
-
-            this.data.setDataset(dataset);
-
-            // Load data for current source
-            if (this.data.currentSource === 'cnn') {
-                await this.data.loadCNNData();
-            } else {
-                await this.data.loadRawData();
-            }
-
-            // Update UI elements
-            this.updateDatasetInfo();
-            this.rebuildClassFilter();
-            this.rebuildLegend();
-            this.rebuildEpochMarkers();
-            this.updateEpochDisplay();
-
-            this.hideLoading();
-            this.renderer.resetView();
-            this.renderer.render();
-            this.updateMetrics();
-
-            // Images are loaded on-demand when user first hovers (see showTooltip)
-        }
-
-        updateDatasetInfo() {
-            const dataset = this.data.currentDataset;
-            const dims = this.data.getRawDimensions();
-            const size = this.data.getImageSize();
-            const channels = this.data.getImageChannels();
-
-            // Update info text
-            const info = document.getElementById('data-source-info');
-            if (info) {
-                if (this.data.currentSource === 'raw') {
-                    info.innerHTML = `<i class="fa fa-info-circle"></i> ${dims}-dim raw pixel values`;
-                } else {
-                    info.innerHTML = `<i class="fa fa-info-circle"></i> 128-dim features from trained CNN`;
-                }
-            }
-
-            // Update tooltip canvas size for different image sizes
-            if (this.tooltipCanvas) {
-                const scale = dataset === 'mnist' ? 3 : 2.625;  // 84px for both
-                this.tooltipCanvas.width = size * scale;
-                this.tooltipCanvas.height = size * scale;
-            }
-
-            // Update About tab content
-            const aboutHeader = document.querySelector('#tab-about h4:first-child');
-            if (aboutHeader) {
-                const icon = dataset === 'mnist' ? 'fa-images' : 'fa-camera';
-                const text = dataset === 'mnist' ? 'What is MNIST?' : 'What is CIFAR-10?';
-                aboutHeader.innerHTML = `<i class="fa ${icon}"></i> ${text}`;
-            }
-
-            const aboutText = document.querySelector('#tab-about p:first-of-type');
-            if (aboutText) {
-                if (dataset === 'mnist') {
-                    aboutText.innerHTML = `<strong>MNIST</strong> is a dataset of 70,000 handwritten digits (0-9),
-                        each represented as a 28x28 grayscale image (784 pixels).`;
-                } else {
-                    aboutText.innerHTML = `<strong>CIFAR-10</strong> is a dataset of 60,000 color images in 10 classes,
-                        each represented as a 32x32 RGB image (3,072 values).`;
-                }
-            }
-
-            // Update Two Views section
-            const twoViewsText = document.querySelector('#tab-about p:nth-of-type(2)');
-            if (twoViewsText) {
-                if (dataset === 'mnist') {
-                    twoViewsText.innerHTML = `<strong>Raw Pixels:</strong> Project the 784-dim pixel values directly.<br>
-                        <strong>CNN Embeddings:</strong> Project 128-dim features learned by a neural network.`;
-                } else {
-                    twoViewsText.innerHTML = `<strong>Raw Pixels:</strong> Project the 3,072-dim pixel values directly.<br>
-                        <strong>CNN Embeddings:</strong> Project 128-dim features learned by a neural network.`;
-                }
-            }
-        }
-
-        setupDataSourceToggle() {
-            const btnRaw = document.getElementById('btn-raw-pixels');
-            const btnCNN = document.getElementById('btn-cnn-embeddings');
-            const timeline = document.getElementById('training-timeline');
-
-            btnRaw?.addEventListener('click', async () => {
-                btnRaw.classList.add('active');
-                btnCNN.classList.remove('active');
-                timeline.style.display = 'none';
-
-                const dims = this.data.getRawDimensions();
-                document.getElementById('data-source-info').innerHTML =
-                    `<i class="fa fa-info-circle"></i> ${dims}-dim raw pixel values`;
-
-                this.showLoading('Loading raw pixel data...');
-                await this.data.loadRawData();
-                this.data.setSource('raw');
-                this.hideLoading();
-                this.renderer.resetView();
-                this.renderer.render();
-                this.updateMetrics();
-            });
-
-            btnCNN?.addEventListener('click', async () => {
-                btnCNN.classList.add('active');
-                btnRaw.classList.remove('active');
-                timeline.style.display = 'block';
-                document.getElementById('data-source-info').innerHTML =
-                    '<i class="fa fa-info-circle"></i> 128-dim features from trained CNN';
-
-                this.showLoading('Loading CNN embeddings...');
-                await this.data.loadCNNData();
-                this.data.setSource('cnn');
-                this.hideLoading();
-                this.rebuildEpochMarkers();
-                this.updateEpochDisplay();
-                this.renderer.resetView();
-                this.renderer.render();
-                this.updateMetrics();
-            });
-        }
-
-        setupTrainingTimeline() {
-            const slider = document.getElementById('epoch-slider');
-            const btnPlay = document.getElementById('btn-play-training');
-            const btnPause = document.getElementById('btn-pause-training');
-
-            slider?.addEventListener('input', (e) => {
-                this.setSnapshot(parseInt(e.target.value));
-            });
-
-            btnPlay?.addEventListener('click', () => {
-                this.startPlayback();
-            });
-
-            btnPause?.addEventListener('click', () => {
-                this.stopPlayback();
-            });
-        }
-
-        rebuildEpochMarkers() {
-            const slider = document.getElementById('epoch-slider');
-            const markersContainer = document.getElementById('epoch-markers');
-            const epochs = this.data.getSnapshotEpochs();
-            const totalEpochs = this.data.getTotalEpochs();
-
-            // Update total epochs display
-            const epochDisplay = document.querySelector('.epoch-display');
-            if (epochDisplay) {
-                const currentEpoch = document.getElementById('current-epoch')?.textContent || '0';
-                epochDisplay.innerHTML = `Epoch <strong id="current-epoch">${currentEpoch}</strong> / ${totalEpochs}`;
-            }
-
-            if (epochs.length > 0 && slider && markersContainer) {
-                slider.max = epochs.length - 1;
-                slider.value = this.data.currentSnapshotIndex;
-
-                markersContainer.innerHTML = epochs.map((e, i) =>
-                    `<span class="epoch-marker${i === this.data.currentSnapshotIndex ? ' active' : ''}" data-index="${i}">${e}</span>`
-                ).join('');
-
-                markersContainer.querySelectorAll('.epoch-marker').forEach(marker => {
-                    marker.addEventListener('click', () => {
-                        const index = parseInt(marker.dataset.index);
-                        slider.value = index;
-                        this.setSnapshot(index);
-                    });
-                });
-            }
-        }
-
-        setSnapshot(index) {
-            this.data.setSnapshotIndex(index);
-            this.updateEpochDisplay();
-            this.updateEpochMarkers(index);
-            this.renderer.render();
-            this.updateMetrics();
-        }
-
-        updateEpochDisplay() {
-            const snapshot = this.data.getCurrentSnapshot();
-            if (!snapshot) return;
-
-            document.getElementById('current-epoch').textContent = snapshot.epoch;
-            document.getElementById('current-accuracy').textContent =
-                snapshot.train_accuracy ? `${snapshot.train_accuracy.toFixed(1)}%` : '-';
-        }
-
-        updateEpochMarkers(activeIndex) {
-            document.querySelectorAll('.epoch-marker').forEach((marker, i) => {
-                marker.classList.toggle('active', i === activeIndex);
-            });
-        }
-
-        startPlayback() {
-            if (this.isPlaying) return;
-            this.isPlaying = true;
-
-            document.getElementById('btn-play-training').style.display = 'none';
-            document.getElementById('btn-pause-training').style.display = 'inline-block';
-
-            const slider = document.getElementById('epoch-slider');
-            const maxIndex = parseInt(slider.max);
-
-            this.playInterval = setInterval(() => {
-                let current = parseInt(slider.value);
-                current++;
-                if (current > maxIndex) {
-                    current = 0;
-                }
-                slider.value = current;
-                this.setSnapshot(current);
-            }, 1500); // 1.5 second per snapshot
-        }
-
-        stopPlayback() {
-            this.isPlaying = false;
-            if (this.playInterval) {
-                clearInterval(this.playInterval);
-                this.playInterval = null;
-            }
-
-            document.getElementById('btn-play-training').style.display = 'inline-block';
-            document.getElementById('btn-pause-training').style.display = 'none';
-        }
-
-        setupAlgorithmTabs() {
-            document.querySelectorAll('.algorithm-tabs .btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    document.querySelectorAll('.algorithm-tabs .btn').forEach(b =>
-                        b.classList.remove('active'));
-                    btn.classList.add('active');
-                    this.data.setAlgorithm(btn.dataset.algorithm);
-                    this.updateComparisonTableSelection(btn.dataset.algorithm);
-                    this.renderer.resetView();
-                    this.renderer.render();
-                });
-            });
-        }
-
-        setupClassFilter() {
-            this.rebuildClassFilter();
-
-            document.getElementById('btn-show-all')?.addEventListener('click', () => {
-                this.data.showAllClasses();
-                document.querySelectorAll('.digit-toggle').forEach(b => b.classList.add('active'));
-                this.updateLegendState();
-                this.updateMetrics();
-                this.renderer.render();
-            });
-
-            document.getElementById('btn-hide-all')?.addEventListener('click', () => {
-                this.data.hideAllClasses();
-                document.querySelectorAll('.digit-toggle').forEach(b => b.classList.remove('active'));
-                this.updateLegendState();
-                this.updateMetrics();
-                this.renderer.render();
-            });
-        }
-
-        rebuildClassFilter() {
-            const container = document.getElementById('digit-filter-grid');
-            if (!container) return;
-
-            container.innerHTML = '';
-            const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'gruvbox-dark';
-            const labels = this.data.getClassLabels();
-            const colors = this.data.getColors(isDarkTheme);
-
-            for (let i = 0; i < 10; i++) {
-                const btn = document.createElement('button');
-                btn.className = 'btn btn-sm digit-toggle active';
-                btn.dataset.classIdx = i;
-
-                // Use short labels for CIFAR-10
-                const shortLabel = this.data.currentDataset === 'mnist' ? i :
-                    labels[i].substring(0, 4);
-                btn.textContent = shortLabel;
-                btn.title = labels[i];
-
-                btn.style.backgroundColor = colors[i];
-                btn.style.borderColor = colors[i];
-
-                btn.addEventListener('click', () => {
-                    btn.classList.toggle('active');
-                    this.data.toggleClass(i);
-                    this.updateLegendState();
-                    this.updateMetrics();
-                    this.renderer.render();
-                });
-
-                container.appendChild(btn);
-            }
-        }
-
-        setupDisplayOptions() {
-            document.getElementById('point-size')?.addEventListener('input', (e) => {
-                this.renderer.pointSize = parseInt(e.target.value);
-                document.getElementById('size-value').textContent = e.target.value;
-                this.renderer.render();
-            });
-
-            document.getElementById('point-opacity')?.addEventListener('input', (e) => {
-                this.renderer.opacity = parseInt(e.target.value) / 100;
-                document.getElementById('opacity-value').textContent = e.target.value + '%';
-                this.renderer.render();
-            });
-
-            document.getElementById('show-axes')?.addEventListener('change', (e) => {
-                this.renderer.showAxes = e.target.checked;
-                this.renderer.render();
-            });
-        }
-
-        setupInfoTabs() {
-            document.querySelectorAll('.info-panel-tabs .btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    document.querySelectorAll('.info-panel-tabs .btn').forEach(b =>
-                        b.classList.remove('active'));
-                    btn.classList.add('active');
-                    document.querySelectorAll('.info-tab-content').forEach(tab =>
-                        tab.classList.remove('active'));
-                    document.getElementById(`tab-${btn.dataset.tab}`)?.classList.add('active');
-                });
-            });
-        }
-
-        setupComparisonTable() {
-            document.querySelectorAll('#comparison-table tbody tr').forEach(row => {
-                row.addEventListener('click', () => {
-                    const algorithm = row.dataset.algorithm;
-                    document.querySelectorAll('.algorithm-tabs .btn').forEach(b => {
-                        b.classList.toggle('active', b.dataset.algorithm === algorithm);
-                    });
-                    this.updateComparisonTableSelection(algorithm);
-                    this.data.setAlgorithm(algorithm);
-                    this.renderer.resetView();
-                    this.renderer.render();
-                });
-            });
-        }
-
-        updateComparisonTableSelection(algorithm) {
-            document.querySelectorAll('#comparison-table tbody tr').forEach(row => {
-                row.classList.toggle('selected-row', row.dataset.algorithm === algorithm);
-            });
-        }
-
-        setupHighlightClear() {
-            document.getElementById('btn-clear-highlight')?.addEventListener('click', () => {
-                this.data.clearHighlight();
-                this.updateHighlightInfo();
-                this.updateMetrics();
-                this.renderer.render();
-            });
-        }
-
-        setupCanvasInteraction() {
-            const canvas = this.renderer.canvas;
-
-            // Pan state
-            let isPanning = false;
-            let panStartX = 0;
-            let panStartY = 0;
-            let panStartPanX = 0;
-            let panStartPanY = 0;
-            let dragDistance = 0;
-
-            // Helper to get canvas coordinates from mouse event (in logical/CSS pixels)
-            const getCanvasCoords = (e) => {
-                const rect = canvas.getBoundingClientRect();
-                // Return coordinates in CSS pixels (logical), not device pixels
-                return {
-                    x: e.clientX - rect.left,
-                    y: e.clientY - rect.top
-                };
-            };
-
-            // Zoom with mouse wheel
-            canvas.addEventListener('wheel', (e) => {
-                e.preventDefault();
-
-                const coords = getCanvasCoords(e);
-                const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
-                const newZoom = Math.max(0.5, Math.min(10, this.renderer.zoom * zoomFactor));
-
-                // Zoom toward mouse position (use logical dimensions)
-                const width = this.renderer.logicalWidth;
-                const height = this.renderer.logicalHeight;
-                const plotWidth = width - 2 * this.renderer.padding;
-                const plotHeight = height - 2 * this.renderer.padding;
-                const centerX = width / 2;
-                const centerY = height / 2;
-
-                // Convert mouse position to normalized coordinates before zoom
-                const mouseNormX = (coords.x - centerX) / (plotWidth * this.renderer.zoom);
-                const mouseNormY = (coords.y - centerY) / (plotHeight * this.renderer.zoom);
-
-                // Apply zoom
-                this.renderer.zoom = newZoom;
-
-                // Adjust pan to keep mouse position fixed
-                const newMouseScreenX = centerX + mouseNormX * plotWidth * newZoom;
-                const newMouseScreenY = centerY + mouseNormY * plotHeight * newZoom;
-                this.renderer.panX += (coords.x - newMouseScreenX) / (plotWidth * newZoom);
-                this.renderer.panY += (coords.y - newMouseScreenY) / (plotHeight * newZoom);
-
-                this.renderer.render();
-            }, { passive: false });
-
-            // Pan with mouse drag
-            canvas.addEventListener('mousedown', (e) => {
-                if (e.button === 0) {  // Left click
-                    isPanning = true;
-                    panStartX = e.clientX;
-                    panStartY = e.clientY;
-                    panStartPanX = this.renderer.panX;
-                    panStartPanY = this.renderer.panY;
-                    dragDistance = 0;
-                    canvas.style.cursor = 'grabbing';
-                }
-            });
-
-            canvas.addEventListener('mousemove', (e) => {
-                if (isPanning) {
-                    const dx = e.clientX - panStartX;
-                    const dy = e.clientY - panStartY;
-                    dragDistance = Math.sqrt(dx * dx + dy * dy);
-
-                    // Use logical dimensions for pan calculation
-                    const plotWidth = this.renderer.logicalWidth - 2 * this.renderer.padding;
-                    const plotHeight = this.renderer.logicalHeight - 2 * this.renderer.padding;
-
-                    // Convert screen delta to pan delta (dx/dy are already in CSS pixels)
-                    const panDeltaX = dx / (plotWidth * this.renderer.zoom);
-                    const panDeltaY = dy / (plotHeight * this.renderer.zoom);
-
-                    this.renderer.panX = panStartPanX + panDeltaX;
-                    this.renderer.panY = panStartPanY + panDeltaY;
-
-                    this.hideTooltip();
-                    this.renderer.render();
-                    return;
-                }
-
-                // Normal hover behavior when not panning
-                const coords = getCanvasCoords(e);
-                const sample = this.renderer.findPointAt(coords.x, coords.y);
-
-                if (sample !== this.hoveredSample) {
-                    this.hoveredSample = sample;
-                    if (sample) {
-                        this.showTooltip(e.clientX, e.clientY, sample);
-                        canvas.style.cursor = 'pointer';
-                    } else {
-                        this.hideTooltip();
-                        canvas.style.cursor = 'grab';
-                    }
-                    this.updateMetrics();
-                } else if (sample) {
-                    this.updateTooltipPosition(e.clientX, e.clientY);
-                }
-            });
-
-            canvas.addEventListener('mouseup', (e) => {
-                if (isPanning) {
-                    isPanning = false;
-                    canvas.style.cursor = 'grab';
-                }
-            });
-
-            canvas.addEventListener('mouseleave', () => {
-                isPanning = false;
-                this.hoveredSample = null;
-                this.hideTooltip();
-                canvas.style.cursor = 'grab';
-                this.updateMetrics();
-            });
-
-            canvas.addEventListener('click', (e) => {
-                // Only handle click if we didn't drag significantly
-                if (dragDistance > 5) {
-                    dragDistance = 0;
-                    return;
-                }
-
-                const coords = getCanvasCoords(e);
-                const sample = this.renderer.findPointAt(coords.x, coords.y);
-
-                if (sample) {
-                    if (this.data.highlightedClass === sample.label) {
-                        this.data.clearHighlight();
-                    } else {
-                        this.data.setHighlightedClass(sample.label);
-                    }
-                } else {
-                    this.data.clearHighlight();
-                }
-
-                this.updateHighlightInfo();
-                this.updateMetrics();
-                this.renderer.render();
-            });
-
-            // Double-click to reset view
-            canvas.addEventListener('dblclick', (e) => {
-                e.preventDefault();
-                this.renderer.resetView();
-                this.renderer.render();
-            });
-
-            // Set initial cursor
-            canvas.style.cursor = 'grab';
-        }
-
-        async showTooltip(clientX, clientY, sample) {
-            const imageSize = this.data.getImageSize();
-            const channels = this.data.getImageChannels();
-
-            // Get image from lazy-loaded images (by index) or fall back to sample.image
-            let imageData = this.data.getImage(sample.idx);
-
-            if (!imageData && !this.data.hasImages()) {
-                // Images not loaded yet - trigger lazy load and show placeholder
-                this.tooltipCanvas.getContext('2d').fillStyle = EAIColor('grid');
-                this.tooltipCanvas.getContext('2d').fillRect(0, 0, this.tooltipCanvas.width, this.tooltipCanvas.height);
-
-                // Load images in background
-                this.data.loadImages().then(() => {
-                    // Re-render if same sample is still hovered
-                    if (this.hoveredSample === sample) {
-                        const img = this.data.getImage(sample.idx);
-                        if (img) {
-                            ImageRenderer.renderToCanvas(this.tooltipCanvas, img, imageSize, channels);
-                        }
-                    }
-                });
-            } else if (imageData) {
-                ImageRenderer.renderToCanvas(this.tooltipCanvas, imageData, imageSize, channels);
-            }
-
-            const labels = this.data.getClassLabels();
-            document.getElementById('tooltip-digit-value').textContent = labels[sample.label];
-
-            const [ex, ey] = this.data.getEmbedding(sample);
-            document.getElementById('tooltip-coords').textContent =
-                `(${ex.toFixed(2)}, ${ey.toFixed(2)})`;
-
-            this.updateTooltipPosition(clientX, clientY);
-            this.tooltip.classList.add('visible');
-        }
-
-        updateTooltipPosition(clientX, clientY) {
-            const tooltipWidth = 120;
-            const tooltipHeight = 130;
-            const padding = 15;
-
-            let left = clientX + padding;
-            let top = clientY + padding;
-
-            if (left + tooltipWidth > window.innerWidth) {
-                left = clientX - tooltipWidth - padding;
-            }
-            if (top + tooltipHeight > window.innerHeight) {
-                top = clientY - tooltipHeight - padding;
-            }
-
-            this.tooltip.style.left = left + 'px';
-            this.tooltip.style.top = top + 'px';
-        }
-
-        hideTooltip() {
-            this.tooltip.classList.remove('visible');
-        }
-
-        buildLegend() {
-            this.rebuildLegend();
-        }
-
-        rebuildLegend() {
-            const container = document.getElementById('digit-legend');
-            if (!container) return;
-
-            container.innerHTML = '';
-            const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'gruvbox-dark';
-            const labels = this.data.getClassLabels();
-            const colors = this.data.getColors(isDarkTheme);
-
-            for (let i = 0; i < 10; i++) {
-                const item = document.createElement('span');
-                item.className = 'legend-item';
-                item.dataset.classIdx = i;
-
-                const shortLabel = this.data.currentDataset === 'mnist' ? i :
-                    labels[i].substring(0, 4);
-                item.innerHTML = `<span class="legend-color" style="background-color: ${colors[i]}"></span> ${shortLabel}`;
-                item.title = labels[i];
-
-                item.addEventListener('click', () => {
-                    if (this.data.highlightedClass === i) {
-                        this.data.clearHighlight();
-                    } else {
-                        this.data.setHighlightedClass(i);
-                    }
-                    this.updateHighlightInfo();
-                    this.updateMetrics();
-                    this.renderer.render();
-                });
-
-                container.appendChild(item);
-            }
-        }
-
-        updateLegendState() {
-            document.querySelectorAll('#digit-legend .legend-item').forEach(item => {
-                const classIdx = parseInt(item.dataset.classIdx);
-                item.classList.toggle('dimmed', !this.data.isClassVisible(classIdx));
-            });
-        }
-
-        updateHighlightInfo() {
-            const highlightInfo = document.getElementById('highlight-info');
-            const highlightValue = document.getElementById('highlight-digit-value');
-            const labels = this.data.getClassLabels();
-
-            if (this.data.highlightedClass !== null) {
-                highlightValue.textContent = labels[this.data.highlightedClass];
-                highlightInfo.classList.add('visible');
-            } else {
-                highlightInfo.classList.remove('visible');
-            }
-        }
-
-        updateMetrics() {
-            const samples = this.data.getCurrentSamples();
-            const labels = this.data.getClassLabels();
-
-            document.getElementById('metric-samples').textContent = samples.length;
-            document.getElementById('metric-visible').textContent =
-                this.data.getVisibleSamples().length;
-
-            if (this.data.highlightedClass !== null) {
-                const count = samples.filter(s => s.label === this.data.highlightedClass).length;
-                document.getElementById('metric-highlighted').textContent =
-                    `${labels[this.data.highlightedClass]} (${count})`;
-            } else {
-                document.getElementById('metric-highlighted').textContent = '-';
-            }
-
-            document.getElementById('metric-hovered').textContent =
-                this.hoveredSample ? `${labels[this.hoveredSample.label]}` : '-';
-        }
-    }
-
-    // ============================================
-    // Main Application
-    // ============================================
-
-    class DimReductionApp {
-        constructor() {
-            this.dataManager = new DataManager();
-            this.renderer = null;
-            this.ui = null;
-        }
-
-        async init() {
-            try {
-                // Load CNN data by default
-                const loadingText = document.querySelector('#loading-overlay .loading-text');
-                if (loadingText) loadingText.textContent = 'Loading CNN embeddings...';
-
-                await this.dataManager.loadCNNData();
-                this.dataManager.setSource('cnn');
-
-                console.log(`Loaded CNN data: ${this.dataManager.getSnapshotCount()} snapshots`);
-
-                // Initialize renderer
-                const canvas = document.getElementById('scatter-canvas');
-                this.renderer = new ScatterRenderer(canvas, this.dataManager);
-
-                // Initialize UI
-                this.ui = new UIController(this.dataManager, this.renderer);
-                this.ui.init();
-
-                // Initial render
-                this.renderer.render();
-                this.ui.updateMetrics();
-                this.ui.updateEpochDisplay();
-
-                // Build epoch markers after data is loaded
-                this.ui.rebuildEpochMarkers();
-
-                // Setup theme listener
-                this.setupThemeListener();
-
-                // Images are loaded on-demand when user first hovers (see showTooltip)
-
-            } catch (err) {
-                console.error('Failed to initialize visualizer:', err);
-                const overlay = document.getElementById('loading-overlay');
-                if (overlay) {
-                    overlay.querySelector('.loading-text').textContent =
-                        'Error loading data. Please refresh the page.';
-                    overlay.querySelector('.spinner').style.display = 'none';
-                }
-            }
-        }
-
-        setupThemeListener() {
-            const observer = new MutationObserver((mutations) => {
-                for (const mutation of mutations) {
-                    if (mutation.attributeName === 'data-theme') {
-                        this.renderer.render();
-                        const isDark = document.documentElement.getAttribute('data-theme') === 'gruvbox-dark';
-                        const colors = this.dataManager.getColors(isDark);
-
-                        document.querySelectorAll('.digit-toggle').forEach(btn => {
-                            const classIdx = parseInt(btn.dataset.classIdx);
-                            btn.style.backgroundColor = colors[classIdx];
-                            btn.style.borderColor = colors[classIdx];
-                        });
-                        document.querySelectorAll('#digit-legend .legend-item').forEach(item => {
-                            const classIdx = parseInt(item.dataset.classIdx);
-                            item.querySelector('.legend-color').style.backgroundColor = colors[classIdx];
-                        });
-                    }
-                }
-            });
-
-            observer.observe(document.documentElement, { attributes: true });
-        }
-    }
-
-    // ============================================
-    // Initialize on DOM ready
-    // ============================================
-
-    document.addEventListener('DOMContentLoaded', () => {
-        window.dimReductionApp = new DimReductionApp();
-        window.dimReductionApp.init();
+    return null;
+}
+const pointsFor = s => fetchOnce(files(s.dataset, s.source).points);
+/** The images: data URLs, and decoded Image objects for drawing on the canvas. */
+function imagesFor(s) {
+    return fetchOnce(files(s.dataset, s.source).images, list => {
+        const urls = list.map(b => 'data:image/png;base64,' + b);
+        const imgs = urls.map(u => { const im = new Image(); im.src = u; return im; });
+        Promise.all(imgs.slice(0, 50).map(im => im.decode().catch(() => null))).then(() => viz?.refresh());
+        return { urls, imgs };
     });
+}
+const derive = s => deriveModel(s, pointsFor(s));
 
-})();
+// ---- the plot ----
+
+let geo = null, shownKey = '';
+const AXIS_NAMES = { pca: ['PC 1', 'PC 2'], tsne: ['t-SNE 1', 't-SNE 2'], umap: ['UMAP 1', 'UMAP 2'] };
+
+function renderPlot(el, s, d, viz) {
+    const canvas = el.querySelector('canvas');
+    if (!canvas.dataset.bound) {
+        canvas.dataset.bound = '1';
+        const at = e => {
+            if (!geo) return null;
+            const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+            let best = null, bd = (geo.r + 4) ** 2;
+            for (const p of geo.drawn) { const q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < bd) { bd = q; best = p; } }
+            return best ? best.i : null;
+        };
+        canvas.addEventListener('pointermove', e => {
+            const i = at(e);
+            canvas.style.cursor = i !== null && !readonly() ? 'pointer' : '';
+            if (i !== viz.ui.hover) viz.setUI({ hover: i });
+        });
+        canvas.addEventListener('pointerleave', () => viz.setUI({ hover: null }));
+        canvas.addEventListener('pointerdown', e => {
+            if (readonly() || e.button !== 0) return;
+            viz.set({ pick: at(e) });
+        });
+    }
+    const cap = el.querySelector('figcaption');
+    const { ctx, width: W, height: H } = fitCanvas(canvas);
+    ctx.clearRect(0, 0, W, H);
+    if (d.loading) {
+        ctx.fillStyle = col('muted'); ctx.font = `13px ${mono()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`Loading ${DATASETS[s.dataset].label}…`, W / 2, H / 2);
+        geo = null; cap.textContent = '';
+        return;
+    }
+    const M = mono(), pad = s.axes ? 30 : 12, b = d.bounds;
+    const sx = (W - 2 * pad) / (b.x1 - b.x0 || 1), sy = (H - 2 * pad) / (b.y1 - b.y0 || 1), sc = Math.min(sx, sy);
+    const ox = (W - sc * (b.x1 - b.x0)) / 2, oy = (H - sc * (b.y1 - b.y0)) / 2;
+    const X = x => ox + (x - b.x0) * sc, Y = y => H - oy - (y - b.y0) * sc;
+    if (s.axes) {
+        ctx.strokeStyle = col('grid'); ctx.lineWidth = 1;
+        ctx.strokeRect(ox - 6.5, oy - 6.5, sc * (b.x1 - b.x0) + 13, sc * (b.y1 - b.y0) + 13);
+        ctx.fillStyle = col('muted'); ctx.font = `10px ${M}`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(AXIS_NAMES[s.method][0], W / 2, H - oy + 9);
+        ctx.save(); ctx.translate(ox - 10, H / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'bottom'; ctx.fillText(AXIS_NAMES[s.method][1], 0, 0); ctx.restore();
+    }
+    const key = `${s.dataset}|${s.source}`;
+    const changed = key !== shownKey;   // a hover left from the other data
+    if (changed) { shownKey = key; if (viz.ui.hover !== null) setTimeout(() => viz.setUI({ hover: null })); }
+    const r = s.size / 2 + 0.5, alpha = s.opacity / 100, hidden = new Set(s.hidden), hov = readonly() || changed ? null : viz.ui.hover;
+    const drawn = [];
+    const order = d.points.map((_, i) => i).filter(i => !hidden.has(d.labels[i]));
+    if (s.focus !== null) order.sort((a, c) => (d.labels[a] === s.focus) - (d.labels[c] === s.focus));   // the focus class on top
+    for (const i of order) {
+        const p = d.points[i], x = X(p[0]), y = Y(p[1]), k = d.labels[i];
+        const a = s.focus === null || k === s.focus ? alpha : alpha * 0.12;
+        ctx.fillStyle = classCol(k, a);
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
+        drawn.push({ i, x, y });
+    }
+    geo = { drawn, r };
+    // the pick and its neighbours
+    if (d.pick !== null) {
+        const p = d.points[d.pick], px = X(p[0]), py = Y(p[1]), k = d.labels[d.pick];
+        ctx.lineWidth = 1;
+        for (const j of d.neighbours) {
+            const q = d.points[j];
+            ctx.strokeStyle = col('ink', 0.45); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(X(q[0]), Y(q[1])); ctx.stroke();
+        }
+        for (const j of d.neighbours) {
+            const q = d.points[j];
+            ctx.strokeStyle = col(d.labels[j] === k ? 'green' : 'red'); ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(X(q[0]), Y(q[1]), r + 2.5, 0, 2 * Math.PI); ctx.stroke();
+        }
+        ctx.fillStyle = classCol(k); ctx.strokeStyle = col('ink'); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(px, py, r + 3, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    }
+    // hover: the image itself
+    if (hov !== null && hov < d.points.length && !hidden.has(d.labels[hov])) {
+        const p = d.points[hov], x = X(p[0]), y = Y(p[1]), k = d.labels[hov];
+        ctx.strokeStyle = col('ink'); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r + 2, 0, 2 * Math.PI); ctx.stroke();
+        const im = imagesFor(s);
+        const sz = clamp(W * 0.13, 56, 84), name = DATASETS[s.dataset].classes[k];
+        ctx.font = `11px ${M}`;
+        const bw = Math.max(sz, ctx.measureText(name).width) + 12, bh = sz + 26;
+        let bx = x + 12, by = y - bh - 8;
+        if (bx + bw > W) bx = x - bw - 12;
+        if (by < 0) by = y + 12;
+        ctx.fillStyle = col('surface'); ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = classCol(k); ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+        const img = im?.imgs[hov];
+        if (img && img.complete && img.naturalWidth) { ctx.imageSmoothingEnabled = false; ctx.drawImage(img, bx + (bw - sz) / 2, by + 6, sz, sz); ctx.imageSmoothingEnabled = true; }
+        else { ctx.fillStyle = col('sunken'); ctx.fillRect(bx + (bw - sz) / 2, by + 6, sz, sz); }
+        ctx.fillStyle = col('ink'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(name, bx + bw / 2, by + sz + 16);
+    }
+    if (readonly()) { cap.textContent = ''; return; }
+    cap.textContent = d.pick !== null
+        ? `The picked ${s.dataset === 'mnist' ? 'digit' : 'image'} and its ${NEIGHBOURS} nearest points in this picture: green rings share its class, red do not.`
+        : `Each point is one image; nearby points were near in the ${s.source === 'cnn' ? '128 CNN features' : `${DATASETS[s.dataset].rawDims} pixel values`}, as ${METHODS[s.method].label} sees it. Hover to see an image; click to pick it.`;
+}
+
+// ---- the legend ----
+
+function renderLegend(el, s, d, viz) {
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.addEventListener('click', e => {
+            if (readonly()) return;
+            const eye = e.target.closest('[data-hide]'), chip = e.target.closest('[data-class]');
+            if (eye) {
+                const k = +eye.dataset.hide, h = new Set(viz.state.hidden);
+                h.has(k) ? h.delete(k) : h.add(k);
+                viz.set({ hidden: [...h], focus: viz.state.focus === k ? null : viz.state.focus });
+            } else if (chip) {
+                const k = +chip.dataset.class;
+                viz.set({ focus: viz.state.focus === k ? null : k, hidden: viz.state.hidden.filter(x => x !== k) });
+            }
+        });
+    }
+    const names = DATASETS[s.dataset].classes, hidden = new Set(s.hidden);
+    const sig = `${s.dataset}|${s.hidden}|${s.focus}|${document.documentElement.getAttribute('data-theme')}`;
+    if (el.dataset.sig === sig) return;
+    el.dataset.sig = sig;
+    el.innerHTML = '<div class="mn-legend">' + names.map((n, k) => `<span class="mn-chip${hidden.has(k) ? ' mn-off' : ''}${s.focus === k ? ' active' : ''}">`
+        + `<button type="button" class="mn-chip-main" data-class="${k}" title="Pick out ${esc(n)}"><span class="mn-dot" style="background:${classCol(k)}"></span>${esc(n)}</button>`
+        + `<button type="button" class="mn-eye" data-hide="${k}" title="${hidden.has(k) ? 'Show' : 'Hide'} ${esc(n)}" aria-label="${hidden.has(k) ? 'Show' : 'Hide'} ${esc(n)}"><i class="fa ${hidden.has(k) ? 'fa-eye-slash' : 'fa-eye'}"></i></button></span>`).join('') + '</div>';
+}
+
+// ---- training: accuracy by epoch ----
+
+let tgeo = null;
+function renderTimeline(el, s, d, viz) {
+    const canvas = el.querySelector('canvas'), note = el.querySelector('.mn-tl-note');
+    if (!canvas.dataset.bound) {
+        canvas.dataset.bound = '1';
+        canvas.addEventListener('pointerdown', e => {
+            if (readonly() || !tgeo || e.button !== 0) return;
+            const b = canvas.getBoundingClientRect(), x = e.clientX - b.left;
+            let best = 0;
+            tgeo.xs.forEach((px, i) => { if (Math.abs(px - x) < Math.abs(tgeo.xs[best] - x)) best = i; });
+            viz.set({ snap: best === tgeo.xs.length - 1 ? null : best });
+        });
+    }
+    if (d.loading || !d.snaps) {
+        canvas.hidden = true; tgeo = null;
+        note.textContent = d.loading ? '' : 'Raw pixels: nothing is trained. Switch to CNN features to watch the network learn.';
+        return;
+    }
+    canvas.hidden = false;
+    const { ctx, width: W, height: H } = fitCanvas(canvas);
+    ctx.clearRect(0, 0, W, H);
+    const M = mono(), l = 34, r = 10, t = 10, bt = 22, E = d.epochs;
+    const vals = d.snaps.flatMap(sn => [sn.knn, sn.train == null ? null : sn.train / 100]).filter(v => v != null);
+    const lo = Math.max(0, Math.floor((Math.min(...vals) - 0.05) * 10) / 10);
+    const X = e => l + (W - l - r) * e / E, Y = v => t + (H - t - bt) * (1 - (v - lo) / (1 - lo));
+    ctx.strokeStyle = col('grid'); ctx.lineWidth = 1; ctx.font = `10px ${M}`; ctx.fillStyle = col('muted');
+    for (const v of [lo, (lo + 1) / 2, 1]) { ctx.beginPath(); ctx.moveTo(l, Y(v) + 0.5); ctx.lineTo(W - r, Y(v) + 0.5); ctx.stroke(); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(`${Math.round(v * 100)}%`, l - 4, Y(v)); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    d.snaps.forEach(sn => ctx.fillText(String(sn.epoch), X(sn.epoch), H - bt + 5));
+    const line = (key, c) => {
+        ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath();
+        let first = true;
+        d.snaps.forEach(sn => { if (sn[key] == null) return; const v = key === 'train' ? sn[key] / 100 : sn[key]; first ? ctx.moveTo(X(sn.epoch), Y(v)) : ctx.lineTo(X(sn.epoch), Y(v)); first = false; });
+        ctx.stroke();
+        d.snaps.forEach(sn => { if (sn[key] == null) return; const v = key === 'train' ? sn[key] / 100 : sn[key]; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X(sn.epoch), Y(v), 3, 0, 2 * Math.PI); ctx.fill(); });
+    };
+    line('train', col('gold-strong'));
+    line('knn', col('blue'));
+    const cx = X(d.epoch);
+    ctx.strokeStyle = col('ink', 0.5); ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(cx + 0.5, t); ctx.lineTo(cx + 0.5, H - bt); ctx.stroke(); ctx.setLineDash([]);
+    tgeo = { xs: d.snaps.map(sn => X(sn.epoch)) };
+    const sn = d.snaps[d.snap];
+    note.innerHTML = `Epoch <b>${d.epoch}</b> of ${d.epochs}: `
+        + `<span class="mn-key mn-key-train"></span>training accuracy ${sn.train == null ? '— (not trained yet)' : sn.train.toFixed(1) + '%'} · `
+        + `<span class="mn-key mn-key-knn"></span>${K}-NN in this picture ${pct(sn.knn)}`
+        + (readonly() ? '' : '. Click an epoch.');
+}
+
+// ---- the picked image ----
+
+function renderPick(el, s, d, viz) {
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.addEventListener('click', e => {
+            const b = e.target.closest('[data-pick]'); if (!b || readonly()) return;
+            viz.set({ pick: b.dataset.pick === '' ? null : +b.dataset.pick });
+        });
+    }
+    if (d.loading) { el.innerHTML = ''; return; }
+    if (d.pick === null) {
+        el.innerHTML = `<p class="mn-empty">Click a point to see its ${s.dataset === 'mnist' ? 'digit' : 'image'} and its ${NEIGHBOURS} nearest neighbours in the picture.</p>`;
+        return;
+    }
+    const im = imagesFor(s), names = DATASETS[s.dataset].classes, k = d.labels[d.pick];
+    const img = i => (im ? `<img src="${im.urls[i]}" alt="${esc(names[d.labels[i]])}">` : '<span class="mn-noimg"></span>');
+    const same = d.neighbours.filter(j => d.labels[j] === k).length;
+    el.innerHTML = '<div class="mn-pick">'
+        + `<div class="mn-pick-main">${img(d.pick)}<div class="mn-pick-label"><span class="mn-dot" style="background:${classCol(k)}"></span>${esc(names[k])}</div>`
+        + `<button type="button" class="btn btn-default btn-xs" data-pick="">Clear</button></div>`
+        + `<div class="mn-pick-nb"><div class="mn-sub">Nearest ${NEIGHBOURS} in this picture: <b>${same}</b> are ${esc(names[k])}${same === NEIGHBOURS ? '' : `; a ${K}-NN vote here would say <b>${esc(names[voteOf(d, d.pick)])}</b>`}.</div>`
+        + '<div class="mn-nb-grid">' + d.neighbours.map(j => `<button type="button" class="mn-nb ${d.labels[j] === k ? 'mn-same' : 'mn-diff'}" data-pick="${j}" title="Pick this one">${img(j)}<span>${esc(names[d.labels[j]])}</span></button>`).join('') + '</div></div></div>';
+}
+/** The 5-NN vote for one point, from its nearest neighbours (the first K of the 8). */
+function voteOf(d, i) {
+    const nb = d.neighbours.slice(0, K), count = new Map();
+    for (const j of nb) count.set(d.labels[j], (count.get(d.labels[j]) || 0) + 1);
+    const top = Math.max(...count.values());
+    return d.labels[nb.find(j => count.get(d.labels[j]) === top)];
+}
+
+// ---- the tabs ----
+
+function renderClasses(el, s, d, viz) {
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.addEventListener('click', e => {
+            const b = e.target.closest('[data-class]'); if (!b || readonly()) return;
+            const k = +b.dataset.class;
+            viz.set({ focus: viz.state.focus === k ? null : k, hidden: viz.state.hidden.filter(x => x !== k) });
+        });
+    }
+    if (d.loading) { el.innerHTML = '<p class="mn-empty">Loading…</p>'; return; }
+    const names = DATASETS[s.dataset].classes, sum = d.summary;
+    el.innerHTML = `<h4><i class="fa fa-th-list"></i> How well each class separates</h4>`
+        + `<p class="formula-desc">For each image: do most of its ${K} nearest points in this picture share its class? Click a class to pick it out.</p>`
+        + '<table class="table table-condensed mn-classes"><tbody>'
+        + names.map((n, k) => `<tr class="${s.focus === k ? 'active' : ''}" data-class="${k}"><td><span class="mn-dot" style="background:${classCol(k)}"></span>${esc(n)}</td>`
+            + `<td class="mn-bar-cell"><span class="mn-bar" style="width:${(100 * sum.perClass[k]).toFixed(0)}%;background:${classCol(k, 0.55)}"></span><span class="mn-bar-num">${pct(sum.perClass[k])}</span></td></tr>`).join('')
+        + '</tbody></table>'
+        + (sum.pair ? `<p class="formula-desc">Most often mixed up here: <b>${esc(names[sum.pair.a])}</b> and <b>${esc(names[sum.pair.b])}</b> (${sum.pair.count} images).</p>` : '');
+}
+
+function renderMath(el, s, d) {
+    if (d.loading) { el.innerHTML = '<p class="mn-empty">Loading…</p>'; return; }
+    const ds = DATASETS[s.dataset];
+    el.innerHTML = '<h4><i class="fa fa-superscript"></i> Separation in the picture</h4>'
+        + `<div class="math-formula-display"><code>acc = (1/N) Σ<sub>i</sub> [ vote<sub>${K}</sub>(i) = y<sub>i</sub> ]</code></div>`
+        + `<p class="formula-desc">vote<sub>${K}</sub>(i) is the most common class among the ${K} points nearest to point i in the 2-D picture, i itself left out (ties: the nearest of the tied classes). Here: <b>${pct(d.summary.accuracy)}</b> of ${d.points.length}. Chance is 10%.</p>`
+        + '<h4><i class="fa fa-arrows-alt"></i> Sizes</h4>'
+        + `<p class="formula-desc">Each image is ${s.source === 'cnn' ? `128 numbers: the CNN's last hidden layer` : `${ds.rawDims} numbers: its pixels (${ds.image} × ${ds.image}${s.dataset === 'cifar10' ? ' × 3 colours' : ''})`}. ${METHODS[s.method].label} squeezes that to 2.</p>`
+        + (s.method === 'pca' ? '<p class="formula-desc">PCA keeps the two directions of greatest variance: a linear projection, so distances along them mean something, but most of the variance is in the other directions.</p>'
+            : `<p class="formula-desc">${METHODS[s.method].label} keeps who is near whom and gives up on far distances: the gaps between clusters, and the clusters’ sizes, mean little.</p>`)
+        + (s.source === 'cnn' ? '<h4><i class="fa fa-repeat"></i> Comparing epochs</h4><p class="formula-desc">Each epoch was projected on its own, so its axes are arbitrary. Every epoch is turned, mirrored and scaled to best match the last one (orthogonal Procrustes: minimize Σ |s R a<sub>i</sub> + t − b<sub>i</sub>|²). That changes the view only, not who is near whom.</p>'
+            + (d.finalTest != null ? `<p class="formula-desc">After ${d.epochs} epochs the network classifies ${d.finalTest}% of the test set correctly.</p>` : '') : '');
+}
+
+function renderBadge(el, s, d) { el.textContent = describe(s, d); }
+
+// ---- the page ----
+
+const isRaw = st => st.source === 'raw';
+viz = defineViz({
+    id: 'mnist',
+    version: STATE_VERSION,
+    state: STATE_DEFAULTS,
+    ui: { hover: null },
+    legacy: LEGACY_PARAMS,
+    migrate: migrateState,
+    normalize: normalizeState,
+    derive,
+    groups: { controls: ['play', 'settings'] },
+    views: {
+        badge: { el: '#mn-badge', render: renderBadge },
+        plot: { el: '#mn-plot', figure: true, render: renderPlot },
+        legend: { el: '#mn-legend', render: renderLegend },
+        play: {
+            el: '#mn-play',
+            controls: [{ type: 'playback', key: 'snap', count: st => (isRaw(st) ? 0 : SNAPSHOTS[st.dataset] - 1), doneLabel: 'trained', hidden: isRaw }],
+        },
+        timeline: { el: '#mn-timeline', render: renderTimeline },
+        pick: { el: '#mn-pick', render: renderPick },
+        settings: {
+            el: '#mn-settings',
+            controls: [
+                [{ type: 'segmented', key: 'dataset', label: 'Data', options: DATASET_ORDER.map(k => ({ value: k, label: DATASETS[k].label })), patch: v => ({ dataset: v, hidden: [], focus: null, pick: null, snap: 0 }) },
+                 { type: 'segmented', key: 'source', label: 'From', options: Object.keys(SOURCES).map(k => ({ value: k, label: SOURCES[k].label })), patch: v => ({ source: v, pick: null }) }],
+                [{ type: 'segmented', key: 'method', label: 'Projection', options: METHOD_ORDER.map(k => ({ value: k, label: METHODS[k].label })) }],
+                [{ type: 'slider', key: 'size', label: 'Point size', min: 2, max: 12, step: 1 },
+                 { type: 'slider', key: 'opacity', label: 'Opacity', min: 20, max: 100, step: 5, format: v => `${v}%` },
+                 { type: 'toggle', key: 'axes', label: 'Axes' }],
+            ],
+        },
+        classes: { el: '#mn-classes', render: renderClasses },
+        math: { el: '#mn-math', render: renderMath },
+    },
+});
