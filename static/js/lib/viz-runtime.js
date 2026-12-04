@@ -209,6 +209,8 @@ export function defineViz(spec) {
         setUI(patch) { const next = { ...ui, ...patch }; if (same(next, ui)) return; ui = next; schedule(); },
         on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return () => { listeners[ev] = listeners[ev].filter(f => f !== fn); }; },
         render: () => schedule(),
+        /** The model's inputs changed outside the state (data fetched after load): derive again, then render. */
+        refresh() { derivedFor = null; schedule(); },
         url() { return location.origin + location.pathname + '?state=' + encodeState(viz.get()); },
         parts: Object.keys(views),
         embed: query.embed,
