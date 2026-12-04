@@ -1,478 +1,53 @@
-/**
- * Shannon Entropy Visualizer Styles
- */
-
-/* ============================================
-   Custom Properties
-   ============================================ */
-:root {
-    --entropy-gauge-low: var(--book-green);
-    --entropy-gauge-mid: var(--book-gold);
-    --entropy-gauge-high: var(--book-red-mid);
-    --entropy-bar-highlight: var(--book-gold);
-    --entropy-bar-drag: var(--book-gold-strong);
-}
-
-[data-theme="gruvbox-dark"] {
-    --entropy-gauge-low: var(--gruvbox-green);
-    --entropy-gauge-mid: var(--gruvbox-yellow);
-    --entropy-gauge-high: var(--gruvbox-red);
-    --entropy-bar-highlight: var(--gruvbox-yellow);
-    --entropy-bar-drag: var(--gruvbox-orange);
-}
-
-/* ============================================
-   Entropy Badge
-   ============================================ */
-/* .entropy-badge extends .viz-badge from visualizations.css */
-
-.preset-header-select {
-    width: auto;
-    display: inline-block;
-    font-size: 12px;
-    padding: 2px 8px;
-    height: auto;
-    line-height: 1.4;
-}
-
-/* ============================================
-   Canvas Styling
-   ============================================ */
-#entropy-canvas {
-    display: block;
-    width: 100%;
-    height: 340px;
-    cursor: default;
-    background: var(--viz-canvas-bg);
-}
-
-/* ============================================
-   Footer with Sum Indicator
-   ============================================ */
-.entropy-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 15px !important;
-}
-
-.sum-indicator {
-    font-size: 12px;
-    font-family: var(--viz-mono-font);
-    padding: 3px 10px;
-    border-radius: 3px;
-    font-weight: 500;
-}
-
-.sum-indicator.valid {
-    background: var(--viz-success-bg);
-    color: var(--viz-success-border);
-}
-
-.sum-indicator.invalid {
-    background: var(--viz-warning-bg);
-    color: var(--viz-warning-border);
-}
-
-.encoding-avg-footer {
-    font-size: 12px;
-    font-family: var(--viz-mono-font);
-    color: var(--viz-text-muted);
-}
-
-.encoding-avg-footer i {
-    margin-right: 3px;
-}
-
-.entropy-hint {
-    font-size: 11px;
-    color: var(--viz-text-muted);
-}
-
-.entropy-hint i {
-    margin-right: 4px;
-}
-
-/* ============================================
-   Controls Panel Layout
-   ============================================ */
-.entropy-controls-panel {
-    display: flex;
-    gap: 20px;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-}
-
-.entropy-options-col {
-    display: flex;
-    gap: 20px;
-}
-
-.entropy-option-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.entropy-actions-col {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-}
-
-/* ============================================
-   Outcome Stepper
-   ============================================ */
-.entropy-stepper {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-}
-
-.entropy-stepper .btn {
-    padding: 4px 10px;
-    font-size: 14px;
-    line-height: 1;
-}
-
-.outcome-count-display {
-    min-width: 28px;
-    text-align: center;
-    font-weight: 600;
-    font-size: 14px;
-    padding: 0 4px;
-}
-
-/* ============================================
-   Math Tab Breakdown
-   ============================================ */
-.entropy-breakdown {
-    font-size: 13px;
-}
-
-.breakdown-formula {
-    font-family: var(--viz-mono-font);
-    margin-bottom: 12px;
-    padding: 10px 12px;
-    background: var(--viz-hover-bg);
-    border-radius: 4px;
-    overflow-x: auto;
-    font-size: 12px;
-    line-height: 1.6;
-}
-
-.breakdown-formula .term {
-    white-space: nowrap;
-}
-
-/* .breakdown-table extends .viz-breakdown-table from visualizations.css */
-.breakdown-table {
-    margin-top: 12px;
-}
-
-/* ============================================
-   Algorithm Steps
-   ============================================ */
-.algorithm-steps {
-    padding-left: 20px;
-    margin-bottom: 15px;
-    font-size: 13px;
-}
-
-.algorithm-steps li {
-    margin-bottom: 6px;
-    line-height: 1.5;
-}
-
-/* ============================================
-   Gauge Stats Display
-   ============================================ */
-.entropy-stats {
-    display: flex;
-    justify-content: space-between;
-    padding: 0 20px;
-    margin-top: 5px;
-    font-size: 11px;
-    color: var(--viz-text-muted);
-}
-
-/* ============================================
-   Checkbox Labels
-   ============================================ */
-.checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    cursor: pointer;
-    white-space: nowrap;
-}
-
-.checkbox-label input[type="checkbox"] {
-    margin: 0;
-    cursor: pointer;
-}
-
-/* ============================================
-   Huffman Encoding Panel
-   ============================================ */
-.encoding-avg {
-    font-size: 12px;
-    font-family: var(--viz-mono-font);
-}
-
-.encoding-code-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-}
-
-.encoding-code-table th,
-.encoding-code-table td {
-    padding: 6px 8px;
-    border: 1px solid var(--viz-border);
-    text-align: center;
-}
-
-.encoding-code-table th {
-    background: var(--viz-hover-bg);
-    font-weight: 600;
-    font-size: 11px;
-}
-
-.encoding-code-table td:first-child {
-    text-align: left;
-}
-
-.code-cell {
-    font-family: var(--viz-mono-font);
-    white-space: nowrap;
-}
-
-.bit {
-    display: inline-block;
-    width: 18px;
-    height: 18px;
-    line-height: 18px;
-    text-align: center;
-    margin: 1px;
-    border-radius: 3px;
-    font-weight: 600;
-    font-size: 11px;
-}
-
-.bit-0 {
-    background: var(--viz-hover-bg);
-    border: 1px solid var(--viz-border);
-    color: var(--viz-text-muted);
-}
-
-.bit-1 {
-    background: var(--viz-active-bg);
-    border: 1px solid var(--viz-active-border);
-    color: var(--viz-active-border);
-}
-
-.encoding-empty {
-    color: var(--viz-text-muted);
-    font-style: italic;
-    text-align: center;
-    padding: 20px;
-}
-
-/* ============================================
-   Sampling Tab
-   ============================================ */
-.sampling-intro {
-    font-size: 13px;
-    margin-bottom: 15px;
-    color: var(--viz-text-muted);
-}
-
-.sampling-controls {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 15px;
-    flex-wrap: wrap;
-}
-
-.last-sample {
-    display: flex;
-    justify-content: space-between;
-    padding: 10px 12px;
-    background: var(--viz-hover-bg);
-    border-radius: 4px;
-    margin-bottom: 12px;
-    font-size: 13px;
-}
-
-.last-sample strong {
-    font-family: var(--viz-mono-font);
-}
-
-.sample-histogram {
-    min-height: 100px;
-    margin: 12px 0;
-}
-
-.histogram-empty {
-    color: var(--viz-text-muted);
-    font-style: italic;
-    text-align: center;
-    padding: 30px;
-}
-
-.histogram-container {
-    padding: 10px 0;
-}
-
-.histogram-legend {
-    display: flex;
-    gap: 15px;
-    font-size: 11px;
-    margin-bottom: 10px;
-    color: var(--viz-text-muted);
-}
-
-.legend-theoretical::before {
-    content: '';
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    border: 2px solid var(--viz-text-muted);
-    margin-right: 4px;
-    vertical-align: middle;
-}
-
-.legend-empirical::before {
-    content: '';
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    background: var(--viz-text-muted);
-    margin-right: 4px;
-    vertical-align: middle;
-}
-
-.histogram-bars {
-    display: flex;
-    gap: 8px;
-    align-items: flex-end;
-    height: 80px;
-}
-
-.histogram-bar-group {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-width: 30px;
-}
-
-.histogram-bar-wrapper {
-    display: flex;
-    gap: 2px;
-    align-items: flex-end;
-    height: 60px;
-    width: 100%;
-}
-
-.histogram-bar {
-    flex: 1;
-    min-width: 10px;
-    transition: height 0.2s ease;
-}
-
-.histogram-bar.theoretical {
-    background: transparent;
-    border: 2px solid;
-    border-radius: 2px 2px 0 0;
-}
-
-.histogram-bar.empirical {
-    border-radius: 2px 2px 0 0;
-    opacity: 0.8;
-}
-
-.histogram-label {
-    font-size: 10px;
-    margin-top: 4px;
-    color: var(--viz-text);
-    font-weight: 500;
-}
-
-.histogram-count {
-    font-size: 9px;
-    color: var(--viz-text-muted);
-}
-
-.sample-stats {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    color: var(--viz-text-muted);
-    padding-top: 8px;
-    border-top: 1px solid var(--viz-border);
-}
-
-.sample-stats strong {
-    color: var(--viz-text);
-    font-family: var(--viz-mono-font);
-}
-
-.sampling-insight {
-    margin-top: 15px;
-    padding: 10px 12px;
-    background: var(--viz-info-bg);
-    border-left: 3px solid var(--viz-info-border);
-    border-radius: 0 4px 4px 0;
-    font-size: 12px;
-}
-
-.sampling-insight i {
-    color: var(--viz-info-border);
-    margin-right: 6px;
-}
-
-/* ============================================
-   Ball Bag Mode
-   ============================================ */
-#entropy-canvas.ball-bag-mode {
-    cursor: crosshair;
-}
-
-/* ============================================
-   Responsive
-   ============================================ */
-@media (max-width: 992px) {
-    .entropy-controls-panel {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 12px;
-    }
-
-    .entropy-options-col {
-        flex-direction: column;
-        gap: 12px;
-        width: 100%;
-    }
-
-    .entropy-actions-col {
-        width: 100%;
-        justify-content: flex-start;
-    }
-
-    .entropy-footer {
-        flex-direction: column;
-        gap: 8px;
-        align-items: flex-start;
-    }
-}
-
-@media (max-width: 768px) {
-    .entropy-badge {
-        font-size: 12px;
-        padding: 3px 8px;
-    }
-}
+/* Shannon entropy. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
+
+.en-plot { margin: 0; }
+.en-plot canvas { display: block; width: 100%; aspect-ratio: 16 / 10; min-height: 300px; max-height: 70vh; touch-action: none; background: var(--book-canvas); }
+.en-plot figcaption { font-size: clamp(0.85em, 1.1vw, 0.95em); color: var(--book-ink-soft); padding: 0.35em 0.6em 0.4em; min-height: 1.6em; }
+.en-readout { font-family: var(--viz-mono-font); color: var(--book-ink); }
+.en-hint { color: var(--book-muted); }
+[data-readonly] .en-hint { display: none; }
+.en-controls { padding: 0.45em 0.6em; background: var(--book-sunken); }
+
+/* math */
+.en-formula-big { font-family: var(--viz-mono-font); font-size: 1.05em; text-align: center; padding: 0.5em; margin-bottom: 0.6em;
+                  border: 1px solid var(--book-grid); border-radius: 4px; background: var(--book-sunken); color: var(--book-ink); }
+.en-formula { font-family: var(--viz-mono-font); font-size: 0.8em; color: var(--book-ink-soft); margin-bottom: 0.5em; line-height: 1.5; word-break: break-word; }
+.en-table { font-size: 0.82em; margin: 0; }
+.en-table td, .en-table th { padding: 2px 6px !important; }
+.en-table td { font-family: var(--viz-mono-font); }
+.en-table td:first-child { font-family: inherit; }
+.en-total td { font-weight: 700; border-top: 2px solid var(--book-axis) !important; }
+.en-dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; margin-right: 0.4em; vertical-align: -0.05em; }
+.en-note { font-size: 0.82em; color: var(--book-muted); margin: 0.5em 0 0.8em; }
+.en-empty { color: var(--book-muted); font-size: 0.9em; margin: 0.6em 0; }
+
+/* about and algorithm */
+.en-try { padding-left: 1.3em; }
+.en-try li { margin-bottom: 0.25em; }
+.en-code { font-size: 0.82em; background: var(--book-sunken); color: var(--book-ink); border: 1px solid var(--book-grid); }
+
+/* sampling */
+.en-intro { font-size: 0.9em; }
+.en-sample-out { margin-top: 0.6em; }
+.en-sample-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.2em, 1fr)); gap: 0.4em; }
+.en-sample-stats > div { border: 1px solid var(--book-grid); border-radius: 4px; padding: 0.3em 0.5em; background: var(--book-surface); }
+.en-sample-stats span { display: block; font-size: 0.75em; color: var(--book-muted); }
+.en-sample-stats b { font-family: var(--viz-mono-font); font-size: 1.05em; color: var(--book-ink); }
+.en-hist { display: flex; gap: 0.3em; align-items: flex-end; margin-top: 0.8em; }
+.en-hist-col { flex: 1; min-width: 0; text-align: center; font-size: 0.78em; }
+.en-hist-col span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--book-ink-soft); }
+.en-hist-col small { font-family: var(--viz-mono-font); color: var(--book-muted); }
+.en-hist-bars { position: relative; height: 6em; border-bottom: 1px solid var(--book-axis); }
+.en-hist-bars i { position: absolute; bottom: 0; }
+.en-hist-e { left: 20%; right: 20%; }
+.en-hist-p { left: 8%; right: 8%; border: 2px dashed; border-bottom: none; }
+.en-hist-key { display: flex; gap: 1em; font-size: 0.78em; color: var(--book-muted); margin-top: 0.3em; }
+.en-hist-key span { display: inline-flex; align-items: center; gap: 0.3em; }
+.en-key-e { display: inline-block; width: 0.9em; height: 0.9em; background: var(--book-ink-soft); }
+.en-key-p { display: inline-block; width: 0.9em; height: 0.9em; border: 2px dashed var(--book-ink-soft); }
+.en-conv { display: block; width: 100%; height: auto; margin-top: 0.8em; }
+.en-conv text { font-size: 9px; fill: var(--book-muted); font-family: var(--viz-mono-font); }
+.en-conv-axis { stroke: var(--book-axis); stroke-width: 1; }
+.en-conv-h { stroke: var(--book-red); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.en-conv text.en-conv-hl { fill: var(--book-red); font-weight: 700; }
+.en-conv-line { fill: none; stroke: var(--book-blue); stroke-width: 1.8; }
