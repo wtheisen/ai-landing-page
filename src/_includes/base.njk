@@ -125,6 +125,8 @@
 	    var F = window.EAIFigure = {
 	        mode: mode, get: null, set: null,
 	        register: function(get, set) { F.get = get; F.set = set; apply(); },
+	        // a page built on static/js/lib/viz-runtime.js sets managed: it applies ?state=, answers messages and says ready itself
+	        managed: false, enc: enc, dec: dec, post: post, pendingState: function() { var p = pending; pending = null; return p; },
 	        canvas: function() { return document.querySelector('[data-fig-canvas]') || document.querySelector('#main-content .col-md-7 canvas') || document.querySelector('#main-content canvas'); },
 	        url: function() {
 	            var u = window._urlState ? window._urlState.getShareableURL() : location.origin + location.pathname;
@@ -134,11 +136,12 @@
 	    };
 	    // the page's own state goes on after the form controls have been restored from the address, so it has the last word
 	    function apply() {
-	        if (!controlsDone || !F.set) return;
+	        if (F.managed || !controlsDone || !F.set) return;
 	        if (pending) { try { F.set(pending); } catch (e) {} pending = null; }
 	        if (mode) setTimeout(function() { post({ type: 'eai-ready' }); report(); }, 60);
 	    }
-	    function post(msg) { if (window.parent !== window) { msg.page = location.pathname.split('/').pop(); window.parent.postMessage(msg, '*'); } }
+	    // Messages go to the parent frame; a page shown top-level (the Deck's figure sheet) posts to itself.
+	    function post(msg, to, origin) { msg.page = location.pathname.split('/').pop(); (to || window.parent).postMessage(msg, origin && origin !== 'null' ? origin : '*'); }
 	    function report() {
 	        if (!mode) return;
 	        var c = document.querySelector('.container');
@@ -146,7 +149,7 @@
 	    }
 	    window.addEventListener('load', function() {
 	        // the shared script restores form controls 100 ms after the library is ready
-	        setTimeout(function() { controlsDone = true; if (F.set) apply(); else if (mode) post({ type: 'eai-ready' }); }, 400);
+	        setTimeout(function() { controlsDone = true; if (F.managed) return; if (F.set) apply(); else if (mode) post({ type: 'eai-ready' }); }, 400);
 	        if (!mode) return;
 	        report();
 	        if (window.ResizeObserver) new ResizeObserver(report).observe(document.querySelector('.container') || document.body);
@@ -154,6 +157,7 @@
 	    });
 	    // A snapshot is the figure canvas plus any layer drawn over it in HTML or SVG (labels, markers, guide lines).
 	    // A page marks such a layer with data-fig-overlay; boxes, text and inline SVG inside it are painted onto the picture.
+	    F.snapshot = snapshot;
 	    function snapshot(c) {
 	        if (!c) return Promise.resolve(null);
 	        var layers = [].slice.call(document.querySelectorAll('[data-fig-overlay]'));
@@ -206,12 +210,15 @@
 	        return Promise.all(jobs).then(function() { try { return out.toDataURL('image/png'); } catch (err) { return null; } });
 	    }
 	    window.addEventListener('message', function(e) {
-	        var t = e.data && e.data.type;
-	        if (t === 'eai-get-state') post({ type: 'eai-state', url: F.url(), full: !!F.get });
+	        // only the frame that holds this page, or the page itself when shown top-level, may drive it
+	        if (F.managed || (e.source !== window.parent && e.source !== window)) return;
+	        if (!e.data || e.data.page !== undefined) return;   // our own posts (they carry page): a top-level page hears itself
+	        var t = e.data && e.data.type, to = e.source, o = e.origin;
+	        if (t === 'eai-get-state') post({ type: 'eai-state', url: F.url(), full: !!F.get }, to, o);
 	        else if (t === 'eai-set-state' && F.set && e.data.state) F.set(e.data.state);
 	        else if (t === 'eai-snapshot') {
 	            var c = F.canvas(), r = c ? c.getBoundingClientRect() : { width: 0, height: 0 };
-	            snapshot(c).then(function(png) { post({ type: 'eai-snapshot', png: png, width: r.width, height: r.height }); });
+	            snapshot(c).then(function(png) { post({ type: 'eai-snapshot', png: png, width: r.width, height: r.height }, to, o); });
 	        }
 	    });
 	})();
@@ -1013,7 +1020,7 @@
 	<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.3/jquery.min.js"></script>
 	<script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
 	<!-- Shared visualization library modules (load before visualization scripts) -->
-	{% if extraScript %}
+	{% if extraScript or extraModule %}
 	<script type="module">
 		// Load shared modules and expose them globally for IIFE-based visualizations
 		import { PlaybackController } from './static/js/lib/playback-controller.js';
@@ -1053,7 +1060,10 @@
 		// Signal that VizLib is ready
 		window.dispatchEvent(new CustomEvent('vizlib-ready'));
 	</script>
-	<script src="{{ extraScript }}"></script>
+	{% if extraScript %}<script src="{{ extraScript }}"></script>{% endif %}
+	{# a page on the shared runtime (static/js/lib/viz-runtime.js) is an ES module and keeps its own state in ?state= #}
+	{% if extraModule %}<link rel="stylesheet" href="static/css/viz-runtime.css">
+	<script type="module" src="{{ extraModule }}"></script>{% else %}
 	<script type="module">
 		// Auto-initialize URL state management for visualizations
 		window.VizLib.onReady(function() {
@@ -1068,7 +1078,7 @@
 				window._urlState = urlState;
 			}
 		});
-	</script>
+	</script>{% endif %}
 	{% endif %}
 	<script>
 	(function() {
