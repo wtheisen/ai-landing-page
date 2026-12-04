@@ -8,7 +8,8 @@
 **Repo:** Eleventy static site with 30+ algorithm visualizations, course materials, and curated resources.
 
 **Visualizers are moving onto a shared runtime** (`static/js/lib/viz-runtime.js`, design in `VIZ_RUNTIME.md`).
-Migrated so far: **knn**. A migrated page is the template for the next one; follow section 7b, not the IIFE pattern.
+Migrated so far: **knn** (rebuilt); **regularization** and **linear-regression** (page mode: their own code, on the
+runtime). A rebuilt page is the template for the next one; follow section 7b, not the IIFE pattern.
 
 **Before any visualization work, read these files:**
 - `static/md/claude_visualization_design_principles.md` — pedagogical design philosophy
@@ -518,6 +519,8 @@ Read `VIZ_RUNTIME.md` first; `static/js/knn.js` + `static/js/knn-model.js` are t
   chapters and freeze them in the test.
 - `?readonly=1` makes a mirror (the projector copy): inputs are inert but drawn at full strength.
 - Check in the browser: the full page, each part alone, `?state=` round trip, and `/dev/viz-sync.html?page={name}&mirror=1&ro=1`.
+- Page mode (an older page moved without a rebuild): see VIZ_RUNTIME.md, "Page mode". Add its chapters' saved
+  states to `static/js/dev/saved-states.js` and run `/dev/saved-states.html`.
 
 ## 8. VizLib Module Reference
 

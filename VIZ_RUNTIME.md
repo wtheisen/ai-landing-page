@@ -176,3 +176,31 @@ KNN parts: `plot`, `tools` (Classify/Add/Delete/Clear), `controls`, `neighbors`,
   lives in knn-model.js, and `tests/knn-saved-states.test.cjs` freezes the forms the page has produced.
 - `?readonly=1`: `#main-content` is `inert`. Controls and plot draw as usual (no dimming), take no input, and send
   no `eai-changed`. This is the projector copy, driven by `eai-set-state` from the iPad.
+
+### Page mode: older pages moved without a rebuild (added 2026-12-04)
+
+Regularization and linear-regression keep their own code and state. Each IIFE exposes
+`window.{Name}Page = { get, set, resize, notify }` (its old `figureState` / `setFigureState`, and a redraw), and a
+small module (`static/js/{name}-page.js`, the page's `extraModule`; the IIFE stays its `extraScript`) passes it to
+`defineViz({ page, version, migrate, views, groups, legacyParams, dropParams })`.
+
+- `viz.get()` is `{ v, ...page.get() }`; `viz.load(raw)` migrates and hands the whole state to `page.set`, which
+  already fills missing fields from the page's defaults.
+- Change detection: the runtime compares `page.get()` after each input event, twice a second (animations, timers),
+  and whenever the page calls `notify()` (linear regression's gradient descent does, each step). For 0.7 s after a
+  remote load, what the page does on its own (regularization re-frames its zoom) is not sent back, so mirrors settle.
+- `legacyParams: true` runs URLStateManager's `applyFromURL()` once, so `?reg-lambda=2.5` and `?dataset=nd-five`
+  links still work, then rewrites the address as `?state=`. `dropParams` (`regression-data`) are read once by the page.
+- `groups` name a set of parts: `?parts=controls` is `options,sliders` on regularization and `data,fit` on linear
+  regression.
+- In part mode the figure's canvas never gets under half the frame; when the other parts are taller, the frame scrolls.
+- The runtime binds `#share-btn` to copy `viz.url()`.
+
+Parts. Linear regression: `data` (dataset, method, MSE/R², add/delete/clear), `plot`, `fit` (Fit, Step, Reset,
+gradient-descent settings, speed), `equation`, `loss`, `loss-curve`. Regularization: `scene` (3D landscape with its
+view buttons), `options` (penalty type, surfaces), `sliders` (budget t, λ), `data`, `math`, `view` (camera, height).
+
+Saved states: every regularization and linear-regression `?state=` in the chapters (31, all `v: 1`) is frozen in
+`static/js/dev/saved-states.js`. `tests/chapter-saved-states.test.cjs` checks they decode and reach the page whole;
+`/dev/saved-states.html` loads each into the real page and checks it comes back (but for fields the page works out
+again: regularization's zoom, and λ or t, whichever is not driving) and that loading it twice changes nothing.
