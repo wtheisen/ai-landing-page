@@ -522,3 +522,22 @@ CPT the card called editable but was not. Only the network select was saved.
   null when none), `query` ([node id, value index] or null). Hover, the hovered sum row and the open editor are ui.
 - Old links: `network` and `network-select`. Evidence was never saved.
 - Parts: `badge`, `settings` (group `controls`), `plot` (figure), `evidence`, `calc`, `beliefs`.
+
+## Shidoku (rebuilt 2026-12-04)
+
+Rebuilt: 2,617 lines that saved nothing in the address.
+
+- `static/js/shidoku-model.js` (tests: `tests/shidoku-model.test.cjs`, `tests/shidoku-saved-states.test.cjs`): cells
+  0–15 with bitmask domains, `PEERS` (row, column, box, the old order), `solve(puzzle, opts, record)` recording every
+  step (domains, assigned cells, counters, the tree node) and the search tree, `CONFIGS` (the old Compare rows).
+- Fixed: a variable is assigned only by the search, and each assignment is checked against its assigned peers. The
+  old solver took any one-value domain for an assignment, so forward checking reported invalid grids as solutions
+  (the Medium preset, the blank grid). MRV counts the values legal against the assigned peers, so it changes the order
+  without inference too (before, it equalled plain backtracking). Forward-checking prunings are counted and shown.
+  The old buttons gave the presets 8, 6 and 4 clues; they have 6, 4 and 2. Compare drops the wall-clock column.
+- State v1: `preset` (easy, medium, hard, blank, custom), `puzzle` (16 characters, '.' empty), `ac3`, `bt`, `fc`,
+  `mrv`, `mac`, `step` (null: the finished run). Playing, speed, hover and the selected cell are ui.
+- Old links: none to map (bare page and `?embed=` only).
+- Parts: `badge`, `puzzles`, `board` (figure; tap a candidate to make it a clue, a clue to clear it, or type 1–4),
+  `settings`, `play` (with jumps to the previous / next decision), `metrics` (group `controls` = puzzles + settings +
+  play + metrics), `tree`, `log`, `compare`.
