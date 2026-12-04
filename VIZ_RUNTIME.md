@@ -680,6 +680,26 @@ never saved, and the per-token chips that opened Q/K/V matrices repeated what th
 - Parts: `badge`, `arch` (figure; click a head thumbnail, a layer number or a token), `head` (click a row),
   `settings` (group `controls`), `sizes` (Sizes tab), `math` (Math tab).
 
+## Embeddings / MNIST (rebuilt 2026-12-04)
+
+Rebuilt: 1,440 lines; only the epoch slider and the point size, opacity and axes inputs were saved. Each epoch's
+projection was drawn on its own axes, so clusters jumped and flipped between epochs; clicking a point highlighted its
+class, and nothing said how well the classes separate.
+
+- `static/js/mnist-model.js` (tests: `tests/mnist-model.test.cjs`, `tests/mnist-saved-states.test.cjs`): `procrustes`
+  (aligns every epoch to the last by rotation or reflection, scaled to the same RMS spread; the least-squares scale
+  shrank the untrained layout to a dot), `nearest`, `knnVotes` and `knnSummary` (leave-one-out 5-NN accuracy in the
+  2-D picture, per class, and the most-confused pair), `views` (aligned sets, one frame for all epochs, memoized).
+  MNIST raw: PCA 42%, t-SNE 88%, UMAP 83%; CNN t-SNE 82% → 99%. CIFAR-10 raw t-SNE 25%; CNN t-SNE 22% → 82%.
+- Data: `static/json/{mnist,cifar10}-[training-]embeddings[-images].json`, unchanged.
+- State v1: `dataset (mnist, cifar10), source (raw, cnn), method (pca, tsne, umap), snap (null = the last epoch),
+  hidden (classes), focus, pick (point index), size (2–12), opacity (20–100), axes`.
+- Old params: `epoch` → `snap`, `point-size` → `size`, `point-opacity` → `opacity`, `show-axes` → `axes`.
+- Parts: `badge`, `plot` (hover for the image; click to pick), `legend` (click a class to focus it; its eye hides
+  it), `play` (through the epochs; hidden for raw pixels), `timeline` (training and 5-NN accuracy; click an epoch),
+  `pick` (the image, its 8 nearest neighbours, the vote), `settings` (group `controls` = play + settings),
+  `classes` (Classes tab), `math` (Math tab).
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
