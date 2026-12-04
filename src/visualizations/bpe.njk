@@ -7,11 +7,11 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "bpe.html"
-extraScript: "static/js/bpe.js"
+extraModule: "static/js/bpe.js?v=runtime-1"
 tags: visualization
 cardTitle: "BPE Tokenizer"
 cardIcon: fa-scissors
-cardDescription: "Watch BPE build a subword vocabulary by iteratively merging the most frequent character pairs."
+cardDescription: "Watch BPE build a subword vocabulary by merging the most frequent pair, one merge at a time, then tokenize a new word with the rules it learned."
 cardTags:
   - NLP
   - Tokenization
@@ -20,171 +20,98 @@ cardOrder: 27
 cardImage: static/img/vis_cards/bpe.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/metrics-panel.njk" import metricsPanel %}
 
-<link rel="stylesheet" href="static/css/bpe.css">
+<link rel="stylesheet" href="static/css/bpe.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, corpus, play, pairs, rules,
+   encode, words, settings (group: controls = play + words + settings), vocab, math. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Canvas + Controls -->
     <div class="col-md-7">
-        <!-- BPE Canvas Panel -->
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-scissors"></i> Byte Pair Encoding</span>
+                <div class="panel-heading-content bpe-heading">
+                    <span class="panel-title-text"><i class="fa fa-scissors"></i> The corpus, as tokens</span>
+                    <span id="bpe-badge" class="viz-badge bpe-badge" role="status"></span>
                 </div>
             </div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="bpe-canvas" width="720" height="700"></canvas>
-                </div>
+                <figure id="bpe-corpus" class="bpe-corpus">
+                    <canvas data-fig-canvas tabindex="0" aria-label="Every word of the corpus split into its current tokens, with how often it occurs. The pair the next merge takes is outlined."></canvas>
+                    <figcaption></figcaption>
+                </figure>
             </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'bpe-char-token', label: 'Character'},
-                        {class: 'bpe-merged-token', label: 'Merged'},
-                        {class: 'bpe-active-token', label: 'Active Pair'},
-                        {class: 'bpe-eow-token', label: 'End-of-Word'},
-                        {class: 'bpe-freq-bar', label: 'Frequency', type: 'dot'}
-                    ]
-                ) }}
+            <div class="panel-body bpe-play-body"><div id="bpe-play"></div></div>
+        </div>
+
+        <div class="panel panel-default">
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-sort-amount-desc"></i> Pair counts and merges</h3></div>
+            <div class="panel-body bpe-two">
+                <div class="bpe-two-col">
+                    <div class="bpe-sub">Pairs now</div>
+                    <figure id="bpe-pairs" class="bpe-pairs"><canvas aria-label="How often each adjacent pair of tokens occurs now, most frequent first."></canvas><figcaption class="bpe-pairs-note"></figcaption></figure>
+                </div>
+                <div class="bpe-two-col">
+                    <div class="bpe-sub">Merges learned, in order</div>
+                    <div id="bpe-rules"></div>
+                </div>
             </div>
         </div>
 
-        <!-- Controls Panel -->
         <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-sliders"></i> Controls</h3>
-            </div>
-            <div class="panel-body compact-panel bpe-controls-panel">
-                <div class="bpe-options-col">
-                    <div class="bpe-input-row">
-                        <label>Corpus:</label>
-                        <select id="corpus-select" class="form-control input-sm">
-                            <option value="default">low, low, lowest, newer, wider</option>
-                            <option value="hello">hello, world, hello, there, help, held</option>
-                            <option value="custom">Custom...</option>
-                        </select>
-                    </div>
-                    <div class="bpe-input-row" id="custom-corpus-row">
-                        <label>Custom:</label>
-                        <input type="text" id="custom-corpus" class="form-control input-sm" placeholder="word1, word2, word3, ..." />
-                    </div>
-                    <div class="bpe-input-row">
-                        <label>Max Merges:</label>
-                        <div class="bpe-stepper">
-                            <button id="btn-merges-down" class="btn btn-xs btn-default"><i class="fa fa-minus"></i></button>
-                            <span id="max-merges-value" class="stepper-value">10</span>
-                            <button id="btn-merges-up" class="btn btn-xs btn-default"><i class="fa fa-plus"></i></button>
-                        </div>
-                    </div>
-                </div>
-                <div class="bpe-actions-col">
-                    <div class="btn-toolbar" role="toolbar">
-                        <button id="btn-run" class="btn btn-sm btn-success" title="Auto-play all merge steps">
-                            <i class="fa fa-play"></i> Run
-                        </button>
-                        <button id="btn-step" class="btn btn-sm btn-info" title="Advance one merge cycle">
-                            <i class="fa fa-step-forward"></i> Step
-                        </button>
-                        <button id="btn-reset" class="btn btn-sm btn-danger" title="Reset">
-                            <i class="fa fa-refresh"></i> Reset
-                        </button>
-                    </div>
-                    <div class="speed-control">
-                        <i class="fa fa-tachometer"></i>
-                        <input type="range" id="speed-slider" min="1" max="10" value="5">
-                        <span id="speed-value" class="range-value">5</span>
-                    </div>
-                </div>
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-i-cursor"></i> Tokenize a word</h3></div>
+            <div class="panel-body"><div id="bpe-encode"></div></div>
+        </div>
+
+        <div class="panel panel-default">
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-sliders"></i> Corpus</h3></div>
+            <div class="panel-body">
+                <div id="bpe-settings"></div>
+                <div id="bpe-words"></div>
             </div>
         </div>
     </div>
 
-    <!-- Right Column: Info + Metrics -->
     <div class="col-md-5">
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-                    <h4><i class="fa fa-scissors"></i> Byte Pair Encoding</h4>
+                    <h4><i class="fa fa-scissors"></i> Byte pair encoding</h4>
                     <p>
-                        <strong>BPE</strong> is a subword tokenization algorithm used by most modern LLMs
-                        (GPT, LLaMA, etc.). It iteratively merges the most frequent adjacent pair of tokens,
-                        starting from individual characters, to build a compact vocabulary.
+                        <strong>BPE</strong> is how most language models (GPT, LLaMA and others) split text into
+                        tokens. It starts from single characters and repeatedly merges the most frequent adjacent pair
+                        into one new token. Each merge is a rule, and the rules, in order, are the tokenizer.
                     </p>
                     <p>
-                        Unlike word-level tokenization (huge vocabulary, can&rsquo;t handle new words) or
-                        character-level (too granular, long sequences), BPE finds a middle ground:
-                        common words become single tokens while rare words decompose into meaningful subwords.
+                        Common words end up as one token; rare and new words fall apart into pieces the tokenizer has
+                        seen: <em>lower</em> becomes <em>low</em> + <em>er_</em> even if it never appeared.
                     </p>
-                    <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
-                    <ul class="interaction-list">
-                        <li><strong>Select a corpus</strong> from the dropdown or enter custom words</li>
-                        <li><strong>Press Run</strong> to animate all merge steps automatically</li>
-                        <li><strong>Press Step</strong> to advance one merge cycle at a time</li>
-                        <li><strong>Watch pairs merge</strong> in the tokenization, frequency chart, and vocabulary</li>
-                        <li><strong>Adjust speed</strong> with the slider</li>
+                    <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
+                    <ul>
+                        <li><strong>Merge</strong> makes one merge; <strong>Run</strong> makes them one after another; the arrows undo.</li>
+                        <li>The <strong>outlined pair</strong> in the corpus is the one the next merge takes: the longest bar in <em>Pairs now</em>.</li>
+                        <li><strong>Hover a pair</strong> to see where it occurs. <strong>Click a merge</strong> in the list to jump there.</li>
+                        <li><strong>Type a word</strong> (or click one in the corpus) to tokenize it with the rules learned so far.</li>
+                        <li>Pick a corpus or type your own words; <code>word×3</code> repeats one.</li>
                     </ul>
                 '},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
-                    <h4><i class="fa fa-book"></i> BPE Merge Loop</h4>
-                    <ol class="algorithm-list">
-                        <li><strong>Initialize</strong>: Split each word into characters, append end-of-word marker <code>_</code></li>
-                        <li><strong>Count pairs</strong>: For each adjacent token pair across all words, count frequency</li>
-                        <li><strong>Find best pair</strong>: Select the pair with highest frequency</li>
-                        <li><strong>Merge</strong>: Replace every occurrence of the best pair with a single merged token</li>
-                        <li><strong>Add to vocabulary</strong>: Record the new merged token and the merge rule</li>
-                        <li><strong>Repeat</strong> steps 2&ndash;5 until max merges reached</li>
+                    <h4><i class="fa fa-book"></i> Learning the merges</h4>
+                    <ol>
+                        <li>Split every word into characters and add <code>_</code> to mark its end.</li>
+                        <li>Count every adjacent pair of tokens, weighted by how often the word occurs.</li>
+                        <li>Take the most frequent pair (ties: the one seen first) and merge it everywhere.</li>
+                        <li>Record the merge as a rule; the new token joins the vocabulary.</li>
+                        <li>Repeat until the merge budget runs out or no pairs are left.</li>
                     </ol>
-                    <h4><i class="fa fa-code"></i> Pseudocode</h4>
-                    <pre style="font-size: 11px; margin-top: 8px;">vocab = all unique characters + "_"
-for i in 1..max_merges:
-  pairs = count_pairs(corpus)
-  best = argmax(pairs)
-  corpus = merge(corpus, best)
-  vocab.add(best[0] + best[1])
-  rules.add(best &rarr; merged)</pre>
+                    <h4><i class="fa fa-i-cursor"></i> Tokenizing new text</h4>
+                    <p class="formula-desc">Split the word into characters, then apply the rules in the order they were learned. The order matters: a rule can only use tokens earlier rules made.</p>
+                    <h4><i class="fa fa-question-circle"></i> Why the end-of-word mark</h4>
+                    <p class="formula-desc"><code>est_</code> (a word ending) and <code>est</code> inside a word are different tokens, so the tokenizer knows where words end. GPT-2 marks the start of a word with a space instead.</p>
                 '},
-                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
-                    <h4><i class="fa fa-superscript"></i> Pair Frequency</h4>
-                    <div class="math-formula-display">
-                        <code>freq(a, b) = &Sigma;<sub>w &isin; corpus</sub> count(ab in w) &times; freq(w)</code>
-                    </div>
-                    <p class="formula-note">
-                        Each adjacent pair (a, b) is counted across all words, weighted by word frequency.
-                    </p>
-                    <h4><i class="fa fa-compress"></i> Compression Ratio</h4>
-                    <div class="math-formula-display">
-                        <code>compression = initial_tokens / current_tokens</code>
-                    </div>
-                    <p class="formula-note">
-                        Measures how much the total token count has been reduced by merging.
-                    </p>
-                    <h4><i class="fa fa-book"></i> Vocabulary Growth</h4>
-                    <div class="math-formula-display">
-                        <code>|V<sub>i</sub>| = |V<sub>0</sub>| + i</code>
-                    </div>
-                    <p class="formula-note">
-                        Each merge adds exactly one new token to the vocabulary.
-                    </p>
-                '}
-            ]
-        ) }}
-
-        {{ metricsPanel(
-            title='BPE Metrics',
-            icon='fa-bar-chart',
-            metrics=[
-                {icon: 'fa-cog', label: 'Phase', id: 'metric-phase', default: 'Idle'},
-                {icon: 'fa-compress', label: 'Merge Step', id: 'metric-merge-step', default: '0 / 10'},
-                {icon: 'fa-book', label: 'Vocab Size', id: 'metric-vocab-size', default: '-'},
-                {icon: 'fa-th', label: 'Total Tokens', id: 'metric-total-tokens', default: '-'},
-                {icon: 'fa-area-chart', label: 'Compression', id: 'metric-compression', default: '1.00x'},
-                {icon: 'fa-star', label: 'Best Pair', id: 'metric-best-pair', default: '-'}
+                {id: 'vocab', icon: 'fa-book', label: 'Vocabulary', content: '<div id="bpe-vocab"></div>'},
+                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '<div id="bpe-math"></div>'}
             ]
         ) }}
     </div>
