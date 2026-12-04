@@ -172,7 +172,7 @@ export const STATE_VERSION = 1;
 export const STATE_DEFAULTS = {
     dataset: 'linear', seed: 1, n: 20, points: null,            // points null: the seeded dataset
     init: 'random', start: null,                                 // start [w₁, w₂, b] once the weights were set by hand
-    lr: 0.005, epochs: 50, shuffle: true, step: -1,              // step -1: before training
+    lr: 0.1, epochs: 50, shuffle: true, step: -1,                // step -1: before training
     view: '2d', construction: false, camera: 'orbit', cam: null, // cam {yaw, pitch, zoom, pan} once turned
     boundary: true, vector: false, margin: false, components: false, direct: false,
     sel: -1, mathView: 'diagram',                                // sel -1: follow the training step's point

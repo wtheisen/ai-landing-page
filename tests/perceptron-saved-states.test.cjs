@@ -52,3 +52,14 @@ test('v1, frozen: custom points, hand-set weights, a run part-way through, the s
     assert.deepEqual([d.step.phase, d.step.index, d.step.epoch, d.run.steps], ['prediction', 3, 1, 480]);
     assert.equal(d.teach.lr, 0.1);
 });
+
+test('the default learning rate is 0.1 (Eric, 2026-12-04; it was 0.005): links that name one keep it', async () => {
+    const { STATE_DEFAULTS } = await model();
+    assert.equal(STATE_DEFAULTS.lr, 0.1);
+    assert.equal((await loadFrom('?dataset=xor&init=zero')).lr, 0.1);                  // an old link without lr=
+    assert.equal((await loadFrom('?dataset=xor&lr=0.005')).lr, 0.005);                  // one with it
+    assert.equal((await loadFrom('?lr-slider=0.25')).lr, 0.25);
+    const { encodeState } = await rt();
+    assert.equal((await loadFrom('?state=' + encodeState({ v: 1, dataset: 'moons', step: 3 }))).lr, 0.1);   // a v1 state without lr
+    assert.equal((await loadFrom('?state=' + encodeState({ v: 1, dataset: 'moons', lr: 0.005 }))).lr, 0.005);
+});
