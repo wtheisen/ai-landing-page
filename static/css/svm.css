@@ -1,364 +1,43 @@
-/**
- * SVM Visualizer Styles
- *
- * Visualization-specific styles only. Common styles are in visualizations.css.
- */
+/* SVM visualizer. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
-/* ============================================
-   SVM-Specific CSS Custom Properties
-   ============================================ */
-:root {
-    --svm-boundary-color: var(--book-ink-soft);
-    --svm-margin-color: rgba(100, 100, 100, 0.4);
-    --svm-sv-stroke: var(--book-purple-mid);
-    --svm-sv-stroke-width: 3px;
-    --svm-boundary-region-0: rgba(var(--book-red-rgb), 0.08);
-    --svm-boundary-region-1: rgba(var(--book-blue-rgb), 0.08);
-}
+.svm-tools .viz-controls { flex-direction: row; }
+.svm-tools .vc-row { gap: 0.4em; }
+.svm-tools .vc-swatch { width: 0.9em; height: 0.9em; }
 
-[data-theme="gruvbox-dark"] {
-    --svm-boundary-color: #ebdbb2;
-    --svm-margin-color: rgba(168, 153, 132, 0.4);
-    --svm-sv-stroke: #d3869b;
-    --svm-boundary-region-0: rgba(251, 73, 52, 0.1);
-    --svm-boundary-region-1: rgba(131, 165, 152, 0.1);
-}
-
-/* ============================================
-   Canvas
-   ============================================ */
-#svm-canvas {
+.svm-plot { margin: 0; }
+.svm-plot canvas {
     display: block;
     width: 100%;
-    aspect-ratio: 7 / 6;
+    aspect-ratio: 1 / 1;
+    max-height: 78vh;
     cursor: crosshair;
-    position: relative;
-    z-index: 2;
+    background: var(--book-sunken);
 }
+.svm-caption {
+    font-size: clamp(0.85em, 1.1vw, 0.95em);
+    color: var(--book-ink-soft);
+    padding: 0.35em 0.6em 0.1em;
+    min-height: 1.6em;
+}
+.svm-legend { display: flex; flex-wrap: wrap; gap: 0.2em 0.9em; padding: 0.15em 0.6em 0.4em; font-size: 0.8em; color: var(--book-muted); }
+.svm-key { display: inline-flex; align-items: center; gap: 0.3em; }
+.svm-dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; vertical-align: middle; margin-right: 0.3em; }
+.svm-key .svm-dot { margin-right: 0; }
+.svm-ring { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 50%; border: 2px solid var(--book-purple-mid); }
+.svm-line { display: inline-block; width: 1.4em; border-top: 2.5px solid var(--book-ink); }
+.svm-line-dash { border-top: 1.5px dashed var(--book-ink-soft); }
 
-/* ============================================
-   Click Overlay
-   ============================================ */
-.click-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.3);
-    z-index: 5;
-    border-radius: 4px;
-    pointer-events: none;
-}
-
-.click-overlay span {
-    color: var(--book-surface);
-    font-size: 1rem;
-    font-weight: 500;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-}
-
-.click-overlay.hidden {
-    display: none;
-}
-
-/* ============================================
-   Legend Colors
-   ============================================ */
-.legend-color.support-vector {
-    background-color: transparent;
-    border: 2px solid var(--svm-sv-stroke);
-    border-radius: 50%;
-    box-sizing: border-box;
-}
-
-.legend-line.boundary-line {
-    background-color: var(--svm-boundary-color);
-    height: 3px;
-    width: 24px;
-}
-
-.legend-line.margin-line {
-    background-color: var(--svm-margin-color);
-    height: 2px;
-    width: 24px;
-    border-top: 1px dashed var(--svm-boundary-color);
-}
-
-/* ============================================
-   Tooltip
-   ============================================ */
-#svm-tooltip {
-    font-family: var(--viz-mono-font);
-    font-size: 11px;
-    line-height: 1.5;
-    white-space: nowrap;
-    max-width: none;
-}
-
-/* ============================================
-   Header Controls Bar
-   ============================================ */
-.svm-header-controls {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-
-.svm-header-select {
-    width: auto;
-    flex: 0 1 auto;
-    font-size: 11px;
-    height: 26px;
-    padding: 2px 6px;
-}
-
-.svm-header-slider-label {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 11px;
-    font-weight: 600;
-    margin: 0;
-    flex: 1;
-    min-width: 0;
-}
-
-.svm-header-slider-label input[type="range"] {
-    flex: 1;
-    min-width: 40px;
-    max-width: 100px;
-}
-
-.svm-header-slider-label .range-value {
-    font-family: var(--viz-mono-font);
-    font-size: 10px;
-    min-width: 2.5em;
-    text-align: right;
-}
-
-/* ============================================
-   Controls Tab
-   ============================================ */
-.svm-controls-tab .option-row {
-    display: flex;
-    align-items: center;
-    gap: 0.5em;
-    margin-bottom: 0.5em;
-}
-
-.svm-controls-tab .option-row > label:first-child {
-    min-width: 3.5em;
-    font-size: 0.85rem;
-    margin: 0;
-    flex-shrink: 0;
-}
-
-.svm-controls-tab .option-row select {
-    width: auto;
-    flex: 1;
-    min-width: 0;
-    font-size: 0.85rem;
-}
-
-.svm-controls-tab .option-row input[type="range"] {
-    flex: 1;
-    min-width: 0;
-}
-
-.svm-controls-tab .range-value {
-    font-family: var(--viz-mono-font);
-    font-size: 0.8rem;
-    min-width: 3em;
-    text-align: right;
-}
-
-.svm-checkbox-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5em 1em;
-    margin-bottom: 0.75em;
-    margin-top: 0.25em;
-}
-
-.svm-checkbox-group .checkbox-label {
-    font-size: 0.8rem;
-    margin: 0;
-    white-space: nowrap;
-}
-
-.svm-action-buttons {
-    display: flex;
-    align-items: center;
-    gap: 0.5em;
-    margin-top: 0.5em;
-}
-
-.svm-action-buttons .btn {
-    min-width: 5em;
-}
-
-.svm-status-text {
-    font-size: 0.8rem;
-    color: var(--viz-text-muted);
-    margin-left: 0.5em;
-}
-
-/* ============================================
-   Live Math Panels
-   ============================================ */
-.svm-calc-panel {
-    margin-top: 6px;
-    padding: 8px 10px;
-    background: var(--viz-hover-bg);
-    border-radius: 4px;
-    border: 1px solid var(--viz-border);
-    font-family: var(--viz-mono-font);
-    font-size: 11px;
-    line-height: 1.6;
-    color: var(--viz-text);
-}
-
-.svm-calc-panel .formula-note {
-    color: var(--viz-text-muted);
-    font-style: italic;
-    font-family: inherit;
-}
-
-.svm-calc-class-block {
-    margin-bottom: 6px;
-    padding: 5px 7px;
-    border-radius: 3px;
-    background: var(--viz-bg);
-}
-
-.svm-calc-class-block:last-child {
-    margin-bottom: 0;
-}
-
-.svm-calc-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding: 1px 0;
-    gap: 0.5em;
-}
-
-.svm-calc-row > span:first-child {
-    flex: 1;
-    min-width: 0;
-}
-
-.svm-calc-formula-row {
-    border-top: 1px solid var(--viz-border);
-    margin-top: 3px;
-    padding-top: 3px;
-    font-weight: 600;
-}
-
-.svm-calc-result {
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 2px solid var(--viz-border);
-    font-weight: 600;
-}
-
-.svm-calc-label {
-    font-weight: 700;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    margin-bottom: 3px;
-    color: var(--viz-text-muted);
-}
-
-.svm-val-badge {
-    display: inline-block;
-    font-family: var(--viz-mono-font);
-    font-size: 10px;
-    font-weight: 600;
-    padding: 1px 5px;
-    border-radius: 3px;
-    white-space: nowrap;
-}
-
-.svm-val-positive {
-    color: var(--book-green);
-    background: rgba(var(--book-green-rgb), 0.1);
-    border: 1px solid rgba(var(--book-green-rgb), 0.25);
-}
-
-.svm-val-negative {
-    color: var(--book-red);
-    background: rgba(var(--book-red-rgb), 0.1);
-    border: 1px solid rgba(var(--book-red-rgb), 0.25);
-}
-
-.svm-val-neutral {
-    color: var(--viz-text-muted);
-    background: var(--viz-hover-bg);
-    border: 1px solid var(--viz-border);
-}
-
-.svm-val-sv {
-    color: var(--svm-sv-stroke);
-    background: rgba(var(--book-purple-mid-rgb), 0.1);
-    border: 1px solid rgba(var(--book-purple-mid-rgb), 0.25);
-}
-
-.svm-param-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 2px 10px;
-}
-
-[data-theme="gruvbox-dark"] .svm-val-positive {
-    color: var(--gruvbox-green);
-    background: rgba(184, 187, 38, 0.12);
-    border-color: rgba(184, 187, 38, 0.3);
-}
-
-[data-theme="gruvbox-dark"] .svm-val-negative {
-    color: var(--gruvbox-red);
-    background: rgba(251, 73, 52, 0.12);
-    border-color: rgba(251, 73, 52, 0.3);
-}
-
-[data-theme="gruvbox-dark"] .svm-val-sv {
-    color: var(--svm-sv-stroke);
-    background: rgba(211, 134, 155, 0.12);
-    border-color: rgba(211, 134, 155, 0.3);
-}
-
-/* ============================================
-   Metrics Table
-   ============================================ */
-.svm-metrics-table {
-    margin-bottom: 0;
-}
-
-.svm-metrics-table td {
-    font-size: 0.85rem;
-    padding: 0.4em 0.6em;
-}
-
-.svm-metrics-table td:first-child {
-    color: var(--viz-text-muted);
-    white-space: nowrap;
-}
-
-.svm-metrics-table td:first-child i {
-    width: 1.2em;
-    text-align: center;
-    margin-right: 0.4em;
-}
-
-.svm-metrics-table td:last-child {
-    font-family: var(--viz-mono-font);
-    text-align: right;
-    font-weight: 600;
-}
+/* model and point tabs */
+.svm-empty, .svm-formula { color: var(--book-muted); font-size: 0.8em; margin: 0.4em 0; }
+.svm-formula { color: var(--book-ink-soft); }
+.svm-table { font-size: 0.8em; margin-bottom: 0.4em; }
+.svm-table td { padding: 3px 6px !important; }
+.svm-num { font-family: var(--viz-mono-font); text-align: right; white-space: nowrap; }
+.svm-machine { margin-top: 0.6em; }
+.svm-machine-name { font-size: 0.82em; font-weight: 600; margin-bottom: 0.2em; }
+.svm-muted td { color: var(--book-muted); }
+.svm-total td { font-weight: 700; border-top: 2px solid var(--book-axis) !important; }
+.svm-point-head { font-size: 0.85em; margin: 0.3em 0; }
+.svm-verdict { font-size: 0.85em; font-weight: 600; margin-top: 0.5em; }
+.svm-verdict.ok { color: var(--book-green); }
+.svm-verdict.bad { color: var(--book-red); }
