@@ -506,3 +506,19 @@ Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the 
 - Parts: `badge`, `mode`, `plot` (figure; in Manual drag a bar), `samples`, `timeline` (group `controls` = mode +
   samples + timeline), `curve`, `math`.
 - The runtime gained `viz.refresh()`: derive again and render, for a model whose inputs change outside the state.
+
+## BBN (rebuilt 2026-12-04)
+
+Rebuilt: 2,554 lines on a fixed 700×500 canvas that clipped the bottom nodes, with whole-percent probabilities and a
+CPT the card called editable but was not. Only the network select was saved.
+
+- `static/js/bbn-model.js` (tests: `tests/bbn-model.test.cjs`, `tests/bbn-saved-states.test.cjs`): the three networks
+  (alarm, student, sprinkler; each node has `values`, `parents` and a CPT keyed by the parents' values), `infer`
+  (P(e) and every posterior by summing the full joint; `post` null when P(e) = 0), `workedSum` (one query, only its
+  ancestors and the evidence's: a node with no observed descendant sums to 1 and is listed as `skipped`), `setCell`.
+- New: tap a CPT entry to change it (the row rescales); the worked sum names every factor and hovering a row marks its
+  assignment and the CPT entries it uses; the prior shows as a tick on each bar; impossible evidence says so.
+- State v1: `network`, `evidence` (node id → value index), `cpt` (only edited rows: node id → {row key → distribution};
+  null when none), `query` ([node id, value index] or null). Hover, the hovered sum row and the open editor are ui.
+- Old links: `network` and `network-select`. Evidence was never saved.
+- Parts: `badge`, `settings` (group `controls`), `plot` (figure), `evidence`, `calc`, `beliefs`.
