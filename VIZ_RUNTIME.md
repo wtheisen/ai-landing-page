@@ -738,6 +738,25 @@ Q-table always went "up"; the Q-table panel showed only grids of 30 cells or few
 - Parts: `badge`, `grid` (click a cell), `play`, `returns` (click an episode), `cell`, `settings` (group `controls` =
   play + settings).
 
+## RLHF (rebuilt 2026-12-04)
+
+Rebuilt: 1,420 lines that animated scripted numbers: the average reward followed a hand-written curve, the reward
+model's scores were made up per pair, and the KL "penalty" blended the policy back toward uniform when a threshold was
+crossed. Only the scenario and β were saved.
+
+- `static/js/rlhf-model.js` (tests: `tests/rlhf-model.test.cjs`, `tests/rlhf-saved-states.test.cjs`): one prompt, five
+  whole responses per scenario (the old four plus one that looks better to labelers than it is: `bias`).
+  `comparisons` (pairs drawn from π_ref, labeled with P = σ(hᵢ − hⱼ), h = q + bias), `fitRewardModel` (Bradley–Terry
+  with a small L2, by Newton; centred under π_ref), `rmAccuracy` (2,000 held-out pairs), `optimize` (exact
+  KL-regularized steps on the logits, η = 0.15, converging to π* ∝ π_ref·exp(r̂/β)), `run` (memoized). At the
+  defaults true quality rises from 0.34 to 0.86 by step 7, then falls to 0.49 while the reward model's score keeps
+  rising; with β = 1 it stays near its peak.
+- State v1: `scenario (helpfulness, safety), beta (0.01–2), pairs (20, 100, 500), steps (5–60), frame (0 SFT, 1 reward
+  model, 2… RL steps; null = done), seed, pick (response index)`. Speed is ui.
+- Old params: `scenario-select` → `scenario`, `beta-slider` → `beta`; `speed-slider` is dropped from the address.
+- Parts: `badge`, `stages`, `policy`, `prefs`, `curves`, `play`, `settings` (group `controls` = play + settings),
+  `math` (Math tab).
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.

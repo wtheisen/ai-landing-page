@@ -8,7 +8,7 @@
 **Repo:** Eleventy static site with 30+ algorithm visualizations, course materials, and curated resources.
 
 **Visualizers are moving onto a shared runtime** (`static/js/lib/viz-runtime.js`, design in `VIZ_RUNTIME.md`).
-Migrated so far: **knn**, **svm**, **pca-explorer**, **dtree**, **linear-transform**, **naive-bayes**, **logistic-regression**, **perceptron**, **clustering**, **markov**, **minimax**, **astar**, **entropy**, **cross-entropy**, **bbn**, **shidoku**, **expert**, **neural-network**, **backpropagation**, **normalization**, **cnn**, **rnn**, **bpe**, **markov-babbler**, **attention**, **transformer**, **mnist**, **diffusion** and **reinforcement-learning** (rebuilt; **pca** redirects to pca-explorer); **regularization** and **linear-regression** (page mode: their own code, on the
+Migrated so far: **knn**, **svm**, **pca-explorer**, **dtree**, **linear-transform**, **naive-bayes**, **logistic-regression**, **perceptron**, **clustering**, **markov**, **minimax**, **astar**, **entropy**, **cross-entropy**, **bbn**, **shidoku**, **expert**, **neural-network**, **backpropagation**, **normalization**, **cnn**, **rnn**, **bpe**, **markov-babbler**, **attention**, **transformer**, **mnist**, **diffusion**, **reinforcement-learning** and **rlhf** (rebuilt; **pca** redirects to pca-explorer); **regularization** and **linear-regression** (page mode: their own code, on the
 runtime). A rebuilt page is the template for the next one; follow section 7b, not the IIFE pattern.
 
 **Before any visualization work, read these files:**
