@@ -294,3 +294,30 @@ only (0, 1). Its type check called the reflection across y = x "Reflection + oth
   time, Product, Clear; tap a chip to remove it), `analysis`. Group `controls` = `matrix` + `layers`.
 - Changed from the old page: the Transform button is gone (W applies as you change it); number inputs became sliders
   (step 0.05); the data points no longer get new random radii on every load; a Reflect across y = x preset.
+
+## Naive Bayes (rebuilt 2026-12-04)
+
+Rebuilt rather than moved in page mode: no state functions, random data, and two faults the audit named, both
+confirmed in the browser. Moving the α slider threw (it wrote to a `metric-alpha` element that was not in the page),
+so the message was never reclassified; and with α = 0 a word neither class had seen gave 0 % / 0 % and a NaN log
+ratio, because the scores were exponentiated from −∞ − (−∞).
+
+- `static/js/naive-bayes-model.js` (tests: `tests/naive-bayes-model.test.cjs`, `tests/naive-bayes-saved-states.test.cjs`):
+  word counts and add-α smoothing; densities (Gaussian, KDE, Laplace, exponential) as log densities; posteriors by
+  log-sum-exp. A class whose likelihood is 0 scores −∞; when every class does, the result says `none: true` and the
+  page explains which word (or which point) rules each class out. `regionGrid` gives the predicted class on a grid,
+  cheaply: each feature's density depends on that feature alone.
+- State v1: `mode, message, alpha, logs, train, sort, asc` (discrete) and `dataset, seed, n, ratio, dist, regions, query,
+  focus` (continuous). `train` is null for the 24 example messages, else `[[label, text], ...]` (at most 200).
+  `ratio` r keeps class 1 r times as often as each other class: a seeded subsample of a larger draw.
+- Old links: the old URL manager named params by control id less `-select` / `-slider`, so its addresses carry
+  `alpha`, `show-log-probs`, `gnb-dataset`, `gnb-dist`, `gnb-samples` (mapped), and `gnb-noise`,
+  `new-training-class` (dropped: `dropParams`). Old datasets map to the shared ones: `imbal-moons` → moons 3:1,
+  `imbal-blobs` → blobs 4:1, `imbal-linear` → linear 4:1, `blobs4` → 5 clusters. The chapters do not link the page.
+- Parts: `mode`, `badge`, `plot` (continuous: scatter, regions, a density strip per feature; drag the point),
+  `message`, `words`, `training` (discrete), `controls` (rows for the current mode), `fit`, `calc` (the Math tab;
+  tap a class to pick it out). On the full page only the current mode's parts show; an embed shows what it asks for.
+- Changed from the old page: classification is live as you type (no Classify button); the noise slider is gone (the
+  shared datasets fix their noise); the prior → posterior canvas became bars beside each other; "Show log
+  probabilities" now switches the table to log P rather than appending a breakdown (the Math tab has it); the
+  scatter shows the decision regions, which the old About text promised but the page never drew; the data are seeded.
