@@ -499,6 +499,26 @@ the page no longer had, and its entropy gauge was drawn below the canvas.
   `settings` (group `controls`), `math` (the sum, with each outcome's Huffman code), `sampling` (draws, a histogram
   against p, and the running average surprise against H).
 
+## Neural network (rebuilt 2026-12-04)
+
+Rebuilt: every control change drew new random data and weights, so no two settings could be compared on the same
+points, and nothing was saved. Clicking added points with alternating classes, the diagram traced only the first point,
+and accuracy was counted mid-epoch while the weights moved.
+
+- `static/js/neural-network-model.js` (tests: `tests/neural-network-model.test.cjs`, `tests/neural-network-saved-states.test.cjs`):
+  shared seeded datasets, a fully connected net (2 inputs, 1–3 hidden layers of 2–8 units, softmax with one unit per
+  class), SGD on cross-entropy one point at a time. Starting weights (He into ReLU, Xavier otherwise) and each epoch's
+  shuffle are seeded, so `runTo(s, epoch)` replays the run; it keeps every epoch's network (a small LRU of runs) so the
+  epoch moves both ways. Inputs enter centred, `(2x − 1, 2y − 1)`. 1000 epochs of the largest net replay in under 1 s.
+- State v1: `dataset, n, seed, points, activation, layers, neurons, lr, epoch, pick, unit, regions`. `points` is null
+  for a generated dataset; adding or deleting makes them `custom` and resets the epoch. `pick` is a point index (the
+  Trace tab); `unit` is `[layer, index]` (1 = first hidden layer; the output layer is `layers + 1`).
+- Old params: `dataset`, `activation`, `lr` (from `-select`/`-slider` ids); `speed` is dropped. The steppers were text
+  inputs, never saved. Old `blobs` (two blobs) opens the shared three-class blobs.
+- Parts: `badge`, `tool`, `plot` (figure), `network` (each hidden and output unit drawn as a map of its value over the
+  input square; hover or click to show it on the plot), `play` (several epochs per frame, local), `curve` (loss and
+  accuracy; click to go back), `settings` (group `controls` = play + settings), `trace`.
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
