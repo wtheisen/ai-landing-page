@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "expert.html"
-extraScript: "static/js/expert.js"
+extraModule: "static/js/expert.js?v=runtime-1"
 tags: visualization
 cardTitle: "Expert Systems"
 cardIcon: fa-brain
@@ -20,183 +20,83 @@ cardOrder: 8
 cardImage: static/img/vis_cards/expert.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/expert.css">
+<link rel="stylesheet" href="static/css/expert.css?v=runtime-1">
 
-<!-- Main Content: Canvas (7/12) + Info Tabs (5/12) -->
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, settings, goal, plot, facts,
+   play (group: controls), rules, log. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Inference Engine Canvas -->
     <div class="col-md-7">
-        <div class="panel panel-default expert-panel">
+        <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="expert-toolbar">
-                    <div class="toolbar-left">
-                        <select id="kb-select" class="form-control input-sm">
-                            <option value="animal" selected>Animal Identification</option>
-                            <option value="medical">Medical Diagnosis</option>
-                            <option value="troubleshoot">Computer Troubleshooting</option>
-                        </select>
-                        <div class="btn-group mode-toggle" role="group">
-                            <button type="button" class="btn btn-sm btn-default active" data-mode="forward">
-                                <i class="fa fa-arrow-right"></i> Forward
-                            </button>
-                            <button type="button" class="btn btn-sm btn-default" data-mode="backward">
-                                <i class="fa fa-arrow-left"></i> Backward
-                            </button>
-                        </div>
-                        <select id="goal-select" class="form-control input-sm goal-select" style="display: none;">
-                            <option value="">Select Goal...</option>
-                        </select>
-                        <div id="goal-indicator" class="goal-indicator" style="display: none;">
-                            <i class="fa fa-bullseye"></i>
-                            <span id="goal-indicator-text">Proving: ?</span>
-                        </div>
-                    </div>
-                    <div class="toolbar-right">
-                        <div class="btn-group playback-buttons" role="group">
-                            <button id="btn-run" class="btn btn-sm btn-success" title="Run inference">
-                                <i class="fa fa-play"></i>
-                            </button>
-                            <button id="btn-pause" class="btn btn-sm btn-warning" title="Pause" disabled>
-                                <i class="fa fa-pause"></i>
-                            </button>
-                            <button id="btn-step-back" class="btn btn-sm btn-info" title="Step back" disabled>
-                                <i class="fa fa-step-backward"></i>
-                            </button>
-                            <button id="btn-step" class="btn btn-sm btn-info" title="Step forward" disabled>
-                                <i class="fa fa-step-forward"></i>
-                            </button>
-                            <button id="btn-reset" class="btn btn-sm btn-danger" title="Reset">
-                                <i class="fa fa-rotate-left"></i>
-                            </button>
-                        </div>
-                        <div class="speed-control-inline">
-                            <input type="range" id="speed-slider" min="1" max="10" value="5" title="Playback speed">
-                        </div>
-                    </div>
+                <div class="panel-heading-content">
+                    <span class="panel-title-text"><i class="fa fa-brain"></i> Inference</span>
+                    <span class="viz-badge ex-badge" id="ex-badge"></span>
                 </div>
             </div>
+            <div class="ex-toolbar"><div id="ex-settings"></div><div id="ex-goal" class="ex-goal"></div></div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="expert-canvas" width="700" height="450"></canvas>
-                </div>
-            </div>
-            <div class="panel-footer expert-footer">
-                <div class="footer-row">
-                    {{ legend(
-                        items=[
-                            {class: 'rule-inactive', label: 'Rule'},
-                            {class: 'rule-evaluating', label: 'Evaluating'},
-                            {class: 'rule-fired', label: 'Fired'},
-                            {class: 'fact-initial', label: 'Initial'},
-                            {class: 'fact-derived', label: 'Derived'},
-                            {class: 'fact-unknown', label: 'Unknown'}
-                        ],
-                        className='expert-legend'
-                    ) }}
-                    <div class="playback-status">
-                        <span id="playback-step">Step: 0 / 0</span>
+                <figure id="ex-plot" class="ex-plot">
+                    <div class="ex-canvas-wrap"><canvas data-fig-canvas tabindex="0" aria-label="The rule network: facts on the left feed rules, which conclude the facts to their right."></canvas></div>
+                    <figcaption><span class="ex-stack"></span><span class="ex-readout" role="status"></span></figcaption>
+                    <div class="ex-legend" aria-hidden="true">
+                        <span><i class="ex-key ex-key-t"></i>Given true</span><span><i class="ex-key ex-key-f"></i>Given false</span><span><i class="ex-key ex-key-d"></i>Derived</span>
+                        <span><i class="ex-key ex-key-cur"></i>Now</span><span><i class="ex-key ex-key-fired"></i>Fired</span><span><i class="ex-key ex-key-bad"></i>Fails</span>
+                        <span><i class="ex-key ex-key-stack"></i>Being proved</span><span><i class="ex-key ex-key-ask"></i>Needed, unknown</span>
                     </div>
-                </div>
+                </figure>
             </div>
         </div>
-
-        <!-- Working Memory Panel -->
-        <div class="panel panel-default working-memory-panel">
+        <div class="panel panel-default">
             <div class="panel-heading">
-                <h3 class="panel-title">
-                    <i class="fa fa-database"></i> Working Memory
-                    <button id="btn-clear-facts" class="btn btn-xs btn-danger pull-right" title="Clear all facts">
-                        <i class="fa fa-trash"></i>
-                    </button>
-                </h3>
+                <h3 class="panel-title"><i class="fa fa-database"></i> Working memory</h3>
             </div>
-            <div class="panel-body working-memory-body">
-                <div id="facts-container" class="facts-container">
-                    <span class="text-muted no-facts-msg">No facts set. Add facts below to begin.</span>
-                </div>
-                <div class="add-fact-row">
-                    <select id="fact-select" class="form-control input-sm">
-                        <option value="">+ Add Fact...</option>
-                    </select>
-                    <div id="fact-value-toggle" class="btn-group fact-value-toggle" role="group" style="display: none;">
-                        <button type="button" class="btn btn-xs btn-success" data-value="true">True</button>
-                        <button type="button" class="btn btn-xs btn-danger" data-value="false">False</button>
-                    </div>
-                </div>
+            <div class="panel-body compact-panel ex-wm">
+                <div id="ex-facts"></div>
+                <div id="ex-play"></div>
             </div>
         </div>
     </div>
 
-    <!-- Right Column: Info Tabs -->
     <div class="col-md-5">
+        {% set aboutContent %}
+            <h4>Expert systems</h4>
+            <p>An <strong>expert system</strong> keeps what an expert knows as IF–THEN <em>rules</em> and applies them to the <em>facts</em> in its working memory with an <strong>inference engine</strong>.</p>
+            <p><strong>Forward chaining</strong> is data-driven: start from the facts and fire every rule whose conditions hold, pass after pass, until nothing new follows.</p>
+            <p><strong>Backward chaining</strong> is goal-driven: start from what you want to prove, find a rule that concludes it, and prove that rule's conditions the same way.</p>
+            <ul class="interaction-list">
+                <li><strong>Facts</strong>: tap one (in the network or in Working memory) to cycle unknown → true → false.</li>
+                <li><strong>Backward</strong>: tap a derived fact, or pick one, to make it the goal.</li>
+                <li><strong>Steps</strong>: play or step; tap a line in the Log to go back to it.</li>
+            </ul>
+            <p class="ex-note">Nothing is assumed false: a rule that needs “not Flies” waits until Flies is set to false.</p>
+        {% endset %}
+
+        {% set tryContent %}
+            <h4>Animal identification</h4>
+            <ul class="try-list">
+                <li>Set Hair, Meat, Tawny and Stripes true; forward chain to a <strong>Tiger</strong> (hair → mammal → carnivore → tiger). Without Tawny, nothing.</li>
+                <li>Clear the facts, switch to <strong>Backward</strong> and prove Tiger: it stops at the first fact it would have to ask about.</li>
+                <li>Set Feathers, Long Neck and Long Legs: no ostrich until Flies is set to <em>false</em>.</li>
+            </ul>
+            <h4>Medical diagnosis</h4>
+            <ul class="try-list">
+                <li>Set Fever, Body Aches, Fatigue and Chills to diagnose <strong>Flu</strong>. Set Chills false and prove Flu backward: see where it fails.</li>
+            </ul>
+            <h4>Computer troubleshooting</h4>
+            <ul class="try-list">
+                <li>Set Power On and Fan true, Screen On false: a <strong>Display Issue</strong>.</li>
+            </ul>
+        {% endset %}
+
         {{ infoTabs(
             tabs=[
-                {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-<h4><i class="fa fa-brain"></i> Expert Systems</h4>
-<p>
-    <strong>Expert Systems</strong> are AI programs that emulate human expert decision-making
-    using a <em>knowledge base</em> of IF-THEN rules and an <em>inference engine</em>.
-</p>
-
-<h5><i class="fa fa-arrow-right"></i> Forward Chaining</h5>
-<p>
-    <strong>Data-driven</strong> inference. Start with known facts and repeatedly apply rules
-    to derive new facts until no more rules can fire.
-</p>
-
-<h5><i class="fa fa-arrow-left"></i> Backward Chaining</h5>
-<p>
-    <strong>Goal-driven</strong> inference. Start with a goal and work backward,
-    finding rules that could prove it and recursively proving their conditions.
-</p>
-
-<h5><i class="fa fa-keyboard"></i> How to Use</h5>
-<ol class="how-to-list">
-    <li>Select an example knowledge base</li>
-    <li>Add initial facts in Working Memory</li>
-    <li>Choose Forward or Backward mode</li>
-    <li>Click <i class="fa fa-play"></i> to watch inference step-by-step</li>
-</ol>
-                '},
-                {id: 'rules', icon: 'fa-list', label: 'Rules', content: '
-<h4><i class="fa fa-list"></i> Knowledge Base Rules</h4>
-<div id="rules-list" class="rules-list">
-    <p class="text-muted">Select a knowledge base to view its rules.</p>
-</div>
-                '},
-                {id: 'try', icon: 'fa-lightbulb', label: 'Try It', content: '
-<h4><i class="fa fa-flask"></i> Experiments</h4>
-
-<h5>Animal Identification</h5>
-<ul class="try-list">
-    <li>Set <code>has_hair=T</code>, <code>eats_meat=T</code>, <code>has_stripes=T</code></li>
-    <li>Run forward chaining to identify a <strong>Tiger</strong></li>
-    <li>Watch: hair &rarr; mammal &rarr; carnivore &rarr; tiger</li>
-</ul>
-
-<h5>Compare Inference Modes</h5>
-<ul class="try-list">
-    <li>Clear facts and switch to <strong>Backward</strong> mode</li>
-    <li>Select <strong>tiger</strong> as the goal</li>
-    <li>Watch it work backward to find what facts are needed</li>
-</ul>
-
-<h5>Medical Diagnosis</h5>
-<ul class="try-list">
-    <li>Set <code>fever=T</code>, <code>body_aches=T</code>, <code>fatigue=T</code></li>
-    <li>Forward chain to diagnose <strong>Flu</strong></li>
-</ul>
-
-<h5>Computer Troubleshooting</h5>
-<ul class="try-list">
-    <li>Set <code>power_on=T</code>, <code>screen_on=F</code>, <code>fan_running=T</code></li>
-    <li>Diagnose a <strong>Display Issue</strong></li>
-</ul>
-                '}
+                {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: aboutContent},
+                {id: 'rules', icon: 'fa-list', label: 'Rules', content: '<div id="ex-rules"></div>'},
+                {id: 'log', icon: 'fa-terminal', label: 'Log', content: '<div class="ex-log-box"><div id="ex-log"></div></div>'},
+                {id: 'try', icon: 'fa-lightbulb', label: 'Try it', content: tryContent}
             ]
         ) }}
     </div>
