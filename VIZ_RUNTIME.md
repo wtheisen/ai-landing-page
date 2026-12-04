@@ -642,6 +642,26 @@ sat outside the info tabs.
 - Parts: `badge`, `graph` (figure; click a candidate to choose it), `text` (click a word), `play`, `table`
   (Candidates tab), `source`, `settings` (group `controls` = play + source + settings), `stats` (Math tab).
 
+## Attention (rebuilt 2026-12-04)
+
+Rebuilt: 3,150 lines of d3 animation; the sentence select's labels did not match the data it loaded (`default` showed
+"The cat sat on the mat"), only that select was saved, and a metrics panel sat outside the info tabs.
+
+- `static/js/attention-model.js` (tests: `tests/attention-model.test.cjs`, `tests/attention-saved-states.test.cjs`):
+  `attend` (scores, scaled, masked, weights, output for one head), the toy (`toyWords`, `embed` seeded by the word,
+  `projections` rounded to 0.1, `toyHead`), `modelHead`, `layerWeights` (the head gallery), `derive(s, data)`
+  (`{loading: true}` until the file arrives). The weights computed from the stored Q and K match the files'
+  `attention_weights` within 5e-4.
+- Data: `static/data/attention/{gpt2,bert}-{0,1,2}.json` (12 layers × 12 heads, Q/K/V 64 wide), unchanged; the page
+  fetches one file per (model, sentence) into a module cache and calls `viz.refresh()`.
+- State v1: `source (gpt2, bert, toy), sentence (cat, kitties, king), layer, head, query, view (lines, grid), stage
+  (null = all, or scores/scaled/masked/weights/output), text (toy words), dim (toy: 4, 6, 8), causal (toy)`.
+- Old params: `sentence` → the data it actually showed (default → cat, short → kitties, long → king); `custom` opens
+  the toy.
+- Parts: `badge`, `pattern` (figure; click a token to make it the query, arrow keys move it), `calc`, `vectors`,
+  `steps`, `heads` (click a head), `source` (toy words), `settings` (group `controls` = steps + source + settings),
+  `math` (Math tab).
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
