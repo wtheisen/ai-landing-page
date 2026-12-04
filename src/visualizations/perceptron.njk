@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "perceptron.html"
-extraScript: "static/js/perceptron.js"
+extraModule: "static/js/perceptron.js?v=runtime-1"
 tags: visualization
 cardTitle: "Perceptron Learning"
 cardIcon: fa-bullseye
@@ -20,96 +20,44 @@ cardOrder: 9
 cardImage: static/img/vis_cards/perceptron.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/speed-control.njk" import speedControl %}
 
-<link rel="stylesheet" href="static/css/perceptron.css">
+<link rel="stylesheet" href="static/css/perceptron.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, display, plot, play, history,
+   tool, weights, settings (group: controls = play + settings), steps, metrics, math. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Canvas + Controls -->
     <div class="col-md-7">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content perceptron-header">
-                    <div class="header-left">
-                        <select id="dataset-select" class="form-control input-sm">
-                            <option value="linear" selected>Linear</option>
-                            <option value="moons">Moons</option>
-                            <option value="xor">XOR</option>
-                            <option value="blobs">Blobs</option>
-                        </select>
-                    </div>
-                    <select id="pc-dimension" class="form-control input-sm" aria-label="Plot dimensions" style="width:auto"><option value="2d">2D view</option><option value="projection">2D projection</option><option value="3d">3D score</option><option value="weights">3D weights</option><option value="construction">3D construction</option><option value="shared-box">3D shared box</option><option value="shared-score">3D shared box · score</option></select>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Camera view">
-                        <button type="button" class="btn btn-default active" data-camera-view="orbit" aria-pressed="true">Orbit</button>
-                        <button type="button" class="btn btn-default" data-camera-view="side" aria-pressed="false">Side</button>
-                        <button type="button" class="btn btn-default" data-camera-view="top" aria-pressed="false">Top-down</button>
-                    </div>
-                    <span id="playback-step" class="viz-badge">Epoch 0</span>
+                <div class="panel-heading-content pc-heading">
+                    <span class="panel-title-text"><i class="fa fa-bullseye"></i> Perceptron</span>
+                    <span id="pc-badge" class="viz-badge pc-badge" role="status"></span>
                 </div>
             </div>
+            <div class="pc-toolbar"><div id="pc-display"></div></div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="perceptron-canvas" tabindex="0" aria-label="Classifier. Select points to inspect them. Use the Controls tab to edit weights or add points."></canvas>
-                    <div id="click-overlay" class="click-overlay" style="display: none;">
-                        <span>Press Play to train</span>
-                    </div>
-                </div>
+                <figure id="pc-plot" class="pc-plot">
+                    <canvas data-fig-canvas tabindex="0" aria-label="The classifier: points, the boundary w·x + b = 0, and in 3D the score. Select a point to follow it in the Math tab; the Controls tab edits the weights and adds points."></canvas>
+                    <figcaption><span class="pc-status" role="status"></span><span class="pc-hint"></span></figcaption>
+                </figure>
             </div>
-            <div class="panel-body perceptron-teaching-controls">
-                                    <div class="header-right">
-                        <div class="btn-group btn-group-sm" role="group">
-                            <button id="btn-play" class="btn btn-primary" title="Play">
-                                Play
-                            </button>
-                            <button id="btn-pause" hidden class="btn btn-default" title="Pause" disabled>
-                                Pause
-                            </button>
-                            <button id="btn-step-back" class="btn btn-default" title="Step back" disabled>
-                                Back
-                            </button>
-                            <button id="btn-step-forward" hidden class="btn btn-default" title="Step forward" disabled>
-                                Phase
-                            </button>
-                            <button id="btn-reset" class="btn btn-default" title="Reset">
-                                Reset
-                            </button>
-                        </div>
-                        <label for="speed-slider" class="pc-speed-label">Speed</label>{{ speedControl(value='6') }}
-
-                    </div>
-                <div class="perceptron-actions">
-                    <label for="teaching-step">Step by</label>
-                    <select id="teaching-step" class="form-control input-sm"><option value="mistake">Mistake</option><option value="sample">Sample</option><option value="epoch">Epoch</option><option value="phase" selected>Calculation</option></select>
-                    <button id="teaching-next" class="btn btn-default btn-sm">Next →</button>
-                </div>
-                <div hidden><button id="next-sample">Next sample</button><button id="next-mistake">Next mistake</button><button id="next-epoch">Run one epoch</button></div>
-                <p id="perceptron-live-status" role="status"></p>
-                <p class="note">Select a point · Drag the round handle to shift the boundary · Drag the square handle to rotate</p>
+            <div class="panel-body pc-play-body">
+                <div id="pc-play"></div>
             </div>
-        <div class="perceptron-convergence">
-            <h5>Training mistakes per epoch</h5>
-            <div><svg id="perceptron-history" viewBox="0 0 560 150" role="img" aria-label="Mistakes during each completed epoch"></svg><p id="perceptron-history-caption" class="note">Complete an epoch to see its mistake count.</p></div>
-        </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'class-0', label: 'Class 0'},
-                        {class: 'class-1', label: 'Class 1'},
-                        {class: 'misclassified', label: 'Hollow = misclassified'},
-                        {class: 'boundary-line', label: 'Boundary', type: 'line'},
-                        {class: 'weight-vector', label: 'Weight Vector', type: 'line'},
-                        {class: 'margin-line', label: 'Margin', type: 'line'}
-                    ]
-                ) }}
+            <div class="pc-convergence">
+                <h5>Training mistakes per epoch</h5>
+                <figure id="pc-history"><svg viewBox="0 0 560 150" role="img" aria-label="Mistakes during each completed epoch"></svg><figcaption class="pc-history-caption"></figcaption></figure>
+            </div>
+            <div class="panel-footer pc-legend" aria-hidden="true">
+                <span><i class="pc-dot pc-c0"></i>Class 0</span><span><i class="pc-dot pc-c1"></i>Class 1</span>
+                <span><i class="pc-dot pc-hollow"></i>Hollow = misclassified</span><span><i class="pc-line pc-boundary"></i>Boundary</span>
+                <span><i class="pc-line pc-vector"></i>Weight vector</span><span><i class="pc-line pc-margin"></i>Score ±1</span>
             </div>
         </div>
-
     </div>
 
-    <!-- Right Column: Info + Metrics -->
     <div class="col-md-5">
         {{ infoTabs(
             tabs=[
@@ -122,85 +70,45 @@ cardImage: static/img/vis_cards/perceptron.png
                     </p>
                     <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
                     <ul class="interaction-list">
-                        <li><strong>Press Play</strong> to train step-by-step</li>
-                        <li><strong>Adjust learning rate</strong> to change update size</li>
+                        <li><strong>Press Play</strong> to train step by step</li>
+                        <li><strong>Adjust the learning rate</strong> to change the update size</li>
                         <li><strong>Switch datasets</strong> to see convergence vs. failure</li>
                         <li><strong>Click a point</strong> to inspect its live prediction and update math</li>
                         <li><strong>Drag the boundary</strong> to shift it; Shift-drag to rotate it</li>
                         <li><strong>Step by Mistake</strong> pauses before an update; Sample shows its result</li>
-                        <li><strong>Controls</strong> lets you add/relabel data and edit weights</li>
+                        <li><strong>Controls</strong> lets you add or relabel data and edit weights</li>
                     </ul>
                 '},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
                     <h4><i class="fa fa-cogs"></i> Training Loop</h4>
                     <ol class="algorithm-steps">
                         <li>Compute activation <code>a = w·x + b</code></li>
-                        <li>Predict <code>ŷ = sign(a)</code></li>
-                        <li>If wrong, update <code>w ← w + η(y - ŷ)x</code></li>
-                        <li>Update bias <code>b ← b + η(y - ŷ)</code> and redraw</li>
+                        <li>Predict <code>ŷ = 1 if a ≥ 0, else 0</code></li>
+                        <li>If wrong, update <code>w ← w + η(y − ŷ)x</code></li>
+                        <li>Update bias <code>b ← b + η(y − ŷ)</code> and redraw</li>
                     </ol>
-                    <p class="note">
-                        On non-separable data, mistakes never reach zero.
-                    </p>
+                    <p class="note">On non-separable data, mistakes never reach zero.</p>
                 '},
                 {id: 'steps', icon: 'fa-list-ol', label: 'Step List', content: '
                     <h4><i class="fa fa-list-ol"></i> Current Step</h4>
-                    <ol class="algo-step-list">
-                        <li id="step-activation">Activation: compute <code>w·x + b</code></li>
-                        <li id="step-prediction">Prediction: classify the sample</li>
-                        <li id="step-update">Update: adjust weights if needed</li>
-                        <li id="step-redraw">Redraw: update boundary and metrics</li>
+                    <ol class="algo-step-list" id="pc-steps">
+                        <li data-phase="activation">Activation: compute <code>w·x + b</code></li>
+                        <li data-phase="prediction">Prediction: classify the sample</li>
+                        <li data-phase="update">Update: adjust weights if needed</li>
+                        <li data-phase="redraw">Redraw: update boundary and metrics</li>
                     </ol>
                 '},
                 {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '
-                    <div class="perceptron-tab-controls">
-                        <div class="option-row"><label for="edit-mode">Canvas:</label><select id="edit-mode" class="form-control input-sm"><option value="inspect">Inspect / drag boundary</option><option value="rotate">Rotate boundary</option><option value="add0">Add class 0</option><option value="add1">Add class 1</option><option value="relabel">Relabel point</option></select></div>
-                        <div class="option-row"><label for="weight-x">Weight x₁:</label><input id="weight-x" class="form-control input-sm" type="number" min="-100" max="100" step="0.05" value="0"></div>
-                        <div class="option-row"><label for="weight-y">Weight x₂:</label><input id="weight-y" class="form-control input-sm" type="number" min="-100" max="100" step="0.05" value="0"></div>
-                        <div class="option-row"><label for="weight-bias">Bias:</label><input id="weight-bias" class="form-control input-sm" type="number" min="-100" max="100" step="0.05" value="0"></div>
-                        <button id="new-data" class="btn btn-default btn-sm">Generate new dataset</button>
-                        <p class="note">Training settings and Reset keep these data points and the starting weights. Editing the classifier starts a new run from your weights.</p>
-                        <hr class="controls-divider">
-                        <div class="option-row">
-                            <label>Init:</label>
-                            <select id="init-select" class="form-control input-sm">
-                                <option value="zero">Zero</option>
-                                <option value="random" selected>Random</option>
-                            </select>
-                        </div>
-                        <div class="option-row">
-                            <label>LR:</label>
-                            <input type="range" id="lr-slider" min="0.001" max="1" step="0.001" value="0.005">
-                            <span id="lr-value" class="range-value">0.005</span>
-                        </div>
-                        <div class="option-row">
-                            <label>Epochs:</label>
-                            <div class="stepper-control">
-                                <button id="epochs-minus" class="btn btn-xs btn-default" title="Decrease Epochs">&#8722;</button>
-                                <input type="text" id="epochs-value" class="stepper-input" value="50" readonly>
-                                <button id="epochs-plus" class="btn btn-xs btn-default" title="Increase Epochs">+</button>
-                            </div>
-                        </div>
-                        <div class="option-row checkbox-row">
-                            <label class="checkbox-label"><input type="checkbox" id="shuffle-toggle" checked> Shuffle each epoch</label>
-                        </div>
-                        <hr class="controls-divider">
-                        <div class="option-row checkbox-row">
-                            <label class="checkbox-label"><input type="checkbox" id="show-boundary" checked> Show boundary</label>
-                        </div>
-                        <div class="option-row checkbox-row">
-                            <label class="checkbox-label"><input type="checkbox" id="show-vector"> Show weight vector</label>
-                            <label class="checkbox-label"><input type="checkbox" id="show-components"> Show point component arrows</label>
-                            <label class="checkbox-label"><input type="checkbox" id="show-projection"> Show direct point projection</label>
-                        </div>
-                        <div class="option-row checkbox-row">
-                            <label class="checkbox-label"><input type="checkbox" id="show-margin"> Show margin</label>
-                        </div>
+                    <div class="pc-controls-tab">
+                        <div id="pc-tool"></div>
+                        <div id="pc-weights"></div>
+                        <div id="pc-settings"></div>
                     </div>
                 '},
                 {id: 'math', icon: 'fa-superscript', label: 'Math', active: true, content: '
+                    <div id="pc-math">
                     <ol class="pc-teaching-sections">
-                    <li><div class="pc-select-heading"><h4><button type="button" class="pc-section-toggle" aria-expanded="true" aria-controls="perceptron-sample-values"><span aria-hidden="true" class="pc-section-chevron">▾</span> 1.) Select point</button></h4><span id="pc-point-counter"></span></div><div id="perceptron-sample-values"></div></li>
+                    <li><div class="pc-select-heading"><h4><button type="button" class="pc-section-toggle" aria-expanded="true" aria-controls="perceptron-sample-values"><span aria-hidden="true" class="pc-section-chevron">▾</span> 1.) Select point</button></h4><span class="pc-point-nav"><button type="button" class="btn btn-default btn-xs" data-dir="-1" aria-label="Previous point">‹</button><span id="pc-point-counter"></span><button type="button" class="btn btn-default btn-xs" data-dir="1" aria-label="Next point">›</button></span></div><div id="perceptron-sample-values"></div></li>
                     <li><div class="pc-select-heading"><h4><button type="button" class="pc-section-toggle" aria-expanded="true" aria-controls="pc-prediction-content"><span aria-hidden="true" class="pc-section-chevron">▾</span> 2.) Calculate prediction</button></h4>
                         <select id="pc-view-select" class="form-control input-sm" aria-label="Prediction view">
                             <option value="diagram">Picture</option>
@@ -212,7 +120,7 @@ cardImage: static/img/vis_cards/perceptron.png
                         <div id="pc-diagram-view"></div>
                         <div id="pc-code-view" hidden></div>
                         <div id="pc-matrix-view" hidden></div>
-                        <p id="pc-walkthrough-caption" hidden></p>
+                        <p id="pc-walkthrough-caption" role="status"></p>
                     </div>
                     </li>
                     <li class="pc-weight-update"><div class="pc-select-heading pc-update-heading"><h4><button type="button" class="pc-section-toggle" aria-expanded="true" aria-controls="pc-weight-equations"><span aria-hidden="true" class="pc-section-chevron">▾</span> 3.) Update weights</button></h4><math class="pc-update-rule" display="block"><msubsup><mi>w</mi><mi>i</mi><mo>′</mo></msubsup><mo>=</mo><msub><mi>w</mi><mi>i</mi></msub><mo>+</mo><mi>η</mi><mo>(</mo><mi>y</mi><mo>−</mo><mover><mi>y</mi><mo>^</mo></mover><mo>)</mo><msub><mi>x</mi><mi>i</mi></msub></math></div><div id="pc-weight-equations" class="pc-weight-equations"></div></li>
@@ -223,24 +131,27 @@ cardImage: static/img/vis_cards/perceptron.png
                         The boundary is the line where <code>w·x + b = 0</code>. The weight vector <code>w</code>
                         is normal to the line. The dashed score contours are <code>w·x + b = ±1</code>, each <code>1 / ||w||</code> from the boundary. These are not a learned maximum margin.
                     </p></details>
+                    </div>
                 '},
                 {id: 'metrics', icon: 'fa-bar-chart', label: 'Metrics', content: '
-                    <table class="table table-condensed metrics-table">
+                    <div id="pc-metrics">
+                    <table class="table table-condensed metrics-table pc-metrics-table">
                         <tbody>
-                            <tr><td><i class="fa fa-repeat"></i> Epoch</td><td id="metric-epoch" class="text-right metric-value">0</td></tr>
-                            <tr><td>Phase Step</td><td id="metric-step" class="text-right metric-value">0</td></tr>
-                            <tr><td><i class="fa fa-exclamation-triangle"></i> Mistakes</td><td id="metric-mistakes" class="text-right metric-value">0</td></tr>
-                            <tr><td><i class="fa fa-check-circle"></i> Accuracy</td><td id="metric-accuracy" class="text-right metric-value">0%</td></tr>
-                            <tr><td><i class="fa fa-sliders"></i> Weights</td><td id="metric-weights" class="text-right metric-value">[-, -]</td></tr>
-                            <tr><td><i class="fa fa-dot-circle-o"></i> Bias</td><td id="metric-bias" class="text-right metric-value">0.00</td></tr>
-                            <tr><td><i class="fa fa-info-circle"></i> Status</td><td id="metric-status" class="text-right metric-value">Ready</td></tr>
+                            <tr><td><i class="fa fa-repeat"></i> Epoch</td><td data-m="epoch" class="text-right metric-value">0</td></tr>
+                            <tr><td>Sample</td><td data-m="step" class="text-right metric-value">0</td></tr>
+                            <tr><td><i class="fa fa-exclamation-triangle"></i> Mistakes this epoch</td><td data-m="mistakes" class="text-right metric-value">0</td></tr>
+                            <tr><td><i class="fa fa-check-circle"></i> Accuracy</td><td data-m="accuracy" class="text-right metric-value">0%</td></tr>
+                            <tr><td><i class="fa fa-sliders"></i> Weights</td><td data-m="weights" class="text-right metric-value">[-, -]</td></tr>
+                            <tr><td><i class="fa fa-dot-circle-o"></i> Bias</td><td data-m="bias" class="text-right metric-value">0.00</td></tr>
+                            <tr><td><i class="fa fa-info-circle"></i> Status</td><td data-m="status" class="text-right metric-value">Ready</td></tr>
                         </tbody>
                     </table>
-                    <div class="sample-metrics">
-                        <div><span class="sample-label">Sample:</span> <span id="metric-sample">-</span></div>
-                        <div><span class="sample-label">Activation:</span> <span id="metric-activation">-</span></div>
-                        <div><span class="sample-label">Prediction:</span> <span id="metric-prediction">-</span></div>
-                        <div><span class="sample-label">Target:</span> <span id="metric-target">-</span></div>
+                    <div class="sample-metrics pc-sample-metrics">
+                        <div><span class="sample-label">Sample:</span> <span data-m="sample">-</span></div>
+                        <div><span class="sample-label">Activation:</span> <span data-m="activation">-</span></div>
+                        <div><span class="sample-label">Prediction:</span> <span data-m="prediction">-</span></div>
+                        <div><span class="sample-label">Target:</span> <span data-m="target">-</span></div>
+                    </div>
                     </div>
                 '}
             ]
