@@ -43,7 +43,7 @@ const viz = defineViz({
   version: 1,                                  // state schema version, written into ?state=
   state: { dataset: 'moons', seed: 1, k: 3, metric: 'euclidean', weighted: false,
            boundaries: false, points: null, query: null, step: null },
-  transient: ['mode', 'addClass', 'playing', 'hover'],   // local UI only: not in URLs or eai-changed
+  ui: { mode: 'classify', addClass: 0, hover: null, playing: false },   // local UI only: not in URLs or eai-changed
   derive: s => knn.classify(s),                // pure model, recomputed (memoized) when state changes
   views: {
     plot:      { el: '[data-viz-part=plot]', figure: true, render(el, s, d, viz) {...} },
@@ -85,9 +85,10 @@ Unchanged and still answered: `eai-get-state → eai-state {url, full}`, `eai-se
 New:
 - `eai-ready` also carries `{v: 2, parts: ['plot','controls','neighbors'], state}`. It is sent when `viz.ready`
   resolves: DOM parsed, `document.fonts.ready`, state applied, first frame drawn. No fixed delays.
-- `eai-changed {state, rev}` goes to the parent after any **local** change (a control, a click on the plot, playback).
-  It's throttled to one per frame during drags, with a trailing send.
-- `eai-set-state {state, rev?}` applies with `source: 'remote'`, and a remote change is **never** echoed as
+- `eai-changed {state}` goes to the parent after any **local** change (a control, a click on the plot, playback).
+  It's coalesced per task (a microtask), not per animation frame: a backgrounded pane throttles frames to about one a
+  second, which let two mirrored copies' full states cross in testing.
+- `eai-set-state {state}` applies with `source: 'remote'`, and a remote change is **never** echoed as
   `eai-changed`. So editor mirroring (A changed → editor → B set) can't loop.
 - `eai-snapshot {part?: 'plot'}` snapshots a named part. A canvas is used directly; SVG/D3 is serialized and
   rasterized. Overlays use the existing `data-fig-overlay` painter, moved into the runtime and reused. A view can
@@ -145,3 +146,21 @@ step-back.
 - Browser check (`npm run serve`): full page; `parts=plot`, `controls`, `neighbors`, `plot,controls`; old
   `embed=viz|fig`; `?state=` round trip; a dev page `/dev/viz-sync.html` with two KNN frames mirrored through
   `eai-changed → eai-set-state` (unlinked, noindex).
+
+## As built (2026-12-04)
+
+Files: `static/js/lib/viz-runtime.js`, `viz-controls.js`, `datasets.js`, `static/css/viz-runtime.css`,
+`static/js/knn-model.js`, `static/js/knn.js`, `tests/viz-runtime.test.cjs`, `tests/knn-model.test.cjs`,
+`src/dev/viz-sync.njk` (served at `/dev/viz-sync.html`).
+
+Changes from the plan above:
+- Local UI state is a `ui` object rather than a `transient` key list. Controls whose key is in `ui` write there.
+- In `?embed=part`, the figure view's canvas is capped at `100vh - --viz-rest`, where `--viz-rest` is the page height
+  down to the end of the parts, less that canvas. The frame never scrolls, and the height it reports converges
+  instead of growing. A view keeps its own aspect inside its canvas (KNN centres a square).
+- `eai-snapshot` crops to the bounding box of the part's canvases/SVGs. A part with neither (controls, the
+  neighbour list) answers `png: null`.
+- The runtime binds the infoTabs buttons itself.
+- base.njk: `isViz` (extraScript or extraModule) drives the shared CSS, Open Graph and JSON-LD.
+
+KNN parts: `plot`, `tools` (Classify/Add/Delete/Clear), `controls`, `neighbors`, `compare`.

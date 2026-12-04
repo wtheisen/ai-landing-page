@@ -92,6 +92,6 @@ export function boundaryGrid(points, opts, cols, rows) {
 export function derive(state) {
     const points = pointsOf(state);
     const opts = { k: state.k, metric: state.metric, weighted: state.weighted };
-    const result = state.query ? classify(state.query, points, opts) : null;
+    const result = state.query && points.length ? classify(state.query, points, opts) : null;
     return { points, classes: classCount(state, points), opts, result, view: result ? stepView(result, state.step) : null };
 }
