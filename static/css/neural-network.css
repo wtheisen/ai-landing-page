@@ -1,165 +1,54 @@
-/**
- * Neural Network Visualizer Styles
- * Visualization-specific styles only. Common styles are in visualizations.css.
- */
+/* Feed-forward neural network visualizer. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
-/* ============================================
-   Neural Network CSS Custom Properties
-   ============================================ */
-:root {
-    /* Node colors per layer type */
-    --nn-input-node: var(--book-blue);
-    --nn-hidden-node: var(--book-green);
-    --nn-output-node: var(--book-red);
+.nn-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
+.nn-badge { font-family: var(--viz-mono-font); font-size: 0.8em; white-space: nowrap; }
+.nn-toolbar { padding: 0.35em 0.6em; border-bottom: 1px solid var(--book-grid); background: var(--book-sunken); }
+.nn-tools { display: flex; flex-wrap: wrap; }
+.nn-dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; margin-right: 0.35em; vertical-align: -0.05em; }
 
-    /* Edge colors */
-    --nn-edge-positive: rgba(var(--book-blue-rgb), 0.6);
-    --nn-edge-negative: rgba(var(--book-red-rgb), 0.6);
-    --nn-edge-neutral: rgba(150, 150, 150, 0.3);
+/* the plot */
+.nn-plot { margin: 0; }
+.nn-plot canvas { display: block; width: 100%; aspect-ratio: 1 / 1; max-height: 62vh; cursor: crosshair; touch-action: none; }
+.nn-plot canvas:focus-visible { outline: 2px solid var(--book-blue); outline-offset: -2px; }
+.nn-plot figcaption { display: flex; flex-wrap: wrap; gap: 0.1em 1em; justify-content: space-between; padding: 0.35em 0.6em 0.1em; font-size: clamp(0.8em, 1.05vw, 0.9em); min-height: 1.6em; }
+.nn-status { font-family: var(--viz-mono-font); font-variant-numeric: tabular-nums; color: var(--book-ink); }
+.nn-hint { color: var(--book-muted); }
 
-    /* Activation highlight */
-    --nn-activation-glow: rgba(var(--book-gold-rgb), 0.6);
+/* playback */
+.nn-play-body { border-top: 1px solid var(--book-grid); padding: 0.6em; }
+.nn-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.9em; }
+.nn-speed { display: inline-flex; align-items: center; gap: 0.35em; font-size: 0.9em; color: var(--book-muted); }
+.nn-speed output { font-family: var(--viz-mono-font); min-width: 2.2em; text-align: center; color: var(--book-ink); }
+.nn-epoch { display: flex; align-items: center; gap: 0.6em; margin: 0.5em 0 0; font-weight: 400; color: var(--book-muted); font-size: 0.9em; }
+.nn-epoch input { flex: 1; min-width: 0; }
+.nn-epoch output { font-family: var(--viz-mono-font); min-width: 3em; text-align: right; color: var(--book-ink); }
 
-    /* Decision boundary gradient */
-    --nn-boundary-class0: rgba(var(--book-red-rgb), 0.35);
-    --nn-boundary-class1: rgba(var(--book-blue-rgb), 0.35);
-    --nn-boundary-line: rgba(0, 0, 0, 0.15);
-}
+/* training curve */
+.nn-curve-wrap { padding: 0.6em 1em; border-top: 1px solid var(--book-grid); }
+.nn-curve-wrap h5 { color: var(--book-muted); font-size: 0.85em; margin: 0 0 0.4em; }
+#nn-curve { margin: 0; }
+#nn-curve svg { display: block; width: 100%; max-height: 11em; font-size: 11px; cursor: pointer; }
+#nn-curve svg text { fill: var(--book-muted); }
+.nn-axis { stroke: var(--book-axis); stroke-width: 1; }
+.nn-loss-line { fill: none; stroke: var(--book-blue); stroke-width: 2; }
+.nn-acc-line { fill: none; stroke: var(--book-gold-strong); stroke-width: 2; }
+.nn-now { stroke: var(--book-ink-soft); stroke-dasharray: 3 3; }
+#nn-curve figcaption { display: flex; flex-wrap: wrap; gap: 0.2em 1em; font-size: 0.8em; color: var(--book-muted); margin-top: 0.3em; }
+.nn-key { display: inline-block; width: 1.2em; border-top: 2px solid; margin-right: 0.35em; vertical-align: 0.25em; }
+.nn-key-loss { border-color: var(--book-blue); }
+.nn-key-acc { border-color: var(--book-gold-strong); }
+.nn-warn { color: var(--book-red); }
 
-[data-theme="gruvbox-dark"] {
-    --nn-input-node: var(--gruvbox-blue);
-    --nn-hidden-node: var(--gruvbox-green);
-    --nn-output-node: var(--gruvbox-red);
+/* network diagram */
+.nn-network { margin: 0; }
+.nn-network canvas { display: block; width: 100%; height: 19em; touch-action: none; }
+.nn-net-caption { font-size: 0.8em; color: var(--book-muted); padding: 0.35em 0.6em 0.1em; }
 
-    --nn-edge-positive: rgba(131, 165, 152, 0.6);
-    --nn-edge-negative: rgba(251, 73, 52, 0.6);
-    --nn-edge-neutral: rgba(168, 153, 132, 0.3);
-
-    --nn-activation-glow: rgba(250, 189, 47, 0.6);
-
-    --nn-boundary-class0: rgba(251, 73, 52, 0.35);
-    --nn-boundary-class1: rgba(131, 165, 152, 0.35);
-    --nn-boundary-line: rgba(235, 219, 178, 0.15);
-}
-
-/* ============================================
-   Canvas Styling
-   ============================================ */
-#boundary-canvas {
-    border: none;
-    border-radius: 0;
-    display: block;
-    cursor: crosshair;
-}
-
-#network-canvas {
-    border: none;
-    border-radius: 0;
-    display: block;
-    cursor: default;
-}
-
-/* ============================================
-   Legend Overrides
-   ============================================ */
-.legend-line.nn-boundary {
-    background-color: var(--nn-boundary-line);
-    height: 2px;
-    width: 24px;
-}
-
-/* ============================================
-   Controls Layout
-   ============================================ */
-.nn-controls-panel {
-    display: flex;
-    gap: 20px;
-}
-
-.nn-options-col {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.nn-option-group {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-}
-
-.nn-options-col .option-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.nn-options-col .option-row > label:first-child {
-    min-width: 65px;
-    font-size: 12px;
-    margin: 0;
-}
-
-.nn-options-col .option-row select {
-    width: auto;
-    min-width: 100px;
-    font-size: 12px;
-}
-
-.nn-playback-col {
-    width: 180px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    justify-content: center;
-    border-left: 1px solid var(--viz-border);
-    padding-left: 20px;
-}
-
-.nn-playback-col .btn-toolbar {
-    display: flex;
-    gap: 6px;
-    justify-content: center;
-}
-
-.nn-playback-col .btn-toolbar .btn {
-    padding: 4px 8px;
-}
-
-.nn-playback-col .speed-control {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--viz-text-muted);
-}
-
-.nn-playback-col .speed-control input[type="range"] {
-    flex: 1;
-}
-
-.nn-playback-col .playback-status {
-    text-align: center;
-    font-size: 11px;
-    color: var(--viz-text-muted);
-    font-family: var(--viz-mono-font);
-}
-
-/* ============================================
-   Responsive Tuning
-   ============================================ */
-@media (max-width: 991px) {
-    .nn-controls-panel {
-        flex-direction: column;
-    }
-
-    .nn-playback-col {
-        width: 100%;
-        border-left: none;
-        border-top: 1px solid var(--viz-border);
-        padding-left: 0;
-        padding-top: 15px;
-    }
-}
+/* Trace tab */
+#nn-trace h5 { margin: 0.9em 0 0.3em; font-size: 0.9em; color: var(--book-ink-soft); }
+.nn-table { width: 100%; font-family: var(--viz-mono-font); font-size: 0.85em; font-variant-numeric: tabular-nums; border-collapse: collapse; }
+.nn-table th, .nn-table td { padding: 0.15em 0.5em; border-bottom: 1px solid var(--book-grid); text-align: right; }
+.nn-table th:first-child, .nn-table td:first-child { text-align: left; color: var(--book-muted); }
+.nn-table tr.nn-true td { font-weight: 700; color: var(--book-ink); }
+.nn-work code { white-space: normal; word-break: break-word; }
+.nn-empty { color: var(--book-muted); }
