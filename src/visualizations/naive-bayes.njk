@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "naive-bayes.html"
-extraScript: "static/js/naive-bayes.js"
+extraModule: "static/js/naive-bayes.js?v=runtime-1"
 tags: visualization
 cardTitle: "Naive Bayes Classifier"
 cardIcon: fa-envelope
@@ -20,366 +20,110 @@ cardOrder: 25
 cardImage: static/img/vis_cards/naive-bayes.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/metrics-panel.njk" import metricsPanel %}
 
-<link rel="stylesheet" href="static/css/naive-bayes.css">
+<link rel="stylesheet" href="static/css/naive-bayes.css?v=runtime-1">
 
-<div class="row" id="main-content">
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): mode, badge, plot (continuous),
+   message, words, training (discrete), controls, fit, calc. #}
+<div class="row" id="main-content" data-mode="continuous">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Classification + Word Table + Training Data -->
     <div class="col-md-7">
-        <!-- ==================== TEXT MODE ==================== -->
-        <div id="nb-text-mode">
-        <!-- Classification Panel -->
         <div class="panel panel-default">
             <div class="panel-heading">
                 <div class="panel-heading-content">
-                    <div class="btn-group btn-group-sm nb-mode-toggle" role="group">
-                        <button type="button" class="btn btn-default" id="btn-mode-gaussian">
-                            <i class="fa fa-area-chart"></i> Continuous
-                        </button>
-                        <button type="button" class="btn btn-default active" id="btn-mode-text">
-                            <i class="fa fa-font"></i> Discrete
-                        </button>
-                    </div>
-                    <span class="viz-badge result-badge" id="result-badge">Ready</span>
+                    <div id="nb-mode" class="nb-mode"></div>
+                    <span id="nb-badge" class="viz-badge nb-badge" aria-live="polite"></span>
                 </div>
             </div>
-            <div class="panel-body">
-                <div class="classify-input-group">
-                    <textarea id="message-input" class="form-control nb-textarea" rows="2" placeholder="Type a message to classify (e.g. 'You won a free prize! Click now')"></textarea>
-                    <button id="btn-classify" class="btn btn-sm btn-success nb-classify-btn">
-                        <i class="fa fa-play"></i> Classify
-                    </button>
-                </div>
-
-                <!-- Result Bars -->
-                <div id="result-display" class="result-display" style="display: none;">
-                    <div class="result-bar-group">
-                        <div class="result-label">
-                            <span class="result-class spam-label"><i class="fa fa-ban"></i> Spam</span>
-                            <span class="result-prob" id="spam-prob">0%</span>
-                        </div>
-                        <div class="result-bar-track">
-                            <div class="result-bar spam-bar" id="spam-bar" style="width: 0%"></div>
-                        </div>
-                    </div>
-                    <div class="result-bar-group">
-                        <div class="result-label">
-                            <span class="result-class ham-label"><i class="fa fa-check"></i> Ham</span>
-                            <span class="result-prob" id="ham-prob">0%</span>
-                        </div>
-                        <div class="result-bar-track">
-                            <div class="result-bar ham-bar" id="ham-bar" style="width: 0%"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Prior/Posterior Canvas -->
-                <div id="prior-posterior-section" class="prior-posterior-section" style="display: none;">
-                    <div class="prior-posterior-header">
-                        <span class="section-label"><i class="fa fa-chart-bar"></i> Prior &rarr; Posterior Update</span>
-                    </div>
-                    <canvas id="prior-posterior-canvas" width="500" height="100"></canvas>
-                </div>
+            <div class="panel-body canvas-panel-body">
+                <figure id="nb-plot" class="nb-plot nb-only-continuous">
+                    <canvas data-fig-canvas aria-label="Naive Bayes on two features: the points, each class's region, and each feature's density per class below and to the left. Drag on the plot to move the point being classified."></canvas>
+                    <figcaption class="nb-caption"></figcaption>
+                    <div class="nb-legend" aria-hidden="true"></div>
+                </figure>
+                <div id="nb-message" class="nb-message nb-only-discrete"></div>
             </div>
         </div>
-
-        <!-- Word Probabilities Table -->
-        <div class="panel panel-default">
+        <div class="panel panel-default nb-only-discrete">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-table"></i> Word Probabilities</span>
-                    <span class="badge word-count-badge" id="word-count-badge">0 words</span>
-                </div>
+                <h3 class="panel-title"><i class="fa fa-table"></i> Word probabilities</h3>
             </div>
             <div class="panel-body compact-panel">
-                <div class="word-table-wrapper">
-                    <table class="table table-condensed table-striped word-prob-table" id="word-prob-table">
-                        <thead>
-                            <tr>
-                                <th class="sortable" data-sort="word">Word <i class="fa fa-sort"></i></th>
-                                <th class="sortable" data-sort="pSpam">P(w|Spam) <i class="fa fa-sort"></i></th>
-                                <th class="sortable" data-sort="pHam">P(w|Ham) <i class="fa fa-sort"></i></th>
-                                <th class="sortable" data-sort="ratio">Log LR <i class="fa fa-sort"></i></th>
-                            </tr>
-                        </thead>
-                        <tbody id="word-prob-tbody">
-                            <tr><td colspan="4" class="text-center text-muted">Classify a message to see word probabilities</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+                <div id="nb-words"></div>
             </div>
         </div>
-
-        <!-- Training Data Panel -->
-        <div class="panel panel-default">
+        <div class="panel panel-default nb-only-discrete">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-database"></i> Training Data</span>
-                    <button class="btn btn-xs btn-default" id="btn-toggle-training" title="Toggle training data">
-                        <i class="fa fa-chevron-down" id="training-toggle-icon"></i>
-                    </button>
-                </div>
+                <h3 class="panel-title"><i class="fa fa-database"></i> Training messages</h3>
             </div>
-            <div class="panel-body compact-panel" id="training-panel" style="display: none;">
-                <div class="training-list-wrapper">
-                    <div id="training-list" class="training-list">
-                        <!-- Filled dynamically -->
-                    </div>
-                </div>
-                <div class="add-training-section">
-                    <h5><i class="fa fa-plus-circle"></i> Add Training Example</h5>
-                    <div class="add-training-row">
-                        <textarea id="new-training-text" class="form-control input-sm" rows="1" placeholder="Enter new training message..."></textarea>
-                        <div class="add-training-controls">
-                            <select id="new-training-class" class="form-control input-sm">
-                                <option value="spam">Spam</option>
-                                <option value="ham">Ham</option>
-                            </select>
-                            <button id="btn-add-training" class="btn btn-xs btn-success" title="Add example">
-                                <i class="fa fa-plus"></i> Add
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            <div class="panel-body compact-panel">
+                <div id="nb-training"></div>
             </div>
         </div>
-
-        </div>{# end nb-text-mode #}
-
-        <!-- ==================== GAUSSIAN MODE ==================== -->
-        <div id="nb-gaussian-mode" style="display: none;">
-            <!-- Visualization Panel -->
-            <div class="panel panel-default">
-                <div class="panel-heading">
-                    <div class="panel-heading-content">
-                        <div class="btn-group btn-group-sm nb-mode-toggle" role="group">
-                            <button type="button" class="btn btn-default active" id="btn-mode-gaussian-2">
-                                <i class="fa fa-area-chart"></i> Continuous
-                            </button>
-                            <button type="button" class="btn btn-default" id="btn-mode-text-2">
-                                <i class="fa fa-font"></i> Discrete
-                            </button>
-                        </div>
-                        <span class="gnb-header-badges">
-                            <span class="gnb-test-point-label" id="gnb-test-point-label"></span>
-                            <span class="gnb-header-arrow"><i class="fa fa-long-arrow-right"></i></span>
-                            <span class="viz-badge" id="gnb-result-badge">Click to classify</span>
-                        </span>
-                    </div>
-                </div>
-                <div class="panel-body">
-                    <div class="gnb-grid-wrapper">
-                        <div class="gnb-dist2"><canvas id="gnb-dist2-canvas"></canvas></div>
-                        <div class="gnb-scatter"><canvas id="gnb-scatter-canvas"></canvas></div>
-                        <div class="gnb-corner"></div>
-                        <div class="gnb-dist1"><canvas id="gnb-dist1-canvas"></canvas></div>
-                    </div>
-                    <div class="gnb-legend" id="gnb-legend">
-                    </div>
-                </div>
-            </div>
-
-            <!-- Gaussian Controls Panel -->
-        </div>{# end nb-gaussian-mode #}
     </div>
 
-    <!-- Right Column: Info Tabs + Metrics -->
     <div class="col-md-5">
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-                    <div class="nb-info-text-mode">
-                    <h4><i class="fa fa-envelope"></i> What is Naive Bayes?</h4>
-                    <p>
-                        <strong>Naive Bayes</strong> is a probabilistic classifier based on Bayes\' theorem.
-                        It predicts the class of an input by computing the posterior probability of each class
-                        given the observed features.
-                    </p>
-                    <h4><i class="fa fa-question-circle"></i> Why \"Naive\"?</h4>
-                    <p>
-                        The algorithm is called \"naive\" because it assumes that all features (words) are
-                        <strong>conditionally independent</strong> given the class. While this assumption is rarely
-                        true in practice, the classifier often performs surprisingly well.
-                    </p>
-                    <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
-                    <ul class="interaction-list">
-                        <li><strong>Type a message</strong> and click Classify to see the prediction</li>
-                        <li><strong>Examine</strong> the word probability table to see per-word contributions</li>
-                        <li><strong>Adjust &alpha;</strong> to see the effect of Laplace smoothing</li>
-                        <li><strong>Add training data</strong> to improve the classifier</li>
-                        <li><strong>Toggle log probabilities</strong> to see the math behind the scenes</li>
-                    </ul>
+                    <h4>Naive Bayes</h4>
+                    <p>Naive Bayes picks the class that makes the input most probable: by Bayes&rsquo; theorem, P(class | input) is proportional to P(class) times P(input | class).</p>
+                    <p>It is <em>naive</em> because it treats the features as independent within a class, so P(input | class) is just the product of one probability per feature. That is rarely true, but the classifier often works well anyway, and it trains by counting.</p>
+                    <div class="nb-for-continuous">
+                        <h4>Continuous features</h4>
+                        <p>Each point has two features, x&#8321; and x&#8322;. For each class, the model fits one density to x&#8321; and one to x&#8322; (the curves below and left of the plot), and multiplies them.</p>
+                        <ul class="interaction-list">
+                            <li><strong>Drag on the plot</strong> to move the point being classified, and watch where it meets each density.</li>
+                            <li><strong>Density</strong> (Controls) changes the shape assumed for each feature, and the regions change with it.</li>
+                            <li><strong>Class 1 : each other</strong> makes class 1 more common: a larger prior widens its region.</li>
+                            <li><strong>Math</strong> shows the fitted parameters and the products; tap a class to pick it out.</li>
+                        </ul>
                     </div>
-                    <div class="nb-info-gaussian-mode" style="display:none;">
-                    <h4><i class="fa fa-area-chart"></i> Continuous Naive Bayes</h4>
-                    <p>
-                        <strong>Continuous Naive Bayes</strong> extends the Naive Bayes framework to continuous
-                        features by modeling each feature\'s distribution within each class using a probability
-                        density function. The distribution assumption is selectable:
-                    </p>
-                    <ul class="interaction-list" style="font-size:12px;">
-                        <li><strong>Gaussian</strong> &mdash; classic symmetric bell curve (mean &amp; variance)</li>
-                        <li><strong>KDE</strong> &mdash; non-parametric kernel density estimate (data-adaptive)</li>
-                        <li><strong>Laplace</strong> &mdash; peaked center with heavy tails (median &amp; MAD)</li>
-                        <li><strong>Exponential</strong> &mdash; asymmetric, decaying (rate &lambda;)</li>
-                    </ul>
-                    <h4><i class="fa fa-dot-circle-o"></i> Why Different Distributions?</h4>
-                    <p>
-                        The Naive Bayes framework is agnostic to the underlying distribution &mdash; only
-                        the likelihood function changes. Selecting different PDFs demonstrates how the
-                        distributional assumption affects classification boundaries.
-                    </p>
-                    <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
-                    <ul class="interaction-list">
-                        <li><strong>Click the scatter plot</strong> to place a test point and see the classification</li>
-                        <li><strong>Switch distributions</strong> in Controls to see how PDF shape affects boundaries</li>
-                        <li><strong>Observe</strong> the marginal distributions on the left and bottom panels</li>
-                        <li><strong>Read</strong> the calculation breakdown in the Math tab</li>
-                        <li><strong>Change datasets</strong> to see how different shapes interact with each PDF</li>
-                    </ul>
+                    <div class="nb-for-discrete">
+                        <h4>Discrete features: words</h4>
+                        <p>Each message is a bag of words. Training counts how often each word appears in spam and in ham.</p>
+                        <ul class="interaction-list">
+                            <li><strong>Type a message</strong>: it is classified as you type, and the table shows how far each word pushes.</li>
+                            <li><strong>Smoothing &alpha;</strong> (Controls) adds &alpha; to every count. Try 0: one unseen word can rule a class out.</li>
+                            <li><strong>Add or remove training messages</strong> and the counts change.</li>
+                        </ul>
                     </div>
                 '},
+                {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '<div id="nb-controls"></div>'},
+                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '<div id="nb-fit" class="nb-math"></div><div id="nb-calc" class="nb-math"></div>'},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
-                    <div class="nb-info-text-mode">
-                    <h4><i class="fa fa-cogs"></i> Training Phase</h4>
-                    <ol class="algorithm-steps">
-                        <li>Count the number of spam and ham messages</li>
-                        <li>Compute prior probabilities: P(Spam), P(Ham)</li>
-                        <li>Tokenize each message into words</li>
-                        <li>Count word frequencies per class</li>
-                        <li>Compute P(word|class) with Laplace smoothing</li>
-                    </ol>
-                    <h4><i class="fa fa-search"></i> Classification Phase</h4>
-                    <ol class="algorithm-steps">
-                        <li>Tokenize the input message</li>
-                        <li>For each class, compute log P(class) + &Sigma; log P(word|class)</li>
-                        <li>The class with the highest score wins</li>
-                        <li>Convert log-scores to probabilities via softmax</li>
-                    </ol>
+                    <div class="nb-for-continuous">
+                        <h4>Training</h4>
+                        <ol class="algorithm-steps">
+                            <li>For each class k, the prior is P(k) = N<sub>k</sub> / N.</li>
+                            <li>For each class and each feature, fit the chosen density to that class&rsquo;s values of the feature.</li>
+                        </ol>
+                        <h4>Prediction</h4>
+                        <ol class="algorithm-steps">
+                            <li>For each class, multiply the prior by the density of x&#8321; and the density of x&#8322;.</li>
+                            <li>Divide by their sum to get P(k | x), and pick the largest.</li>
+                        </ol>
+                        <h4>The densities</h4>
+                        <ul class="formula-list">
+                            <li><strong>Gaussian</strong>: mean &mu; and standard deviation &sigma;.</li>
+                            <li><strong>KDE</strong>: a small Gaussian on every training value, of width h (Silverman&rsquo;s rule).</li>
+                            <li><strong>Laplace</strong>: median &mu; and mean absolute deviation b; a sharper peak and heavier tails.</li>
+                            <li><strong>Exponential</strong>: rate &lambda; = 1 / mean; 0 for values below 0.</li>
+                        </ul>
                     </div>
-                    <div class="nb-info-gaussian-mode" style="display:none;">
-                    <h4><i class="fa fa-superscript"></i> Likelihood PDF</h4>
-                    <p class="formula-note">The likelihood P(x|Class) is evaluated using the selected distribution. The specific formula and fitted parameters are shown dynamically in the Math tab.</p>
-
-                    <h4><i class="fa fa-unlink"></i> Naive Bayes for Continuous Features</h4>
-                    <div class="math-formula-display">
-                        <code>P(C|x&#8321;,x&#8322;) &prop; P(C) &middot; P(x&#8321;|C) &middot; P(x&#8322;|C)</code>
-                    </div>
-                    <p class="formula-note">Each feature likelihood is a PDF evaluated at the test point &mdash; the framework is the same regardless of distribution choice.</p>
-
-                    <h4><i class="fa fa-cogs"></i> Training (Fit)</h4>
-                    <ol class="algorithm-steps">
-                        <li>For each class, compute the prior P(C<sub>k</sub>) = N<sub>k</sub> / N</li>
-                        <li>For each feature and class, fit the selected distribution\'s parameters from the training data</li>
-                    </ol>
-                    <h4><i class="fa fa-search"></i> Prediction</h4>
-                    <ol class="algorithm-steps">
-                        <li>For the test point, evaluate the selected PDF for each feature given each class</li>
-                        <li>Multiply the prior by all feature likelihoods (naive independence)</li>
-                        <li>Normalize across classes to get posterior probabilities</li>
-                        <li>Predict the class with the highest posterior</li>
-                    </ol>
-                    </div>
-                '},
-                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
-                    <div class="nb-info-text-mode">
-                    <h4><i class="fa fa-cogs"></i> Fitted Parameters</h4>
-                    <div id="nb-fit-panel" class="gnb-calc-panel">
-                        <span class="formula-note">Training parameters will appear here.</span>
-                    </div>
-
-                    <h4><i class="fa fa-calculator"></i> Live Calculation</h4>
-                    <div id="nb-calc-panel" class="gnb-calc-panel">
-                        <span class="formula-note">Classify a message to see the calculation breakdown.</span>
-                    </div>
-                    </div>
-                    <div class="nb-info-gaussian-mode" style="display:none;">
-                    <h4><i class="fa fa-cogs"></i> Fitted Parameters</h4>
-                    <div id="gnb-fit-panel" class="gnb-calc-panel">
-                        <span class="formula-note">Switch to Gaussian mode to see fitted parameters.</span>
-                    </div>
-
-                    <h4><i class="fa fa-calculator"></i> Live Calculation</h4>
-                    <div id="gnb-calc-panel" class="gnb-calc-panel">
-                        <span class="formula-note">Click a point on the scatter plot to see the calculation breakdown.</span>
-                    </div>
-                    </div>
-                '},
-                {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '
-                    <div class="nb-info-text-mode">
-                        <div class="nb-controls-panel">
-                            <div class="nb-options-col">
-                                <div class="option-row">
-                                    <label>Laplace Smoothing (&alpha;):</label>
-                                    <input type="range" id="alpha-slider" min="0" max="2" step="0.1" value="1">
-                                    <span id="alpha-value" class="range-value">1.0</span>
-                                </div>
-                                <label class="checkbox-label"><input type="checkbox" id="show-log-probs"> Show log probabilities</label>
-                            </div>
-                            <div class="nb-actions-col">
-                                <button id="btn-reset" class="btn btn-sm btn-danger" title="Reset to default training data">
-                                    <i class="fa fa-refresh"></i> Reset
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="nb-info-gaussian-mode" style="display:none;">
-                        <div class="gnb-controls-panel">
-                            <div class="gnb-options-col">
-                                <div class="option-row">
-                                    <label>Dataset:</label>
-                                    <select id="gnb-dataset-select" class="form-control input-sm">
-                                        <optgroup label="Balanced">
-                                            <option value="moons">Moons</option>
-                                            <option value="circles">Circles</option>
-                                            <option value="blobs">Blobs</option>
-                                            <option value="linear">Linear</option>
-                                            <option value="xor">XOR</option>
-                                            <option value="spiral">Spiral</option>
-                                            <option value="blobs4">Blobs (4 classes)</option>
-                                            <option value="blobs5">Blobs (5 classes)</option>
-                                        </optgroup>
-                                        <optgroup label="Imbalanced">
-                                            <option value="imbal-moons">Moons (75/25)</option>
-                                            <option value="imbal-blobs">Blobs (80/20)</option>
-                                            <option value="imbal-linear">Linear (80/20)</option>
-                                        </optgroup>
-                                    </select>
-                                </div>
-                                <div class="option-row">
-                                    <label>Distribution:</label>
-                                    <select id="gnb-dist-select" class="form-control input-sm">
-                                        <option value="gaussian">Gaussian</option>
-                                        <option value="kde">KDE</option>
-                                        <option value="laplace">Laplace</option>
-                                        <option value="exponential">Exponential</option>
-                                    </select>
-                                </div>
-                                <div class="option-row">
-                                    <label>Noise:</label>
-                                    <input type="range" id="gnb-noise-slider" min="0.01" max="0.3" step="0.01" value="0.1">
-                                    <span id="gnb-noise-value" class="range-value">0.10</span>
-                                </div>
-                                <div class="option-row">
-                                    <label>Samples:</label>
-                                    <input type="range" id="gnb-samples-slider" min="40" max="300" step="10" value="100">
-                                    <span id="gnb-samples-value" class="range-value">100</span>
-                                </div>
-                            </div>
-                            <div class="gnb-actions-col">
-                                <button id="gnb-btn-regenerate" class="btn btn-sm btn-success" title="Generate new data">
-                                    <i class="fa fa-refresh"></i> Regenerate
-                                </button>
-                                <button id="gnb-btn-reset" class="btn btn-sm btn-danger" title="Reset to defaults">
-                                    <i class="fa fa-undo"></i> Reset
-                                </button>
-                            </div>
-                        </div>
+                    <div class="nb-for-discrete">
+                        <h4>Training</h4>
+                        <ol class="algorithm-steps">
+                            <li>Count the spam and ham messages: the priors.</li>
+                            <li>Split each message into lowercase words and count each word in each class.</li>
+                            <li>P(w | class) = (count + &alpha;) / (words in the class + &alpha;&middot;|V|), where |V| is the number of distinct words.</li>
+                        </ol>
+                        <h4>Prediction</h4>
+                        <ol class="algorithm-steps">
+                            <li>For each class: log P(class) + the sum of log P(w | class) over the message&rsquo;s words.</li>
+                            <li>The larger score wins; exponentiating and normalising the scores gives the probabilities.</li>
+                        </ol>
                     </div>
                 '}
             ]
