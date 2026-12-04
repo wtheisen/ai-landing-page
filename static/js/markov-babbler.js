@@ -167,6 +167,8 @@ function renderText(el, s, d, viz) {
 
 // ---- stepping ----
 
+/** Animation speed 1–10 (the page's own setting, not saved); 5 is the old fixed pace. */
+const pace = (viz, ms) => Math.round(ms * Math.pow(0.7, (viz.ui.speed || 5) - 5));
 let timer = 0;
 function stop(viz) { clearTimeout(timer); timer = 0; if (viz.ui.playing) viz.setUI({ playing: false }); }
 function play(viz) {
@@ -178,9 +180,9 @@ function play(viz) {
         const st = viz.state, m = viz.derived().steps.length;
         if (st.at >= m - 1) { stop(viz); return viz.set({ sweep: false }); }
         viz.set({ at: st.at + 1, sweep: true });
-        timer = setTimeout(tick, 380);
+        timer = setTimeout(tick, pace(viz, 380));
     };
-    timer = setTimeout(tick, 380);
+    timer = setTimeout(tick, pace(viz, 380));
 }
 
 function renderPlay(el, s, d, viz) {
@@ -313,7 +315,7 @@ const viz = defineViz({
     id: 'markov-babbler',
     version: STATE_VERSION,
     state: STATE_DEFAULTS,
-    ui: { hover: null, playing: false },
+    ui: { hover: null, playing: false, speed: 5 },
     legacy: LEGACY_PARAMS,
     migrate: migrateState,
     normalize: normalizeState,
@@ -331,6 +333,7 @@ const viz = defineViz({
             controls: [
                 [{ type: 'stepper', key: 'order', label: 'Context (words)', min: MIN_ORDER, max: MAX_ORDER, patch: v => ({ order: v, start: '', picks: {}, at: null, sweep: false }) },
                  { type: 'stepper', key: 'length', label: 'Length', min: MIN_LEN, max: MAX_LEN, step: 10, patch: v => ({ length: v, at: null, sweep: false }) }],
+                [{ type: 'slider', key: 'speed', label: 'Speed', min: 1, max: 10, step: 1 }],
             ],
         },
         stats: { el: '#mb-stats', render: renderStats },

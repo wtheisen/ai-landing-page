@@ -110,6 +110,8 @@ function renderCorpus(el, s, d, viz) {
 
 // ---- stepping through the merges ----
 
+/** Animation speed 1–10 (the page's own setting, not saved); 5 is the old fixed pace. */
+const pace = (viz, ms) => Math.round(ms * Math.pow(0.7, (viz.ui.speed || 5) - 5));
 let timer = 0;
 function stop(viz) { clearTimeout(timer); timer = 0; if (viz.ui.playing) viz.setUI({ playing: false }); }
 function play(viz) {
@@ -120,9 +122,9 @@ function play(viz) {
         if (viz.derived().done) return stop(viz);
         viz.set({ step: viz.state.step + 1 });
         if (viz.derived().done) return stop(viz);
-        timer = setTimeout(tick, 900);
+        timer = setTimeout(tick, pace(viz, 900));
     };
-    timer = setTimeout(tick, 500);
+    timer = setTimeout(tick, pace(viz, 500));
 }
 
 function renderPlay(el, s, d, viz) {
@@ -301,7 +303,7 @@ const viz = defineViz({
     id: 'bpe',
     version: STATE_VERSION,
     state: STATE_DEFAULTS,
-    ui: { word: null, pair: null, playing: false },
+    ui: { word: null, pair: null, playing: false, speed: 5 },
     legacy: LEGACY_PARAMS,
     migrate: migrateState,
     normalize: normalizeState,
@@ -321,6 +323,7 @@ const viz = defineViz({
                 [{ type: 'select', key: 'corpus', label: 'Corpus', options: [...PRESET_ORDER.map(k => ({ value: k, label: PRESETS[k].label })), { value: 'custom', label: 'Your own words…' }],
                    patch: (v, st) => ({ corpus: v, step: 0, words: v === 'custom' && !st.words ? PRESETS[st.corpus]?.text || '' : st.words }) },
                  { type: 'stepper', key: 'max', label: 'Merges', min: 1, max: MAX_MERGES }],
+                [{ type: 'slider', key: 'speed', label: 'Speed', min: 1, max: 10, step: 1 }],
             ],
         },
         vocab: { el: '#bpe-vocab', render: renderVocab },
