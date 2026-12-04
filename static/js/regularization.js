@@ -1664,10 +1664,13 @@
         redraw();
     }
 
+    // The page keeps its own state; static/js/regularization-page.js hands it to the shared runtime
+    // (?state=, embeds, parts, mirroring). redraw also sizes the canvases to their boxes. notify is set by the runtime.
+    window.RegularizationPage = { get: figureState, set: setFigureState, resize: function() { if (canvas3d) redraw(); }, notify: null };
+
     // ========== Entry Point ==========
     function start() {
         init();
-        if (window.EAIFigure) window.EAIFigure.register(figureState, setFigureState);
     }
     if (window.VizLib && window.VizLib._ready) {
         start();

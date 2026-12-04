@@ -40,3 +40,12 @@ export const SAVED_STATES = {
         'eyJwb2ludHMiOlt7IngiOi0yLCJ5IjotMS44fSx7IngiOi0xLjIsInkiOi0wLjQ3fSx7IngiOi0wLjQsInkiOjAuMDZ9LHsieCI6MC40LCJ5IjoxLjE5fSx7IngiOjEuMiwieSI6MS43Mn0seyJ4IjoyLCJ5IjozLjA1fV0sInlhdyI6LTEuMDY5NywiYWxwaGEiOjAuNSwiaW50ZXJjZXB0Ijp0cnVlLCJjb21wb25lbnRzIjpmYWxzZSwid2VpZ2h0cyI6bnVsbCwidiI6MSwicmVnIjoibDIiLCJsYW1iZGEiOjMsImJ1ZGdldCI6MC4yMTYsImRyaXZlIjoicGVuYWx0eSIsInZpZXciOiJ0b3AiLCJwaXRjaCI6MS41NzA4LCJ6b29tIjoxLjcxMjUsInBhbiI6Wy0wLjExNzcsLTAuMTIzNF0sImxheWVycyI6eyJzaG93TG9zcyI6dHJ1ZSwic2hvd1BlbmFsdHkiOnRydWUsInNob3dUb3RhbCI6ZmFsc2UsInNob3dDb25zdHJhaW50IjpmYWxzZX19',
     ],
 };
+
+/**
+ * Fields a page works out again when it loads a state, so they may come back different (the check skips them):
+ * regularization frames its zoom to the canvas it is drawn in, and of λ and the budget t the one not driving is
+ * computed from the other. The pages did this before the runtime too.
+ */
+export const DERIVED = {
+    regularization: s => ['zoom', s.drive === 'budget' ? 'lambda' : 'budget'],
+};
