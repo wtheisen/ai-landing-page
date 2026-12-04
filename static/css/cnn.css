@@ -1,286 +1,45 @@
-/**
- * CNN Visualizer Styles
- * Visualization-specific styles only. Common styles are in visualizations.css.
- */
+/* CNN visualizer. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
-/* ============================================
-   CSS Custom Properties
-   ============================================ */
-:root {
-    --cnn-cell-border: var(--book-axis);
-    --cnn-cell-bg: var(--book-surface);
-    --cnn-highlight: rgba(var(--book-gold-rgb), 0.45);
-    --cnn-highlight-border: var(--book-gold-strong);
-    --cnn-output-positive: var(--book-blue);
-    --cnn-output-zero: var(--book-surface);
-    --cnn-output-negative: var(--book-red);
-    --cnn-input-low: var(--book-ink);
-    --cnn-input-high: var(--book-surface);
-    --cnn-kernel-bg: var(--book-surface);
-    --cnn-kernel-border: var(--book-grid);
-    --cnn-kernel-focus: var(--book-gold-strong);
-    --cnn-computation-bg: var(--book-surface);
-    --cnn-computation-border: var(--book-grid);
-    --cnn-current-dot: var(--book-gold-strong);
-    --cnn-pooling-max: var(--book-blue);
-    --cnn-pooling-avg: var(--book-green);
-}
+.cnn-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
+.cnn-badge { font-family: var(--viz-mono-font); font-size: 0.82em; white-space: nowrap; }
 
-[data-theme="gruvbox-dark"] {
-    --cnn-cell-border: #504945;
-    --cnn-cell-bg: #3c3836;
-    --cnn-highlight: rgba(254, 128, 25, 0.45);
-    --cnn-highlight-border: #fe8019;
-    --cnn-output-positive: #83a598;
-    --cnn-output-zero: #282828;
-    --cnn-output-negative: #fb4934;
-    --cnn-input-low: #1d2021;
-    --cnn-input-high: #ebdbb2;
-    --cnn-kernel-bg: #3c3836;
-    --cnn-kernel-border: #504945;
-    --cnn-kernel-focus: #fe8019;
-    --cnn-computation-bg: #32302f;
-    --cnn-computation-border: #504945;
-    --cnn-current-dot: #fe8019;
-    --cnn-pooling-max: #83a598;
-    --cnn-pooling-avg: #b8bb26;
-}
+.cnn-pipe { margin: 0; }
+.cnn-pipe canvas { display: block; width: 100%; aspect-ratio: 1.6; touch-action: manipulation; }
+.cnn-pipe canvas:focus-visible { outline: 2px solid var(--book-blue); outline-offset: -2px; }
+.cnn-pipe figcaption { padding: 0 0.7em 0.3em; font-size: 0.8em; color: var(--book-muted); }
 
-/* ============================================
-   Canvas
-   ============================================ */
-#input-canvas,
-#feature-canvas {
-    display: block;
-    width: 100%;
-    cursor: default;
-    background: var(--viz-canvas-bg);
-}
+/* the arithmetic */
+.cnn-calc { margin: 0.2em 0.7em 0.6em; padding: 0.45em 0.6em; background: var(--book-sunken); border-left: 3px solid var(--book-gold-strong); font-size: 0.88em; min-height: 4.5em; }
+.cnn-calc-head { margin-bottom: 0.35em; }
+.cnn-calc-body { display: flex; flex-wrap: wrap; gap: 0.6em 1.2em; align-items: flex-start; }
+.cnn-products { border-collapse: collapse; font-family: var(--viz-mono-font); font-size: 0.85em; }
+.cnn-products td { border: 1px solid var(--book-grid); padding: 0.1em 0.35em; text-align: center; color: var(--book-muted); white-space: nowrap; }
+.cnn-products td.cnn-pos { color: var(--book-ink); background: rgba(var(--book-red-rgb), 0.14); }
+.cnn-products td.cnn-neg { color: var(--book-ink); background: rgba(var(--book-blue-rgb), 0.14); }
+.cnn-sum { flex: 1; min-width: 12em; }
+.cnn-sum code { display: block; white-space: normal; word-break: break-word; background: none; padding: 0; color: var(--book-ink-soft); font-size: 0.92em; }
+.cnn-sum strong { font-family: var(--viz-mono-font); }
+.cnn-note { margin-top: 0.3em; color: var(--book-muted); font-size: 0.92em; }
+.cnn-empty { margin: 0; color: var(--book-muted); }
 
-#maxpool-canvas,
-#avgpool-canvas {
-    display: block;
-    width: 100%;
-    background: var(--viz-canvas-bg);
-}
+/* playback */
+.cnn-play-body { border-top: 1px solid var(--book-grid); padding-top: 0.5em; padding-bottom: 0.5em; }
+.cnn-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.8em; }
+.cnn-play-label { font-size: 0.85em; color: var(--book-muted); }
+.cnn-pos { font-family: var(--viz-mono-font); font-size: 0.8em; color: var(--book-ink-soft); }
 
-/* ============================================
-   Filter Editor Panel
-   ============================================ */
-.cnn-filter-panel {
-    display: flex;
-    gap: 20px;
-    align-items: flex-start;
-}
+/* the kernel editor */
+.cnn-kernel { display: flex; flex-wrap: wrap; gap: 0.6em 1em; align-items: flex-start; margin-bottom: 0.7em; }
+.cnn-presets { display: flex; flex-wrap: wrap; flex: 1 1 16em; }
+.cnn-presets .btn { margin-bottom: 2px; }
+.cnn-weights { display: grid; gap: 2px; }
+.cnn-weights.size-3 { grid-template-columns: repeat(3, 3.6em); }
+.cnn-weights.size-5 { grid-template-columns: repeat(5, 3.2em); }
+.cnn-weights input { padding: 0.1em 0.2em; height: auto; text-align: center; font-family: var(--viz-mono-font); font-size: 0.85em; }
+.cnn-weights input.cnn-w-pos { background: rgba(var(--book-red-rgb), 0.12); }
+.cnn-weights input.cnn-w-neg { background: rgba(var(--book-blue-rgb), 0.12); }
 
-.cnn-filter-col {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    align-items: center;
-}
-
-.cnn-kernel-grid {
-    display: grid;
-    gap: 3px;
-}
-
-.cnn-kernel-grid.size-3 {
-    grid-template-columns: repeat(3, 1fr);
-}
-
-.cnn-kernel-grid.size-5 {
-    grid-template-columns: repeat(5, 1fr);
-}
-
-.cnn-kernel-input {
-    width: 50px;
-    height: 32px;
-    text-align: center;
-    font-family: var(--viz-mono-font);
-    font-size: 12px;
-    font-weight: 600;
-    border: 1px solid var(--cnn-kernel-border);
-    border-radius: 3px;
-    background: var(--cnn-kernel-bg);
-    color: var(--viz-text);
-    padding: 0 2px;
-}
-
-.cnn-kernel-input::-webkit-outer-spin-button,
-.cnn-kernel-input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
-
-.cnn-kernel-input[type=number] {
-    -moz-appearance: textfield;
-}
-
-.cnn-kernel-input:focus {
-    outline: none;
-    border-color: var(--cnn-kernel-focus);
-    box-shadow: 0 0 0 2px rgba(var(--book-gold-strong-rgb), 0.25);
-}
-
-.cnn-preset-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    justify-content: center;
-    max-width: 240px;
-}
-
-.cnn-preset-buttons .btn.active {
-    background-color: var(--viz-active-bg);
-    border-color: var(--viz-active-border);
-    color: var(--viz-text);
-}
-
-/* ============================================
-   Computation Display
-   ============================================ */
-.cnn-computation-col {
-    flex: 1;
-    min-width: 0;
-}
-
-.cnn-computation-box {
-    background: var(--cnn-computation-bg);
-    border: 1px solid var(--cnn-computation-border);
-    border-radius: 4px;
-    padding: 10px;
-    font-family: var(--viz-mono-font);
-    font-size: 11px;
-    line-height: 1.6;
-    max-height: 160px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    word-break: break-all;
-    color: var(--viz-text);
-}
-
-.cnn-computation-box .comp-multiply {
-    color: var(--cnn-output-positive);
-}
-
-.cnn-computation-box .comp-result {
-    font-weight: bold;
-    color: var(--cnn-highlight-border);
-}
-
-/* ============================================
-   Controls Panel
-   ============================================ */
-.cnn-controls-panel {
-    display: flex;
-    gap: 20px;
-}
-
-.cnn-options-col {
-    flex: 1;
-}
-
-.cnn-actions-col {
-    width: 150px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    justify-content: center;
-}
-
-.cnn-actions-col .btn-toolbar {
-    display: flex;
-    gap: 6px;
-    flex-direction: column;
-}
-
-/* ============================================
-   Speed Control
-   ============================================ */
-.speed-control {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--viz-text-muted);
-}
-
-/* ============================================
-   Pooling Row
-   ============================================ */
-.cnn-pooling-row {
-    display: flex;
-    gap: 10px;
-    padding: 10px;
-}
-
-.cnn-pooling-cell {
-    flex: 1;
-    text-align: center;
-}
-
-.cnn-pooling-cell .control-label-sm {
-    display: block;
-    margin-bottom: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--viz-text-muted);
-}
-
-/* ============================================
-   Legend Overrides
-   ============================================ */
-.legend-color.cnn-input-cell {
-    background: linear-gradient(135deg, var(--book-ink) 0%, var(--book-surface) 100%);
-    border: 1px solid var(--cnn-cell-border);
-}
-
-.legend-color.cnn-filter-window {
-    background-color: var(--cnn-highlight);
-    border: 2px solid var(--cnn-highlight-border);
-}
-
-.legend-dot.cnn-current-output {
-    background-color: var(--cnn-current-dot);
-}
-
-.control-label-sm {
-    font-size: 12px;
-    font-weight: 600;
-    margin: 0;
-}
-
-/* ============================================
-   Responsive
-   ============================================ */
-@media (max-width: 992px) {
-    .cnn-filter-panel {
-        flex-direction: column;
-    }
-
-    .cnn-controls-panel {
-        flex-direction: column;
-    }
-
-    .cnn-actions-col {
-        width: 100%;
-    }
-
-    .cnn-actions-col .btn-toolbar {
-        flex-direction: row;
-        justify-content: center;
-    }
-
-    .cnn-pooling-row {
-        flex-direction: column;
-    }
-}
-
-@media (max-width: 768px) {
-    .cnn-kernel-input {
-        width: 40px;
-        height: 28px;
-        font-size: 11px;
-    }
-}
+/* the Math tab */
+.cnn-live code { font-size: 0.95em; }
+.cnn-table { font-size: 0.88em; }
+.cnn-table td:last-child { font-family: var(--viz-mono-font); }
