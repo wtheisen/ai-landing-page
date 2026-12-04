@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "backpropagation.html"
-extraScript: "static/js/backpropagation.js"
+extraModule: "static/js/backpropagation.js?v=runtime-1"
 tags: visualization
 cardTitle: "Backpropagation"
 cardIcon: fa-retweet
@@ -20,282 +20,100 @@ cardOrder: 19
 cardImage: static/img/vis_cards/backpropagation.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/backpropagation.css">
+<link rel="stylesheet" href="static/css/backpropagation.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, view, net, walk, play,
+   settings (group: controls = play + settings), params, curve, chain. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-
-    <!-- Left Column: Architecture + Parameter Inspector + Training History -->
     <div class="col-md-7">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <div class="btn-group btn-group-sm bp-view-toggle" role="group" aria-label="Network value view">
-                        <button type="button" class="btn btn-default" id="btn-view-forward">
-                            <i class="fa fa-arrow-right"></i> Activations
-                        </button>
-                        <button type="button" class="btn btn-default active" id="btn-view-gradient">
-                            <i class="fa fa-arrow-left"></i> Gradients
-                        </button>
-                    </div>
-                    <div class="bp-header-badges">
-                        <span class="viz-badge" id="bp-output-badge">ŷ = —</span>
-                        <span class="viz-badge" id="bp-loss-badge">L = —</span>
-                        <span class="viz-badge complete" id="pass-badge">Ready</span>
-                    </div>
+                <div class="panel-heading-content bp-heading">
+                    <div id="bp-view"></div>
+                    <span id="bp-badge" class="viz-badge bp-badge" role="status"></span>
                 </div>
             </div>
             <div class="panel-body canvas-panel-body">
-                <div class="bp-pass-strip" aria-label="Backpropagation phases">
-                    <span class="bp-pass-stage complete" id="bp-stage-forward">
-                        <i class="fa fa-arrow-right"></i> 1. Forward
-                    </span>
-                    <span class="bp-pass-arrow">→</span>
-                    <span class="bp-pass-stage complete" id="bp-stage-loss">
-                        <i class="fa fa-bullseye"></i> 2. Loss
-                    </span>
-                    <span class="bp-pass-arrow">→</span>
-                    <span class="bp-pass-stage complete" id="bp-stage-backward">
-                        <i class="fa fa-arrow-left"></i> 3. Backward
-                    </span>
-                    <span class="bp-pass-arrow">→</span>
-                    <span class="bp-pass-stage" id="bp-stage-update">
-                        <i class="fa fa-pencil"></i> 4. Update
-                    </span>
-                </div>
-                <div class="canvas-wrapper bp-network-wrapper">
-                    <canvas id="network-canvas" width="560" height="390"
-                            aria-label="Interactive 2-3-1 neural network. Click a connection to inspect its gradient."></canvas>
-                    <div class="bp-canvas-hint">
-                        <i class="fa fa-mouse-pointer"></i> Click any connection to inspect its chain rule
-                    </div>
-                    <div class="bp-canvas-tooltip" id="bp-canvas-tooltip" role="tooltip"></div>
-                </div>
+                <div id="bp-walk"></div>
+                <figure id="bp-net" class="bp-net">
+                    <canvas data-fig-canvas tabindex="0" aria-label="A 2-3-1 network: inputs, three hidden units, the output and the loss. Click a connection or a bias box to follow its chain rule."></canvas>
+                </figure>
+                <p class="bp-hint">Click a connection or a <strong>b</strong> box to follow its gradient in the Chain rule tab.</p>
             </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'bp-input-node', label: 'Input'},
-                        {class: 'bp-hidden-node', label: 'Hidden'},
-                        {class: 'bp-output-node', label: 'Output'},
-                        {class: 'bp-positive-edge', label: 'Positive Weight', type: 'line'},
-                        {class: 'bp-negative-edge', label: 'Negative Weight', type: 'line'},
-                        {class: 'bp-gradient-flow', label: 'Gradient Magnitude', type: 'line'}
-                    ]
-                ) }}
-            </div>
+            <div class="panel-body bp-play-body"><div id="bp-play"></div></div>
         </div>
 
         <div class="panel panel-default">
-            <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text">
-                        <i class="fa fa-table"></i> Parameter Gradients
-                    </span>
-                    <span class="bp-selected-label" id="bp-selected-label">Selected: h₁ → ŷ</span>
-                </div>
-            </div>
-            <div class="panel-body compact-panel">
-                <div class="bp-gradient-table-wrap">
-                    <table class="table table-condensed table-striped bp-gradient-table">
-                        <thead>
-                            <tr>
-                                <th>Connection</th>
-                                <th class="text-right">Weight</th>
-                                <th class="text-right">∂L/∂w</th>
-                                <th class="text-right">−η∂L/∂w</th>
-                                <th class="text-right">After update</th>
-                            </tr>
-                        </thead>
-                        <tbody id="bp-gradient-tbody"></tbody>
-                    </table>
-                </div>
-            </div>
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-sliders"></i> Sample and settings</h3></div>
+            <div class="panel-body"><div id="bp-settings"></div></div>
         </div>
 
         <div class="panel panel-default">
-            <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-line-chart"></i> Training History</span>
-                    <span class="bp-history-summary" id="bp-history-summary">Initial loss</span>
-                </div>
-            </div>
-            <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper bp-loss-wrapper">
-                    <canvas id="loss-canvas" width="560" height="175"></canvas>
-                </div>
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-table"></i> Every parameter</h3></div>
+            <div class="panel-body compact-panel"><div id="bp-params" class="bp-params"></div></div>
+            <div class="bp-curve-wrap">
+                <h5>Loss per training step</h5>
+                <figure id="bp-curve"><svg viewBox="0 0 560 126" role="img" aria-label="The loss after each training step; click to go back to a step"></svg><figcaption></figcaption></figure>
             </div>
         </div>
     </div>
 
-    <!-- Right Column: one tabbed information panel -->
     <div class="col-md-5">
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
                     <h4><i class="fa fa-retweet"></i> Backpropagation</h4>
                     <p>
-                        Backpropagation assigns <strong>credit or blame</strong> for the prediction error
-                        to every weight in a neural network. It works backward from the loss, multiplying
-                        local derivatives with the chain rule.
+                        Backpropagation assigns <strong>credit or blame</strong> for the error to every weight. It works
+                        backward from the loss, multiplying local derivatives with the chain rule, and reuses each
+                        layer&rsquo;s result (its delta, δ) for the layer before it.
                     </p>
-                    <h4><i class="fa fa-eye"></i> What This View Shows</h4>
+                    <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
                     <ul class="interaction-list">
-                        <li><strong>Activations view</strong> traces values from inputs to prediction</li>
-                        <li><strong>Gradients view</strong> reverses the flow and colors connections by |∂L/∂w|</li>
-                        <li><strong>Click a connection</strong> to reveal every factor in its chain rule</li>
-                        <li><strong>Parameter table</strong> compares gradients and proposed weight updates</li>
-                        <li><strong>Gradient check</strong> verifies the analytic derivative numerically</li>
+                        <li><strong>Next</strong> walks through one training step, one calculation at a time; the last one updates the weights.</li>
+                        <li><strong>Click a connection</strong> or a <strong>b</strong> box: the Chain rule tab multiplies out its gradient and checks it numerically.</li>
+                        <li><strong>Gradients</strong> draws each connection as thick as its gradient (on a log scale, so a vanishing gradient is a hairline); <strong>Forward values</strong> as thick as its weight.</li>
+                        <li><strong>+1 step</strong> and <strong>+25</strong> train; the step slider and the loss curve go back.</li>
                     </ul>
-                    <h4><i class="fa fa-lightbulb-o"></i> Try This</h4>
-                    <p class="bp-callout">
-                        Switch the weight preset from <strong>Balanced</strong> to <strong>Saturated</strong>.
-                        With sigmoid or tanh, activation derivatives shrink and gradients nearly disappear.
-                    </p>
+                    <h4><i class="fa fa-lightbulb-o"></i> Try this</h4>
+                    <ol>
+                        <li>Walk through one step. Which deltas are computed from which?</li>
+                        <li>Starting weights: <strong>Saturated units</strong>. Compare the hidden gradients with the output ones. Then switch to ReLU.</li>
+                        <li>Set the target to 0. Which way do the output weights move?</li>
+                        <li>Set η to 2 and train 25 steps. Does the loss still fall smoothly?</li>
+                    </ol>
                 '},
+                {id: 'chain', icon: 'fa-link', label: 'Chain rule', content: '<div id="bp-chain"></div>'},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
-                    <h4><i class="fa fa-arrow-right"></i> Forward Pass</h4>
+                    <h4><i class="fa fa-arrow-right"></i> Forward</h4>
                     <ol class="algorithm-steps">
-                        <li>Each hidden neuron computes <code>zⱼ = Σᵢ wⱼᵢxᵢ + bⱼ</code></li>
-                        <li>Apply the activation: <code>aⱼ = f(zⱼ)</code></li>
-                        <li>The output neuron combines hidden activations to produce <code>ŷ</code></li>
-                        <li>Measure error with <code>L = ½(t − ŷ)²</code></li>
+                        <li>Hidden: <code>zⱼ = wⱼ₁x₁ + wⱼ₂x₂ + bⱼ</code>, <code>aⱼ = f(zⱼ)</code></li>
+                        <li>Output: <code>z_out = Σⱼ vⱼaⱼ + b_out</code>, <code>ŷ = σ(z_out)</code></li>
+                        <li>Loss: <code>L = ½(t − ŷ)²</code></li>
                     </ol>
-                    <h4><i class="fa fa-arrow-left"></i> Backward Pass</h4>
+                    <h4><i class="fa fa-arrow-left"></i> Backward</h4>
                     <ol class="algorithm-steps">
-                        <li>Start at the loss: <code>∂L/∂ŷ = ŷ − t</code></li>
-                        <li>Multiply by the sigmoid output derivative</li>
-                        <li>Continue backward through each weight and hidden activation</li>
-                        <li>Store one gradient <code>∂L/∂w</code> for every parameter</li>
+                        <li>Output delta: <code>δ_out = (ŷ − t) σ′(z_out)</code></li>
+                        <li>Output gradients: <code>∂L/∂vⱼ = δ_out aⱼ</code>, <code>∂L/∂b_out = δ_out</code></li>
+                        <li>Hidden deltas: <code>δⱼ = δ_out vⱼ f′(zⱼ)</code></li>
+                        <li>Input gradients: <code>∂L/∂wⱼᵢ = δⱼ xᵢ</code>, <code>∂L/∂bⱼ = δⱼ</code></li>
                     </ol>
-                    <h4><i class="fa fa-pencil"></i> Gradient Descent</h4>
-                    <div class="math-formula-display">
-                        <code>w<sub>new</sub> = w<sub>old</sub> − η · ∂L/∂w</code>
-                    </div>
-                    <p class="formula-desc">The learning rate η controls how far the weight moves.</p>
+                    <h4><i class="fa fa-pencil"></i> Update</h4>
+                    <p><code>w ← w − η ∂L/∂w</code> for every weight and bias at once, using gradients from before the update.</p>
                 '},
                 {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
-                    <div class="bp-math-header">
-                        <h4><i class="fa fa-link"></i> Selected Chain Rule</h4>
-                        <span class="viz-badge" id="bp-math-param-badge">h₁ → ŷ</span>
-                    </div>
-                    <div class="bp-chain-equation" id="bp-chain-equation"></div>
-                    <div class="bp-chain-factors" id="bp-chain-factors"></div>
-
-                    <h4><i class="fa fa-calculator"></i> Weight Update</h4>
-                    <table class="table table-condensed metrics-table bp-update-table">
-                        <tbody>
-                            <tr><td>Current weight</td><td class="metric-value text-right" id="bp-math-weight">—</td></tr>
-                            <tr><td>Analytic gradient</td><td class="metric-value text-right" id="bp-math-gradient">—</td></tr>
-                            <tr><td>Update −η∂L/∂w</td><td class="metric-value text-right" id="bp-math-delta">—</td></tr>
-                            <tr><td>Proposed weight</td><td class="metric-value text-right" id="bp-math-proposed">—</td></tr>
-                        </tbody>
-                    </table>
-
-                    <h4><i class="fa fa-check-square-o"></i> Numerical Gradient Check</h4>
-                    <p class="formula-desc">
-                        Perturb the selected weight by ±ε and compare the resulting finite-difference
-                        slope with backpropagation.
-                    </p>
-                    <table class="table table-condensed metrics-table bp-check-table">
-                        <tbody>
-                            <tr><td>Backprop</td><td class="metric-value text-right" id="bp-check-analytic">—</td></tr>
-                            <tr><td>Finite difference</td><td class="metric-value text-right" id="bp-check-numeric">—</td></tr>
-                            <tr><td>Relative error</td><td class="metric-value text-right" id="bp-check-error">—</td></tr>
-                        </tbody>
-                    </table>
-                '},
-                {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '
-                    <div class="bp-controls-panel">
-                        <div class="option-row">
-                            <label>Preset:</label>
-                            <select id="weight-preset-select" class="form-control input-sm">
-                                <option value="balanced" selected>Balanced gradients</option>
-                                <option value="saturated">Saturated neurons</option>
-                                <option value="small">Tiny weights</option>
-                            </select>
-                        </div>
-                        <div class="option-row">
-                            <label>Hidden activation:</label>
-                            <select id="activation-select" class="form-control input-sm">
-                                <option value="sigmoid" selected>Sigmoid</option>
-                                <option value="relu">ReLU</option>
-                                <option value="tanh">Tanh</option>
-                            </select>
-                        </div>
-                        <div class="bp-control-divider"></div>
-                        <div class="option-row">
-                            <label>x<sub>1</sub>:</label>
-                            <input type="range" id="x1-slider" min="0" max="1" step="0.01" value="0.50">
-                            <span id="x1-value" class="range-value">0.50</span>
-                        </div>
-                        <div class="option-row">
-                            <label>x<sub>2</sub>:</label>
-                            <input type="range" id="x2-slider" min="0" max="1" step="0.01" value="0.80">
-                            <span id="x2-value" class="range-value">0.80</span>
-                        </div>
-                        <div class="option-row">
-                            <label>Target:</label>
-                            <input type="range" id="target-slider" min="0" max="1" step="0.01" value="1.00">
-                            <span id="target-value" class="range-value">1.00</span>
-                        </div>
-                        <div class="option-row">
-                            <label>Learning η:</label>
-                            <input type="range" id="lr-slider" min="0.001" max="1.0" step="0.001" value="0.50">
-                            <span id="lr-value" class="range-value">0.500</span>
-                        </div>
-                        <div class="bp-control-divider"></div>
-                        <div class="bp-action-grid">
-                            <button id="btn-forward" class="btn btn-sm btn-info">
-                                <i class="fa fa-arrow-right"></i> Forward
-                            </button>
-                            <button id="btn-backward" class="btn btn-sm btn-warning">
-                                <i class="fa fa-arrow-left"></i> Backward
-                            </button>
-                            <button id="btn-train-step" class="btn btn-sm btn-success">
-                                <i class="fa fa-step-forward"></i> Train Step
-                            </button>
-                            <button id="btn-train-many" class="btn btn-sm btn-success">
-                                <i class="fa fa-forward"></i> Train ×25
-                            </button>
-                            <button id="btn-reset" class="btn btn-sm btn-danger bp-reset-button">
-                                <i class="fa fa-refresh"></i> Reset
-                            </button>
-                        </div>
-                    </div>
-                '},
-                {id: 'log', icon: 'fa-terminal', label: 'Log', content: '
-                    <table class="table table-condensed metrics-table bp-metrics-table">
-                        <tbody>
-                            <tr>
-                                <td><i class="fa fa-repeat"></i> Step</td>
-                                <td class="metric-value text-right" id="metric-step">0</td>
-                                <td><i class="fa fa-line-chart"></i> Loss</td>
-                                <td class="metric-value text-right" id="metric-loss">—</td>
-                            </tr>
-                            <tr>
-                                <td><i class="fa fa-bullseye"></i> Output</td>
-                                <td class="metric-value text-right" id="metric-output">—</td>
-                                <td><i class="fa fa-crosshairs"></i> Target</td>
-                                <td class="metric-value text-right" id="metric-target">1.00</td>
-                            </tr>
-                            <tr>
-                                <td><i class="fa fa-arrows-v"></i> Max |Grad|</td>
-                                <td class="metric-value text-right" id="metric-max-grad">—</td>
-                                <td><i class="fa fa-info-circle"></i> Status</td>
-                                <td class="metric-value text-right" id="metric-status">Ready</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <div class="execution-log bp-computation-log" id="computation-log">
-                        <div class="log-entry log-info">
-                            <span class="log-icon"><i class="fa fa-info-circle"></i></span>
-                            <span class="log-message">Initial forward and backward passes are ready. Click a connection to inspect it.</span>
-                        </div>
-                    </div>
+                    <h4>Why deltas</h4>
+                    <p class="formula-desc">Every gradient into a unit shares the part of the chain from the loss down to that unit&rsquo;s sum z. That shared part is its delta, δ = ∂L/∂z. Computing it once per unit and passing it back is what makes backpropagation cheap: one backward pass costs about as much as one forward pass.</p>
+                    <h4>Activation derivatives</h4>
+                    <ul class="formula-list">
+                        <li><strong>Sigmoid</strong>: <code>σ′(z) = σ(z)(1 − σ(z)) ≤ ¼</code></li>
+                        <li><strong>Tanh</strong>: <code>tanh′(z) = 1 − tanh²(z) ≤ 1</code></li>
+                        <li><strong>ReLU</strong>: <code>1 if z &gt; 0, else 0</code></li>
+                    </ul>
+                    <p class="formula-desc">Each layer multiplies the gradient by one of these. Large |z| makes sigmoid and tanh flat, so the factor is near 0 and the gradient vanishes.</p>
                 '}
             ]
         ) }}
