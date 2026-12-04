@@ -402,3 +402,20 @@ load, and its default was an empty canvas. Its one-option Algorithm select (K-Me
   `metrics` (with cluster sizes and inertia per assign), `stage` (the This stage tab).
 - Changed from the old page: it opens on Blobs rather than an empty canvas; assign and update are separate stages;
   points that changed cluster are ringed; centroids can be dragged to set the start; inertia is charted.
+
+## Markov (rebuilt 2026-12-04)
+
+Rebuilt rather than moved in page mode: no state functions, an unseeded sample on every Generate, and an arrow edit
+that renormalized the whole row (a typed 0.9 could show as 0.69).
+
+- `static/js/markov-model.js` (tests: `tests/markov-model.test.cjs`, `tests/markov-saved-states.test.cjs`): the
+  presets (Weather, Text, Custom), `setTransition` (the typed value sticks; the rest of the row shares 1 − v),
+  a seeded `sample`, `pathProbability`, `jointProbability`, `viterbi` (with its trellis and back-pointers), `forward`.
+- State v1: `model, mode` (`mc` or `hmm`), `len` (5 to 20), `seed` (Generate bumps it), `A` (the matrix once an
+  arrow was edited; null: the preset's), `step` (−1 before Generate), `viterbi` (HMM only). Playback (`playing`,
+  `speed`) and hover are ui. Reset goes back to the start and keeps `A`; "Undo arrow edits" clears it.
+- Old links: `model`, `mode` (and their `-select` forms). `speed` is dropped; the length was a span, never saved.
+- Parts: `badge`, `diagram` (figure, with the inline arrow editor), `settings`, `play` (group `controls` =
+  settings + play), `sequence`, `metrics` (probabilities and the A and B matrices), `trellis` (Viterbi).
+- Changed from the old page: a link or mirror shows the same sequence; HMM mode tags the current state with what it
+  emits; P(observations) by the forward algorithm sits beside the joint and Viterbi probabilities.
