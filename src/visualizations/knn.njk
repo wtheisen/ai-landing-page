@@ -7,11 +7,11 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "knn.html"
-extraScript: "static/js/knn.js"
+extraModule: "static/js/knn.js"
 tags: visualization
 cardTitle: "K-Nearest Neighbors"
 cardIcon: fa-project-diagram
-cardDescription: "Explore the KNN algorithm with interactive classification. Add training points, adjust K, and visualize decision boundaries."
+cardDescription: "Classify a point by its k nearest neighbours. Drag the query, change k and the distance, add your own points, and see the decision regions."
 cardTags:
   - Classification
   - ML
@@ -20,210 +20,74 @@ cardOrder: 3
 cardImage: static/img/vis_cards/knn.png
 ---
 
-{% from "components/edit-toolbar.njk" import editToolbar %}
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/speed-control.njk" import speedControl %}
-{% from "components/stepper-control.njk" import stepperControl %}
 
 <link rel="stylesheet" href="static/css/knn.css">
 
-<!-- Main Content: Canvas + Controls (left) + Info (right) -->
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...):
+   plot (the canvas, its caption and legend), tools (Classify / Add / Delete), controls, neighbors, compare. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Classification Canvas + Controls -->
     <div class="col-md-7">
         <div class="panel panel-default">
             <div class="panel-heading">
                 <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-crosshairs"></i> Classification Space</span>
-                    {{ editToolbar(
-                        modes=[
-                            {id: 'classify', icon: 'fa-crosshairs', label: 'Classify', title: 'Click to classify', active: true},
-                            {id: 'add', icon: 'fa-plus', label: 'Add', title: 'Add training points'},
-                            {id: 'delete', icon: 'fa-minus', label: 'Delete', title: 'Delete points'}
-                        ],
-                        classes=[
-                            {id: '0', title: 'Class 1', active: true},
-                            {id: '1', title: 'Class 2'},
-                            {id: '2', title: 'Class 3'}
-                        ]
-                    ) }}
+                    <span class="panel-title-text"><i class="fa fa-crosshairs"></i> Classification space</span>
+                    <div id="knn-tools" class="knn-tools"></div>
                 </div>
             </div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="knn-canvas" width="560" height="480"></canvas>
-                    <canvas id="boundary-canvas" width="560" height="480"></canvas>
-                    <div id="loading-overlay" class="loading-overlay" style="display: none;">
-                        <div class="spinner"></div>
-                        <div class="loading-text">Computing boundaries...</div>
-                    </div>
-                    <div id="click-overlay" class="click-overlay">
-                        <span>Click anywhere to classify</span>
-                    </div>
-                </div>
-            </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'class-0', label: 'Class 1'},
-                        {class: 'class-1', label: 'Class 2'},
-                        {class: 'class-2', label: 'Class 3', id: 'legend-class-2'},
-                        {class: 'query-point', label: 'Query'},
-                        {class: 'neighbor-line', label: 'Neighbor', type: 'line'}
-                    ]
-                ) }}
+                <figure id="knn-plot" class="knn-plot">
+                    <canvas id="knn-canvas" data-fig-canvas aria-label="KNN classification plot: tap to place the query point"></canvas>
+                    <figcaption class="knn-caption"></figcaption>
+                    <div class="knn-legend" aria-hidden="true"></div>
+                </figure>
             </div>
         </div>
-
-        <!-- Combined Controls Panel -->
         <div class="panel panel-default">
             <div class="panel-heading">
                 <h3 class="panel-title"><i class="fa fa-sliders"></i> Controls</h3>
             </div>
-            <div class="panel-body compact-panel knn-controls-panel">
-                <!-- Left: Algorithm Options -->
-                <div class="knn-options-col">
-                    <div class="knn-option-group">
-                        <div class="option-row">
-                            <label>Dataset:</label>
-                            <select id="dataset-select" class="form-control input-sm">
-                                <option value="moons" selected>Moons</option>
-                                <option value="circles">Circles</option>
-                                <option value="blobs">Blobs</option>
-                                <option value="linear">Linear</option>
-                                <option value="xor">XOR</option>
-                                <option value="spiral">Spiral</option>
-                                <option value="custom">Custom</option>
-                            </select>
-                        </div>
-                        <div class="option-row">
-                            <label>Distance:</label>
-                            <select id="distance-metric" class="form-control input-sm">
-                                <option value="euclidean" selected>Euclidean</option>
-                                <option value="manhattan">Manhattan</option>
-                                <option value="chebyshev">Chebyshev</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="knn-option-group">
-                        <div class="option-row">
-                            <label>K:</label>
-                            {{ stepperControl(id='k', value='3', title='K') }}
-                        </div>
-                        <label class="checkbox-label"><input type="checkbox" id="show-boundaries"> Boundaries</label>
-                        <label class="checkbox-label"><input type="checkbox" id="weighted-knn"> Weighted</label>
-                    </div>
-                </div>
-                <!-- Right: Playback -->
-                <div class="knn-playback-col">
-                    <div class="btn-toolbar" role="toolbar">
-                        <button id="btn-play" class="btn btn-sm btn-success" title="Play" disabled>
-                            <i class="fa fa-play"></i>
-                        </button>
-                        <button id="btn-pause" class="btn btn-sm btn-warning" title="Pause" disabled>
-                            <i class="fa fa-pause"></i>
-                        </button>
-                        <button id="btn-step-back" class="btn btn-sm btn-info" title="Step back" disabled>
-                            <i class="fa fa-step-backward"></i>
-                        </button>
-                        <button id="btn-step-forward" class="btn btn-sm btn-info" title="Step forward" disabled>
-                            <i class="fa fa-step-forward"></i>
-                        </button>
-                        <button id="btn-reset" class="btn btn-sm btn-danger" title="Reset">
-                            <i class="fa fa-refresh"></i>
-                        </button>
-                    </div>
-                    {{ speedControl() }}
-                </div>
+            <div class="panel-body compact-panel">
+                <div id="knn-controls"></div>
             </div>
         </div>
-        <!-- Hidden playback status for JS -->
-        <span id="playback-step" style="display:none;"></span>
     </div>
 
-    <!-- Right Column: Info -->
     <div class="col-md-5">
-        <!-- Tabbed Info Panel -->
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-                    <h4><i class="fa fa-project-diagram"></i> What is KNN?</h4>
-                    <p>
-                        <strong>K-Nearest Neighbors</strong> is a simple yet powerful classification algorithm.
-                        It classifies a point based on the majority class of its K nearest neighbors.
-                    </p>
-                    <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
+                    <h4>What is KNN?</h4>
+                    <p><strong>K-nearest neighbours</strong> labels a new point by looking at the k training points closest to it and taking a vote among their classes. There is no training step: the data is the model.</p>
+                    <h4>How to use it</h4>
                     <ul class="interaction-list">
-                        <li><strong>Click</strong> anywhere to classify that point</li>
-                        <li><strong>Watch</strong> the algorithm find K nearest neighbors</li>
-                        <li><strong>Adjust K</strong> to see how it affects classification</li>
-                        <li><strong>Try</strong> different distance metrics</li>
+                        <li><strong>Tap or drag</strong> on the plot to move the query point. The ring shows its neighbourhood.</li>
+                        <li><strong>Change k</strong> and watch the vote, and the decision regions, change.</li>
+                        <li><strong>Change the distance</strong>: the neighbourhood is a circle, a diamond or a square.</li>
+                        <li><strong>Add</strong> or <strong>Delete</strong> points with the tools above the plot. <strong>Custom</strong> starts empty.</li>
+                        <li><strong>Step through</strong> one classification with the step buttons.</li>
                     </ul>
-                    <h4><i class="fa fa-pencil"></i> Custom Mode</h4>
-                    <p>
-                        Select \"Custom\" dataset to draw your own training points.
-                        Switch between Add/Delete modes to create your dataset.
-                    </p>
                 '},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
-                    <h4><i class="fa fa-cogs"></i> Algorithm Steps</h4>
+                    <h4>Classifying one point</h4>
                     <ol class="algorithm-steps">
-                        <li>Calculate distance from query to all training points</li>
-                        <li>Sort points by distance (ascending)</li>
-                        <li>Select K nearest neighbors</li>
-                        <li>Count votes for each class</li>
-                        <li>Assign majority class to query</li>
+                        <li>Measure the distance from the query to every training point.</li>
+                        <li>Take the k nearest.</li>
+                        <li>Each neighbour votes for its class.</li>
+                        <li>The class with the most votes wins.</li>
                     </ol>
-                    <h4><i class="fa fa-ruler"></i> Distance Metrics</h4>
+                    <h4>Distances</h4>
                     <ul class="formula-list">
-                        <li><strong>Euclidean</strong>: √(Σ(xᵢ - yᵢ)²)</li>
-                        <li><strong>Manhattan</strong>: Σ|xᵢ - yᵢ|</li>
-                        <li><strong>Chebyshev</strong>: max(|xᵢ - yᵢ|)</li>
+                        <li><strong>Euclidean</strong>: √((x₁−x₂)² + (y₁−y₂)²), points within d form a circle</li>
+                        <li><strong>Manhattan</strong>: |x₁−x₂| + |y₁−y₂|, a diamond</li>
+                        <li><strong>Chebyshev</strong>: max(|x₁−x₂|, |y₁−y₂|), a square</li>
                     </ul>
-                    <h4><i class="fa fa-balance-scale"></i> Weighted Voting</h4>
-                    <p>
-                        When enabled, closer neighbors have more influence.
-                        Each vote is weighted by <code>1/distance</code>.
-                    </p>
+                    <h4>Weighted votes and ties</h4>
+                    <p>With <strong>Weighted</strong> on, each neighbour votes with weight 1/d, so close neighbours count for more. If two classes tie, the class of the nearest neighbour among them wins.</p>
                 '},
-                {id: 'neighbors', icon: 'fa-list', label: 'Neighbors', content: '
-                    <div class="neighbors-header">
-                        <span>K Nearest Neighbors</span>
-                        <span id="neighbors-count" class="badge">0</span>
-                    </div>
-                    <div id="neighbors-list" class="neighbors-list">
-                        <div class="list-empty">Click to classify a point</div>
-                    </div>
-                '},
-                {id: 'compare', icon: 'fa-table', label: 'Compare', content: '
-                    <div class="compare-controls">
-                        <button id="btn-run-comparison" class="btn btn-sm btn-default" disabled>
-                            <i class="fa fa-refresh"></i> Run Comparison
-                        </button>
-                    </div>
-                    <div class="compare-table-container">
-                        <table id="comparison-table" class="table table-bordered table-striped table-condensed">
-                            <thead>
-                                <tr>
-                                    <th>K</th>
-                                    <th>Metric</th>
-                                    <th>Prediction</th>
-                                    <th>Confidence</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr class="compare-empty">
-                                    <td colspan="4">Classify a point to compare</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <p class="compare-hint">
-                        <i class="fa fa-lightbulb-o"></i> Shows classification with different K values and metrics.
-                    </p>
-                '}
+                {id: 'neighbors', icon: 'fa-list', label: 'Neighbours', content: '<div id="knn-neighbors" class="knn-neighbors"></div>'},
+                {id: 'compare', icon: 'fa-table', label: 'Compare', content: '<div id="knn-compare" class="knn-compare"></div>'}
             ]
         ) }}
     </div>
