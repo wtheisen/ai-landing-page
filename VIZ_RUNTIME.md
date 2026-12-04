@@ -519,6 +519,29 @@ and accuracy was counted mid-epoch while the weights moved.
   input square; hover or click to show it on the plot), `play` (several epochs per frame, local), `curve` (loss and
   accuracy; click to go back), `settings` (group `controls` = play + settings), `trace`.
 
+## Backpropagation (rebuilt 2026-12-04)
+
+Rebuilt (the old page was 1650 lines in one IIFE). It already had the right network and presets; the rebuild keeps
+their exact weights and adds what it lacked: a link that reopens the same step, a per-parameter chain rule, and a
+numerical check.
+
+- `static/js/backpropagation-model.js` (tests: `tests/backpropagation-model.test.cjs`, `tests/backpropagation-saved-states.test.cjs`):
+  the 2-3-1 network (sigmoid, tanh or ReLU hidden; sigmoid output; L = ½(t − ŷ)²), `forward`, `backward`, `update`.
+  The 13 parameters have ids `wh-j-i`, `bh-j`, `wo-j`, `bo`; `chain(id, …)` gives the factors whose product is that
+  gradient, `numericGrad` the central difference. `runTo` replays gradient steps from the start weights, so `steps`
+  names the network. `WALK` is the 13-stage walkthrough of one step (inputs, h₁–h₃, output, loss, output delta, output
+  gradients, hidden deltas, input gradients, update); `stageText` writes each stage's equation with its numbers.
+- State v1: `preset, activation, x1, x2, target, lr, start, steps, walk, sel, view`. `start` is null (the preset's
+  weights) or weights from an old `training=` link. `walk` is a stage index or null (everything shown); finishing the
+  last stage applies the update (`steps + 1`). Changing the sample, target, rate, preset or activation resets steps.
+- Old params: `weight-preset`, `activation`, `x1`, `x2`, `target`, `lr` (with their `-select`/`-slider` ids), and
+  `training` (base64 JSON of the old page's trained weights; it becomes `start`).
+- Parts: `badge`, `view` (forward values / gradients), `net` (figure; click an edge or a bias box to select it),
+  `walk` (phase strip and the stage's equation), `play`, `settings` (group `controls` = play + settings), `params`
+  (all 13 with gradient and update), `curve` (loss per step; click to go back), `chain`.
+- Gradient edge widths use a fixed log scale (10⁻⁵ to 10⁻¹), not the largest gradient, so the saturated preset's
+  vanishing gradients draw as hairlines.
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
