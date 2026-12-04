@@ -1,1313 +1,363 @@
 /**
- * Minimax & Alpha-Beta Pruning Visualizer
- * Version: 6.0 - Collapsible tree for interactive exploration
- *
- * Uses pre-computed game tree binary files and Sigma.js for
- * high-performance WebGL rendering. Only visible nodes are laid out,
- * allowing exploration of trees with 500K+ nodes.
+ * Minimax and alpha-beta, on the shared runtime (static/js/lib/viz-runtime.js). The games, the search and the state
+ * are in minimax-model.js. Parts: badge, tree (figure), settings, actions (group controls = settings + actions),
+ * node, metrics, heuristic. The search runs live from the position; the tree shows the nodes whose parents are open.
  */
-
-(function() {
-    'use strict';
-
-    // ============================================
-    // Constants
-    // ============================================
-
-    const TREE_DATA_PATH = 'static/data/';
-    const NODE_SIZE = 8;  // Base size (will be multiplied for board display)
-    const VERTICAL_SPACING = 150;  // Increased for larger nodes with boards
-    const HORIZONTAL_SPACING = 120;  // Increased so boards are visible without zooming
-    const MIN_NODE_WIDTH = 100;  // Increased to prevent overlap
-
-    // Colors - use shared ThemeManager when available
-    const getGameTreeColors = () => {
-        const TM = window.VizLib?.ThemeManager;
-        if (TM) {
-            return TM.getColors('gameTree');
-        }
-        // Fallback
-        return {
-            maxNode: EAIColor('blue'),
-            minNode: EAIColor('red'),
-            optimalNode: EAIColor('green'),
-            beyondDepth: EAIColor('grid'),
-            selectedNode: EAIColor('gold-strong'),
-            edge: EAIColor('axis'),
-            optimalEdge: EAIColor('green'),
-            beyondEdge: EAIColor('grid')
-        };
-    };
-    // For backwards compatibility, also expose as COLORS
-    const COLORS = getGameTreeColors();
-
-    // Board image cache (key: board string like "XO_X_____", value: data URL)
-    const boardImageCache = new Map();
-
-    // Generate a data URL for a tic-tac-toe board state
-    function generateBoardImage(board, size = 64) {
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-
-        // White background with slight rounded corners effect
-        ctx.fillStyle = EAIColor('surface');
-        ctx.fillRect(0, 0, size, size);
-
-        // Draw grid lines
-        const cellSize = size / 3;
-        ctx.strokeStyle = EAIColor('ink-soft');
-        ctx.lineWidth = Math.max(1, size / 32);
-
-        // Vertical lines
-        ctx.beginPath();
-        ctx.moveTo(cellSize, 0);
-        ctx.lineTo(cellSize, size);
-        ctx.moveTo(cellSize * 2, 0);
-        ctx.lineTo(cellSize * 2, size);
-
-        // Horizontal lines
-        ctx.moveTo(0, cellSize);
-        ctx.lineTo(size, cellSize);
-        ctx.moveTo(0, cellSize * 2);
-        ctx.lineTo(size, cellSize * 2);
-        ctx.stroke();
-
-        // Draw X's and O's
-        const padding = cellSize * 0.2;
-        const lineWidth = Math.max(2, size / 20);
-
-        for (let i = 0; i < 9; i++) {
-            const row = Math.floor(i / 3);
-            const col = i % 3;
-            const x = col * cellSize;
-            const y = row * cellSize;
-
-            if (board[i] === 'X') {
-                ctx.strokeStyle = COLORS.maxNode;
-                ctx.lineWidth = lineWidth;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(x + padding, y + padding);
-                ctx.lineTo(x + cellSize - padding, y + cellSize - padding);
-                ctx.moveTo(x + cellSize - padding, y + padding);
-                ctx.lineTo(x + padding, y + cellSize - padding);
-                ctx.stroke();
-            } else if (board[i] === 'O') {
-                ctx.strokeStyle = COLORS.minNode;
-                ctx.lineWidth = lineWidth;
-                ctx.beginPath();
-                ctx.arc(x + cellSize / 2, y + cellSize / 2, cellSize / 2 - padding, 0, Math.PI * 2);
-                ctx.stroke();
-            }
-        }
-
-        return canvas.toDataURL('image/png');
-    }
-
-    // Get or create cached board image
-    function getBoardImage(board) {
-        if (!board) return null;
-        const key = board.map(c => c || '_').join('');
-        if (!boardImageCache.has(key)) {
-            boardImageCache.set(key, generateBoardImage(board));
-        }
-        return boardImageCache.get(key);
-    }
-
-    // ============================================
-    // Collapsible Tree Visualizer
-    // ============================================
-
-    class CollapsibleTreeVisualizer {
-        constructor(containerId) {
-            this.container = document.getElementById(containerId);
-            this.graph = null;
-            this.renderer = null;
-            this.treeData = null;
-            this.depthLimit = 2;
-            this.selectedNodeId = null;
-            this.onNodeSelect = null;
-
-            // Tree structure data from worker
-            this.nodeDepths = null;
-            this.nodeFlags = null;
-            this.nodeOptimalBits = null;
-            this.nodeBoards = null;
-            this.nodeMoves = null;
-            this.nodeValuesOffsets = null;
-            this.childOffsets = null;
-            this.allChildren = null;
-
-            // Original binary buffer for value lookups
-            this.binaryBuffer = null;
-            this.binaryDataView = null;
-
-            // Collapsible state
-            this.expandedNodes = new Set(['0']);  // Root starts expanded
-            this.visibleNodes = new Set();
-            this.nodePositions = new Map();  // nodeId -> {x, y}
-
-            // Worker
-            this.worker = null;
-            this.initWorker();
-        }
-
-        initWorker() {
-            this.worker = new Worker('static/js/minimax-worker.js');
-
-            this.worker.onmessage = (e) => {
-                const { type, data, phase, progress, detail, error } = e.data;
-
-                switch (type) {
-                    case 'progress':
-                        this.updatePhase(phase, progress, detail);
-                        break;
-
-                    case 'complete':
-                        this.handleWorkerComplete(data);
-                        break;
-
-                    case 'error':
-                        console.error('Worker error:', error);
-                        this.showError(`Worker error: ${error}`);
-                        break;
-                }
-            };
-
-            this.worker.onerror = (e) => {
-                console.error('Worker error:', e);
-                this.showError(`Worker failed: ${e.message}`);
-            };
-        }
-
-        // Get children of a node
-        getChildren(nodeId) {
-            const id = typeof nodeId === 'string' ? parseInt(nodeId, 10) : nodeId;
-            if (!this.childOffsets) return [];
-
-            const start = this.childOffsets[id];
-            const end = this.childOffsets[id + 1];
-            const children = [];
-            for (let i = start; i < end; i++) {
-                children.push(this.allChildren[i]);
-            }
-            return children;
-        }
-
-        // Check if node has children
-        hasChildren(nodeId) {
-            const id = typeof nodeId === 'string' ? parseInt(nodeId, 10) : nodeId;
-            if (!this.childOffsets) return false;
-            return this.childOffsets[id + 1] > this.childOffsets[id];
-        }
-
-        // Check if node is expanded
-        isExpanded(nodeId) {
-            return this.expandedNodes.has(String(nodeId));
-        }
-
-        // Toggle expand/collapse
-        toggleExpand(nodeId) {
-            const key = String(nodeId);
-            if (this.expandedNodes.has(key)) {
-                // Collapse: remove this node and all descendants from expanded
-                this.collapseNode(nodeId);
-            } else {
-                // Expand: add this node to expanded
-                this.expandedNodes.add(key);
-            }
-            this.updateVisibleNodes();
-            this.computeLayout();
-            this.updateGraph();
-        }
-
-        // Collapse a node and all its descendants
-        collapseNode(nodeId) {
-            const key = String(nodeId);
-            this.expandedNodes.delete(key);
-
-            // Also collapse all descendants
-            const children = this.getChildren(nodeId);
-            for (const childId of children) {
-                this.collapseNode(childId);
-            }
-        }
-
-        // Update the set of visible nodes based on expanded state
-        updateVisibleNodes() {
-            this.visibleNodes.clear();
-
-            // BFS from root, adding visible nodes
-            const queue = [0];  // Root is always visible
-            this.visibleNodes.add('0');
-
-            while (queue.length > 0) {
-                const nodeId = queue.shift();
-
-                // If this node is expanded, its children are visible
-                if (this.isExpanded(nodeId)) {
-                    const children = this.getChildren(nodeId);
-                    for (const childId of children) {
-                        this.visibleNodes.add(String(childId));
-                        queue.push(childId);
-                    }
-                }
-            }
-        }
-
-        // Compute layout for visible nodes only using shared TreeLayoutEngine
-        computeLayout() {
-            const layoutEngine = new window.VizLib.TreeLayoutEngine({
-                horizontalSpacing: HORIZONTAL_SPACING,
-                verticalSpacing: VERTICAL_SPACING,
-                minNodeWidth: MIN_NODE_WIDTH
-            });
-
-            this.nodePositions = layoutEngine.computeVisibleLayout(
-                this.visibleNodes,
-                (nodeId) => this.getChildren(nodeId),
-                (nodeId) => this.isExpanded(nodeId),
-                '0'
-            );
-        }
-
-        // Read value at specific depth from binary data
-        getNodeValue(nodeId, depth) {
-            const id = typeof nodeId === 'string' ? parseInt(nodeId, 10) : nodeId;
-            if (!this.binaryDataView || !this.nodeValuesOffsets) return null;
-            if (depth < 1 || depth > this.treeData.maxDepth) return null;
-
-            const offset = this.nodeValuesOffsets[id];
-            return this.binaryDataView.getInt16(offset + (depth - 1) * 2, true);
-        }
-
-        // Get board state for a node
-        getNodeBoard(nodeId) {
-            const id = typeof nodeId === 'string' ? parseInt(nodeId, 10) : nodeId;
-            if (!this.nodeBoards) return null;
-            const board = new Array(9);
-            const offset = id * 9;
-            for (let i = 0; i < 9; i++) {
-                const cell = this.nodeBoards[offset + i];
-                board[i] = cell === 1 ? 'X' : (cell === 2 ? 'O' : null);
-            }
-            return board;
-        }
-
-        // Get full node data object
-        getNodeData(nodeId) {
-            const id = typeof nodeId === 'string' ? parseInt(nodeId, 10) : nodeId;
-            if (!this.nodeDepths || id >= this.nodeDepths.length) return null;
-
-            const flags = this.nodeFlags[id];
-            const isMaximizing = (flags & 1) !== 0;
-
-            return {
-                id,
-                depth: this.nodeDepths[id],
-                board: this.getNodeBoard(id),
-                move: this.nodeMoves[id] === 255 ? null : this.nodeMoves[id],
-                isMaximizing,
-                isTerminal: (flags & 2) !== 0,
-                currentPlayer: isMaximizing ? 'X' : 'O',
-                optimalBits: this.nodeOptimalBits[id],
-                hasChildren: this.hasChildren(id),
-                isExpanded: this.isExpanded(id),
-                childCount: this.getChildren(id).length
-            };
-        }
-
-        async loadTree(position) {
-            const binUrl = `${TREE_DATA_PATH}tictactoe-${position}.bin.gz`;
-
-            try {
-                this.showLoading();
-
-                console.time('Total load time');
-
-                // Fetch compressed data
-                console.time('Fetch');
-                const compressedData = await this.fetchWithProgress(binUrl);
-                this.updatePhase('download', 100, 'Done', true);
-                console.timeEnd('Fetch');
-
-                // Decompress
-                this.updatePhase('decompress', 50, 'Working...');
-                console.time('Decompress');
-                const decompressed = await this.decompressGzip(compressedData);
-                this.binaryBuffer = decompressed;
-                this.binaryDataView = new DataView(decompressed);
-                this.updatePhase('decompress', 100, 'Done', true);
-                console.timeEnd('Decompress');
-
-                // Send to worker for parsing
-                console.time('Worker processing');
-                this.updatePhase('parse', 5, 'Starting...');
-
-                const workerResult = await new Promise((resolve, reject) => {
-                    this.workerResolve = resolve;
-                    this.workerReject = reject;
-
-                    const bufferClone = decompressed.slice(0);
-                    this.worker.postMessage({
-                        type: 'parse',
-                        data: { buffer: bufferClone }
-                    }, [bufferClone]);
-                });
-
-                console.timeEnd('Worker processing');
-
-                // Initialize tree state
-                this.expandedNodes = new Set(['0']);
-                this.updateVisibleNodes();
-                this.computeLayout();
-
-                // Build and render graph
-                this.updatePhase('render', 50, 'Building graph...');
-                await this.buildGraph();
-
-                console.time('Render');
-                this.render();
-                console.timeEnd('Render');
-
-                console.timeEnd('Total load time');
-
-                return this.treeData;
-            } catch (error) {
-                console.error('Error loading tree:', error);
-                this.showError(`Could not load tree for position: ${position}`);
-                return null;
-            }
-        }
-
-        handleWorkerComplete(data) {
-            // Store typed arrays
-            this.nodeDepths = data.nodeDepths;
-            this.nodeFlags = data.nodeFlags;
-            this.nodeOptimalBits = data.nodeOptimalBits;
-            this.nodeBoards = data.nodeBoards;
-            this.nodeMoves = data.nodeMoves;
-            this.nodeValuesOffsets = data.nodeValuesOffsets;
-            this.childOffsets = data.childOffsets;
-            this.allChildren = data.allChildren;
-
-            this.treeData = {
-                nodeCount: data.nodeCount,
-                edgeCount: data.edgeCount,
-                maxDepth: data.maxDepth
-            };
-
-            if (this.workerResolve) {
-                this.workerResolve(data);
-            }
-        }
-
-        async decompressGzip(compressedData) {
-            if (typeof DecompressionStream !== 'undefined') {
-                const ds = new DecompressionStream('gzip');
-                const decompressedStream = new Response(compressedData).body.pipeThrough(ds);
-                const decompressedBuffer = await new Response(decompressedStream).arrayBuffer();
-                return decompressedBuffer;
-            }
-
-            if (typeof pako !== 'undefined') {
-                const decompressed = pako.inflate(new Uint8Array(compressedData));
-                return decompressed.buffer;
-            }
-
-            throw new Error('No decompression method available');
-        }
-
-        showLoading() {
-            this.container.innerHTML = `
-                <div class="tree-loading-container">
-                    <div class="loading-phases">
-                        <div class="loading-phase" id="phase-download">
-                            <div class="phase-header">
-                                <span class="phase-icon"><i class="fa fa-download"></i></span>
-                                <span class="phase-label">Download</span>
-                                <span class="phase-status" id="status-download"></span>
-                            </div>
-                            <div class="phase-progress-container">
-                                <div class="phase-progress-bar" id="bar-download"></div>
-                            </div>
-                        </div>
-                        <div class="loading-phase" id="phase-decompress">
-                            <div class="phase-header">
-                                <span class="phase-icon"><i class="fa fa-file-archive-o"></i></span>
-                                <span class="phase-label">Decompress</span>
-                                <span class="phase-status" id="status-decompress"></span>
-                            </div>
-                            <div class="phase-progress-container">
-                                <div class="phase-progress-bar" id="bar-decompress"></div>
-                            </div>
-                        </div>
-                        <div class="loading-phase" id="phase-parse">
-                            <div class="phase-header">
-                                <span class="phase-icon"><i class="fa fa-cogs"></i></span>
-                                <span class="phase-label">Parse Tree</span>
-                                <span class="phase-status" id="status-parse"></span>
-                            </div>
-                            <div class="phase-progress-container">
-                                <div class="phase-progress-bar" id="bar-parse"></div>
-                            </div>
-                        </div>
-                        <div class="loading-phase" id="phase-nodes">
-                            <div class="phase-header">
-                                <span class="phase-icon"><i class="fa fa-circle-o"></i></span>
-                                <span class="phase-label">Process Nodes</span>
-                                <span class="phase-status" id="status-nodes"></span>
-                            </div>
-                            <div class="phase-progress-container">
-                                <div class="phase-progress-bar" id="bar-nodes"></div>
-                            </div>
-                        </div>
-                        <div class="loading-phase" id="phase-render">
-                            <div class="phase-header">
-                                <span class="phase-icon"><i class="fa fa-paint-brush"></i></span>
-                                <span class="phase-label">Render</span>
-                                <span class="phase-status" id="status-render"></span>
-                            </div>
-                            <div class="phase-progress-container">
-                                <div class="phase-progress-bar" id="bar-render"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-
-        updatePhase(phase, progress, detail = '', complete = false) {
-            const phaseEl = document.getElementById(`phase-${phase}`);
-            const barEl = document.getElementById(`bar-${phase}`);
-            const statusEl = document.getElementById(`status-${phase}`);
-
-            if (phaseEl) {
-                phaseEl.classList.remove('pending', 'active', 'complete');
-                phaseEl.classList.add(complete ? 'complete' : (progress > 0 ? 'active' : 'pending'));
-            }
-            if (barEl) {
-                barEl.style.width = `${progress}%`;
-            }
-            if (statusEl) {
-                if (complete) {
-                    statusEl.innerHTML = '<i class="fa fa-check"></i>';
-                } else if (progress > 0) {
-                    statusEl.textContent = detail || `${Math.round(progress)}%`;
-                } else {
-                    statusEl.textContent = '';
-                }
-            }
-        }
-
-        async fetchWithProgress(url) {
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-            const contentLength = response.headers.get('content-length');
-            if (!contentLength || !response.body) {
-                return await response.arrayBuffer();
-            }
-
-            const total = parseInt(contentLength, 10);
-            let loaded = 0;
-
-            const reader = response.body.getReader();
-            const chunks = [];
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                chunks.push(value);
-                loaded += value.length;
-
-                const progress = (loaded / total) * 100;
-                const loadedKB = (loaded / 1024).toFixed(0);
-                const totalKB = (total / 1024).toFixed(0);
-                this.updatePhase('download', progress, `${loadedKB}/${totalKB} KB`);
-            }
-
-            const combined = new Uint8Array(loaded);
-            let position = 0;
-            for (const chunk of chunks) {
-                combined.set(chunk, position);
-                position += chunk.length;
-            }
-
-            return combined.buffer;
-        }
-
-        showError(message) {
-            this.container.innerHTML = `
-                <div style="display: flex; align-items: center; justify-content: center;
-                            height: 100%; color: #d32f2f; font-size: 14px;">
-                    <i class="fa fa-exclamation-triangle"></i>&nbsp; ${message}
-                </div>
-            `;
-        }
-
-        async buildGraph() {
-            this.graph = new graphology.DirectedGraph();
-
-            // Add only visible nodes
-            for (const nodeKey of this.visibleNodes) {
-                const nodeId = parseInt(nodeKey, 10);
-                const pos = this.nodePositions.get(nodeKey);
-                const flags = this.nodeFlags[nodeId];
-                const isMaximizing = (flags & 1) !== 0;
-                const depth = this.nodeDepths[nodeId];
-                const optimalBits = this.nodeOptimalBits[nodeId];
-                const isOptimal = (optimalBits & (1 << (this.depthLimit - 1))) !== 0;
-                const isBeyond = depth > this.depthLimit;
-                const hasChildren = this.hasChildren(nodeId);
-                const isExpanded = this.isExpanded(nodeId);
-
-                const originalColor = isMaximizing ? COLORS.maxNode : COLORS.minNode;
-                let color;
-                if (isBeyond) {
-                    color = COLORS.beyondDepth;
-                } else if (isOptimal) {
-                    color = COLORS.optimalNode;
-                } else {
-                    color = originalColor;
-                }
-
-                // Get value for label
-                let label = '';
-                if (!isBeyond) {
-                    const value = this.getNodeValue(nodeId, this.depthLimit);
-                    if (value !== null) {
-                        label = String(value);
-                    }
-                }
-
-                // Add expand indicator to label
-                if (hasChildren && !isExpanded) {
-                    const childCount = this.getChildren(nodeId).length;
-                    label = label ? `${label} [+${childCount}]` : `[+${childCount}]`;
-                }
-
-                // Get board state for this node
-                const board = this.getNodeBoard(nodeId);
-
-                this.graph.addNode(nodeKey, {
-                    x: pos.x,
-                    y: pos.y,
-                    size: NODE_SIZE * 4,  // Larger size for board visibility
-                    color: 'rgba(0,0,0,0)',  // Transparent - let board drawing be the only visual
-                    borderColor: color,  // Store color for board border
-                    originalColor,
-                    depth,
-                    isMaximizing,
-                    isTerminal: (flags & 2) !== 0,
-                    label,
-                    hasChildren,
-                    isExpanded,
-                    board  // Board state array for custom drawing
-                });
-            }
-
-            // Add edges between visible nodes
-            for (const nodeKey of this.visibleNodes) {
-                if (this.isExpanded(nodeKey)) {
-                    const children = this.getChildren(nodeKey);
-                    for (const childId of children) {
-                        const childKey = String(childId);
-                        if (this.visibleNodes.has(childKey)) {
-                            const targetDepth = this.nodeDepths[childId];
-                            const targetOptimalBits = this.nodeOptimalBits[childId];
-                            const isBeyond = targetDepth > this.depthLimit;
-                            const isOptimal = (targetOptimalBits & (1 << (this.depthLimit - 1))) !== 0;
-
-                            let edgeColor = COLORS.edge;
-                            let edgeSize = 1;
-                            if (isBeyond) {
-                                edgeColor = COLORS.beyondEdge;
-                                edgeSize = 0.5;
-                            } else if (isOptimal) {
-                                edgeColor = COLORS.optimalEdge;
-                                edgeSize = 2;
-                            }
-
-                            this.graph.addEdge(nodeKey, childKey, {
-                                size: edgeSize,
-                                color: edgeColor
-                            });
-                        }
-                    }
-                }
-            }
-        }
-
-        updateGraph() {
-            // Recompute positions and rebuild graph
-            this.computeLayout();
-
-            // Clear and rebuild
-            this.graph.clear();
-
-            // Re-add nodes and edges
-            for (const nodeKey of this.visibleNodes) {
-                const nodeId = parseInt(nodeKey, 10);
-                const pos = this.nodePositions.get(nodeKey);
-                const flags = this.nodeFlags[nodeId];
-                const isMaximizing = (flags & 1) !== 0;
-                const depth = this.nodeDepths[nodeId];
-                const optimalBits = this.nodeOptimalBits[nodeId];
-                const isOptimal = (optimalBits & (1 << (this.depthLimit - 1))) !== 0;
-                const isBeyond = depth > this.depthLimit;
-                const hasChildren = this.hasChildren(nodeId);
-                const isExpanded = this.isExpanded(nodeId);
-
-                const originalColor = isMaximizing ? COLORS.maxNode : COLORS.minNode;
-                let color;
-                if (nodeKey === this.selectedNodeId) {
-                    color = COLORS.selectedNode;
-                } else if (isBeyond) {
-                    color = COLORS.beyondDepth;
-                } else if (isOptimal) {
-                    color = COLORS.optimalNode;
-                } else {
-                    color = originalColor;
-                }
-
-                let label = '';
-                if (!isBeyond) {
-                    const value = this.getNodeValue(nodeId, this.depthLimit);
-                    if (value !== null) {
-                        label = String(value);
-                    }
-                }
-
-                if (hasChildren && !isExpanded) {
-                    const childCount = this.getChildren(nodeId).length;
-                    label = label ? `${label} [+${childCount}]` : `[+${childCount}]`;
-                }
-
-                // Get board state for this node
-                const board = this.getNodeBoard(nodeId);
-
-                this.graph.addNode(nodeKey, {
-                    x: pos.x,
-                    y: pos.y,
-                    size: NODE_SIZE * 4,  // Larger size for board visibility
-                    color: 'rgba(0,0,0,0)',  // Transparent - let board drawing be the only visual
-                    borderColor: color,  // Store color for board border
-                    originalColor,
-                    depth,
-                    isMaximizing,
-                    isTerminal: (flags & 2) !== 0,
-                    label,
-                    hasChildren,
-                    isExpanded,
-                    board  // Board state array for custom drawing
-                });
-            }
-
-            // Add edges
-            for (const nodeKey of this.visibleNodes) {
-                if (this.isExpanded(nodeKey)) {
-                    const children = this.getChildren(nodeKey);
-                    for (const childId of children) {
-                        const childKey = String(childId);
-                        if (this.visibleNodes.has(childKey)) {
-                            const targetDepth = this.nodeDepths[childId];
-                            const targetOptimalBits = this.nodeOptimalBits[childId];
-                            const isBeyond = targetDepth > this.depthLimit;
-                            const isOptimal = (targetOptimalBits & (1 << (this.depthLimit - 1))) !== 0;
-
-                            let edgeColor = COLORS.edge;
-                            let edgeSize = 1;
-                            if (isBeyond) {
-                                edgeColor = COLORS.beyondEdge;
-                            } else if (isOptimal) {
-                                edgeColor = COLORS.optimalEdge;
-                                edgeSize = 2;
-                            }
-
-                            this.graph.addEdge(nodeKey, childKey, {
-                                size: edgeSize,
-                                color: edgeColor
-                            });
-                        }
-                    }
-                }
-            }
-
-            this.renderer.refresh();
-            this.zoomToFit();
-        }
-
-        render() {
-            this.container.innerHTML = '';
-
-            if (this.renderer) {
-                this.renderer.kill();
-            }
-
-            // Custom function to draw board state on each node
-            const self = this;
-            const drawBoardOnNode = (context, data, settings) => {
-                // Always draw a board grid, even if board data is missing
-                const board = data.board || [null, null, null, null, null, null, null, null, null];
-
-                // Enforce minimum size so boards are always visible
-                const MIN_BOARD_SIZE = 30;
-                const size = Math.max(data.size * 2, MIN_BOARD_SIZE);  // Board size relative to node
-                const x = data.x - size / 2;
-                const y = data.y - size / 2;
-                const cellSize = size / 3;
-
-                // Draw white background
-                context.fillStyle = EAIColor('surface');
-                context.fillRect(x, y, size, size);
-
-                // Draw grid lines
-                context.strokeStyle = EAIColor('ink-soft');
-                context.lineWidth = Math.max(0.5, size / 32);
-                context.beginPath();
-                // Vertical lines
-                context.moveTo(x + cellSize, y);
-                context.lineTo(x + cellSize, y + size);
-                context.moveTo(x + cellSize * 2, y);
-                context.lineTo(x + cellSize * 2, y + size);
-                // Horizontal lines
-                context.moveTo(x, y + cellSize);
-                context.lineTo(x + size, y + cellSize);
-                context.moveTo(x, y + cellSize * 2);
-                context.lineTo(x + size, y + cellSize * 2);
-                context.stroke();
-
-                // Draw X's and O's
-                const padding = cellSize * 0.2;
-                const lineWidth = Math.max(1, size / 16);
-
-                for (let i = 0; i < 9; i++) {
-                    const row = Math.floor(i / 3);
-                    const col = i % 3;
-                    const cx = x + col * cellSize;
-                    const cy = y + row * cellSize;
-
-                    if (board[i] === 'X') {
-                        context.strokeStyle = COLORS.maxNode;
-                        context.lineWidth = lineWidth;
-                        context.lineCap = 'round';
-                        context.beginPath();
-                        context.moveTo(cx + padding, cy + padding);
-                        context.lineTo(cx + cellSize - padding, cy + cellSize - padding);
-                        context.moveTo(cx + cellSize - padding, cy + padding);
-                        context.lineTo(cx + padding, cy + cellSize - padding);
-                        context.stroke();
-                    } else if (board[i] === 'O') {
-                        context.strokeStyle = COLORS.minNode;
-                        context.lineWidth = lineWidth;
-                        context.beginPath();
-                        context.arc(cx + cellSize / 2, cy + cellSize / 2, cellSize / 2 - padding, 0, Math.PI * 2);
-                        context.stroke();
-                    }
-                }
-
-                // Draw border to indicate node state (use borderColor since color is transparent)
-                context.strokeStyle = data.borderColor || data.originalColor || '#333333';
-                context.lineWidth = Math.max(2, size / 12);
-                context.strokeRect(x, y, size, size);
-
-                // Draw label below
-                if (data.label) {
-                    context.fillStyle = EAIColor('ink');
-                    context.font = `bold ${Math.max(10, size / 4)}px Arial`;
-                    context.textAlign = 'center';
-                    context.textBaseline = 'top';
-                    context.fillText(data.label, data.x, y + size + 4);
-                }
-            };
-
-            this.renderer = new Sigma(this.graph, this.container, {
-                renderLabels: true,  // Enable label rendering
-                defaultEdgeType: 'line',
-                defaultDrawNodeLabel: drawBoardOnNode,
-                labelRenderedSizeThreshold: 0,  // Always render labels
-                minCameraRatio: 0.1,
-                maxCameraRatio: 5,
-                // Pass board and borderColor data through to label renderer
-                nodeReducer: (node, data) => {
-                    const board = this.graph.getNodeAttribute(node, 'board');
-                    const borderColor = this.graph.getNodeAttribute(node, 'borderColor');
-                    return { ...data, board, borderColor };
-                }
-            });
-
-            this.setupEventHandlers();
-            this.zoomToFit();
-            this.updateInfo();
-
-            // Select root
-            this.selectNode('0');
-        }
-
-        setupEventHandlers() {
-            // Single click: select node
-            this.renderer.on('clickNode', ({ node }) => {
-                this.selectNode(node);
-            });
-
-            // Double click: collapse (since single-click auto-expands)
-            this.renderer.on('doubleClickNode', ({ node }) => {
-                const nodeData = this.getNodeData(node);
-                if (nodeData && nodeData.hasChildren && this.isExpanded(node)) {
-                    this.collapseNode(node);
-                    this.updateVisibleNodes();
-                    this.computeLayout();
-                    this.updateGraph();
-                }
-            });
-
-            // Background click: deselect
-            this.renderer.on('clickStage', () => {
-                this.selectNode(null);
-            });
-        }
-
-        setDepthLimit(depth) {
-            this.depthLimit = depth;
-            this.updateGraph();
-            this.updateInfo();
-
-            if (this.selectedNodeId && this.onNodeSelect) {
-                const nodeData = this.getNodeData(this.selectedNodeId);
-                if (nodeData) {
-                    this.onNodeSelect(nodeData);
-                }
-            }
-        }
-
-        selectNode(nodeId) {
-            // Reset previous selection
-            if (this.selectedNodeId && this.graph.hasNode(this.selectedNodeId)) {
-                const id = parseInt(this.selectedNodeId, 10);
-                const optimalBits = this.nodeOptimalBits[id];
-                const isOptimal = (optimalBits & (1 << (this.depthLimit - 1))) !== 0;
-                const isBeyond = this.nodeDepths[id] > this.depthLimit;
-
-                let color;
-                if (isBeyond) {
-                    color = COLORS.beyondDepth;
-                } else if (isOptimal) {
-                    color = COLORS.optimalNode;
-                } else {
-                    color = this.graph.getNodeAttribute(this.selectedNodeId, 'originalColor');
-                }
-                this.graph.setNodeAttribute(this.selectedNodeId, 'color', color);
-            }
-
-            this.selectedNodeId = nodeId;
-
-            if (nodeId && this.graph.hasNode(nodeId)) {
-                this.graph.setNodeAttribute(nodeId, 'color', COLORS.selectedNode);
-
-                // Auto-expand if node has children and isn't already expanded
-                const nodeData = this.getNodeData(nodeId);
-                if (nodeData && nodeData.hasChildren && !this.isExpanded(nodeId)) {
-                    this.expandedNodes.add(String(nodeId));
-                    this.updateVisibleNodes();
-                    this.computeLayout();
-                    this.updateGraph();
-                }
-
-                if (this.onNodeSelect) {
-                    this.onNodeSelect(nodeData);
-                }
-            } else if (this.onNodeSelect) {
-                this.onNodeSelect(null);
-            }
-
-            this.renderer?.refresh();
-        }
-
-        zoomToFit() {
-            if (!this.renderer) return;
-            const camera = this.renderer.getCamera();
-            camera.animatedReset({ duration: 300 });
-        }
-
-        zoomToNode(nodeId, animate = true) {
-            if (!this.renderer || !this.graph.hasNode(nodeId)) return;
-
-            const camera = this.renderer.getCamera();
-            // Use getNodeDisplayData for camera-space coordinates (not raw graph coords)
-            const nodeDisplayData = this.renderer.getNodeDisplayData(nodeId);
-
-            if (!nodeDisplayData) return;
-
-            if (animate) {
-                camera.animate(
-                    { x: nodeDisplayData.x, y: nodeDisplayData.y, ratio: 0.5 },
-                    { duration: 300 }
-                );
-            } else {
-                camera.setState({ x: nodeDisplayData.x, y: nodeDisplayData.y, ratio: 0.5 });
-            }
-        }
-
-        updateInfo() {
-            const depthEl = document.getElementById('tree-depth');
-            const nodesEl = document.getElementById('tree-nodes');
-            const timeEl = document.getElementById('metric-time');
-
-            if (this.treeData) {
-                if (depthEl) depthEl.textContent = `depth ${this.treeData.maxDepth}`;
-                if (nodesEl) nodesEl.textContent = `${this.visibleNodes.size} visible / ${this.treeData.nodeCount.toLocaleString()} total`;
-                if (timeEl) timeEl.textContent = 'Collapsible';
-            }
-        }
-
-        // Expand all nodes up to a certain depth
-        expandToDepth(maxDepth) {
-            const queue = [0];
-            while (queue.length > 0) {
-                const nodeId = queue.shift();
-                const depth = this.nodeDepths[nodeId];
-
-                if (depth < maxDepth && this.hasChildren(nodeId)) {
-                    this.expandedNodes.add(String(nodeId));
-                    const children = this.getChildren(nodeId);
-                    for (const childId of children) {
-                        queue.push(childId);
-                    }
-                }
-            }
-            this.updateVisibleNodes();
-            this.computeLayout();
-            this.updateGraph();
-        }
-
-        // Collapse all except root
-        collapseAll() {
-            this.expandedNodes.clear();
-            this.expandedNodes.add('0');
-            this.updateVisibleNodes();
-            this.computeLayout();
-            this.updateGraph();
-        }
-    }
-
-    // ============================================
-    // UI Controller
-    // ============================================
-
-    class UIController {
-        constructor() {
-            this.gameType = 'tictactoe';
-            this.initBoardPreview();
-        }
-
-        initBoardPreview() {
-            const previewGrid = document.getElementById('preview-grid');
-            if (!previewGrid) return;
-
-            previewGrid.innerHTML = '';
-            for (let i = 0; i < 9; i++) {
-                const cell = document.createElement('div');
-                cell.className = 'preview-cell';
-                cell.dataset.index = i;
-                previewGrid.appendChild(cell);
-            }
-        }
-
-        renderBoardPreview(board, lastMove = null, childMoves = [], currentPlayer = 'X', onMoveClick = null) {
-            const previewContainer = document.getElementById('selected-board-preview');
-            const previewGrid = document.getElementById('preview-grid');
-
-            if (!previewContainer || !previewGrid) return;
-
-            if (!board) {
-                previewContainer.style.display = 'none';
-                return;
-            }
-
-            previewContainer.style.display = 'block';
-            const cells = previewGrid.querySelectorAll('.preview-cell');
-
-            cells.forEach((cell, i) => {
-                cell.textContent = board[i] || '';
-                cell.className = 'preview-cell';
-
-                if (board[i]) {
-                    cell.classList.add(board[i] === 'X' ? 'x-cell' : 'o-cell');
-                }
-                if (lastMove === i) {
-                    cell.classList.add('last-move');
-                }
-
-                const childMove = childMoves.find(cm => cm.move === i);
-                if (childMove && !board[i]) {
-                    cell.classList.add('available-move');
-                    cell.classList.add(currentPlayer === 'X' ? 'ghost-x' : 'ghost-o');
-                    cell.dataset.childId = childMove.childId;
-
-                    cell.style.cursor = 'pointer';
-                    cell.onclick = () => {
-                        if (onMoveClick) {
-                            onMoveClick(childMove.childId);
-                        }
-                    };
-                } else {
-                    cell.style.cursor = 'default';
-                    cell.onclick = null;
-                    delete cell.dataset.childId;
-                }
-            });
-        }
-
-        updateNodeDetails(node, depthLimit = null, childMoves = [], onMoveClick = null, value = null, isOptimal = false) {
-            const detailsDiv = document.getElementById('node-details');
-            const noNodeDiv = document.getElementById('no-node-selected');
-
-            if (!node) {
-                if (detailsDiv) detailsDiv.style.display = 'none';
-                if (noNodeDiv) noNodeDiv.style.display = 'block';
-                this.renderBoardPreview(null);
-                return;
-            }
-
-            this.renderBoardPreview(node.board, node.move, childMoves, node.currentPlayer, onMoveClick);
-
-            if (detailsDiv) detailsDiv.style.display = 'block';
-            if (noNodeDiv) noNodeDiv.style.display = 'none';
-
-            const playerEl = document.getElementById('detail-player');
-            if (playerEl) {
-                playerEl.textContent = node.isMaximizing ? 'X (MAX)' : 'O (MIN)';
-                playerEl.className = 'node-detail-value ' + (node.isMaximizing ? 'max-text' : 'min-text');
-            }
-
-            const depthEl = document.getElementById('detail-depth');
-            if (depthEl) depthEl.textContent = node.depth;
-
-            const valueEl = document.getElementById('detail-value');
-            if (valueEl) {
-                if (value !== undefined && value !== null) {
-                    valueEl.textContent = value;
-                    valueEl.className = 'node-detail-value';
-                    if (value > 0) valueEl.classList.add('positive-value');
-                    else if (value < 0) valueEl.classList.add('negative-value');
-                } else {
-                    valueEl.textContent = 'N/A';
-                    valueEl.className = 'node-detail-value';
-                }
-            }
-
-            const alphaRows = document.querySelectorAll('.alpha-beta-row');
-            alphaRows.forEach(row => row.style.display = 'none');
-
-            const statusEl = document.getElementById('detail-status');
-            if (statusEl) {
-                let status = node.isTerminal ? 'Terminal' : 'Internal';
-                if (node.hasChildren) {
-                    status += node.isExpanded ? ' (Expanded)' : ` (${node.childCount} children)`;
-                }
-                if (isOptimal) status += ' - Optimal';
-                statusEl.textContent = status;
-                statusEl.className = 'node-detail-value';
-                if (isOptimal) statusEl.classList.add('optimal-text');
-            }
-
-            const moveRow = document.getElementById('detail-move-row');
-            const moveEl = document.getElementById('detail-move');
-            if (node.move !== null && node.move !== undefined) {
-                if (moveRow) moveRow.style.display = 'flex';
-                if (moveEl) moveEl.textContent = `Position ${node.move}`;
-            } else {
-                if (moveRow) moveRow.style.display = 'none';
-            }
-        }
-
-        updateMetrics(metrics) {
-            const evalEl = document.getElementById('metric-evaluated');
-            const expandedEl = document.getElementById('metric-expanded');
-
-            if (evalEl) evalEl.textContent = metrics?.nodesEvaluated?.toLocaleString() || '-';
-            if (expandedEl) expandedEl.textContent = metrics?.nodesExpanded?.toLocaleString() || '-';
-        }
-
-        switchGame(game) {
-            this.gameType = game;
-
-            document.querySelectorAll('.game-selector .btn').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.game === game);
-            });
-
-            document.getElementById('tictactoe-container').style.display = game === 'tictactoe' ? 'block' : 'none';
-            document.getElementById('nim-container').style.display = game === 'nim' ? 'block' : 'none';
-            document.getElementById('position-control').style.display = game === 'tictactoe' ? 'block' : 'none';
-        }
-    }
-
-    // ============================================
-    // Main Application
-    // ============================================
-
-    class MinimaxApp {
-        constructor() {
-            this.ui = new UIController();
-            this.treeViz = new CollapsibleTreeVisualizer('game-tree-container');
-
-            this.gameType = 'tictactoe';
-            this.currentDepth = 2;
-            this.currentPosition = 'mid';
-
-            this.initEventListeners();
-            this.loadPosition(this.currentPosition);
-        }
-
-        initEventListeners() {
-            // Game switching
-            document.querySelectorAll('.game-selector .btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    if (btn.dataset.game === 'tictactoe') {
-                        this.switchGame(btn.dataset.game);
-                    } else {
-                        alert('Pre-generated trees are only available for Tic-Tac-Toe');
-                    }
-                });
-            });
-
-            // Reset button
-            document.getElementById('btn-reset')?.addEventListener('click', () => {
-                this.treeViz.collapseAll();
-            });
-
-            // Depth controls
-            const depthValue = document.getElementById('depth-value');
-            const depthMinus = document.getElementById('depth-minus');
-            const depthPlus = document.getElementById('depth-plus');
-
-            if (depthMinus) {
-                depthMinus.addEventListener('click', () => {
-                    if (this.currentDepth > 1) {
-                        this.currentDepth--;
-                        if (depthValue) depthValue.textContent = this.currentDepth;
-                        this.treeViz.setDepthLimit(this.currentDepth);
-                    }
-                });
-            }
-
-            if (depthPlus) {
-                depthPlus.addEventListener('click', () => {
-                    const maxDepth = this.treeViz.treeData?.maxDepth || 9;
-                    if (this.currentDepth < maxDepth) {
-                        this.currentDepth++;
-                        if (depthValue) depthValue.textContent = this.currentDepth;
-                        this.treeViz.setDepthLimit(this.currentDepth);
-                    }
-                });
-            }
-
-            // Position preset
-            const positionPreset = document.getElementById('position-preset');
-            if (positionPreset) {
-                positionPreset.innerHTML = `
-                    <option value="empty">Empty Board (550K nodes)</option>
-                    <option value="early">Early Game (7K nodes)</option>
-                    <option value="mid" selected>Mid Game (150 nodes)</option>
-                    <option value="near-win">Near Win (157 nodes)</option>
-                    <option value="forced">Forced Mate (126 nodes)</option>
-                    <option value="late">Late Game (16 nodes)</option>
-                `;
-
-                positionPreset.addEventListener('change', () => {
-                    this.loadPosition(positionPreset.value);
-                });
-            }
-
-            // Node selection callback
-            this.treeViz.onNodeSelect = (node) => {
-                if (!node) {
-                    this.ui.updateNodeDetails(null);
-                    return;
-                }
-
-                // Get all child moves for board preview (even if node is collapsed)
-                const childMoves = [];
-                const children = this.treeViz.getChildren(node.id);
-                for (const childId of children) {
-                    const move = this.treeViz.nodeMoves[childId];
-                    if (move !== 255) {
-                        childMoves.push({ move, childId });
-                    }
-                }
-
-                const onMoveClick = (childId) => {
-                    const childKey = String(childId);
-                    const parentKey = String(node.id);
-
-                    // Ensure parent is expanded (don't toggle, explicitly expand)
-                    if (!this.treeViz.isExpanded(parentKey)) {
-                        this.treeViz.expandedNodes.add(parentKey);
-                        this.treeViz.updateVisibleNodes();
-                        this.treeViz.computeLayout();
-                        this.treeViz.updateGraph();
-                    }
-
-                    // Now child should be in the graph - select it
-                    if (this.treeViz.graph.hasNode(childKey)) {
-                        this.treeViz.selectNode(childKey);
-                        // Zoom after a brief delay to let graph updates settle
-                        // (selectNode may trigger auto-expand which rebuilds the graph)
-                        requestAnimationFrame(() => {
-                            if (this.treeViz.graph.hasNode(childKey)) {
-                                this.treeViz.zoomToNode(childKey);
-                            }
-                        });
-                    }
-                };
-
-                const value = this.treeViz.getNodeValue(node.id, this.currentDepth);
-                const isOptimal = node.optimalBits ? (node.optimalBits & (1 << (this.currentDepth - 1))) !== 0 : false;
-
-                this.ui.updateNodeDetails(node, this.currentDepth, childMoves, onMoveClick, value, isOptimal);
-            };
-
-            // Zoom controls
-            document.getElementById('btn-zoom-fit')?.addEventListener('click', () => {
-                this.treeViz.zoomToFit();
-            });
-        }
-
-        switchGame(game) {
-            this.gameType = game;
-            this.ui.switchGame(game);
-        }
-
-        async loadPosition(position) {
-            this.currentPosition = position;
-
-            this.currentDepth = 2;
-            const depthValue = document.getElementById('depth-value');
-            if (depthValue) depthValue.textContent = this.currentDepth;
-
-            const treeData = await this.treeViz.loadTree(position);
-
-            if (treeData) {
-                this.treeViz.setDepthLimit(this.currentDepth);
-
-                this.ui.updateMetrics({
-                    nodesEvaluated: treeData.nodeCount,
-                    nodesExpanded: this.treeViz.visibleNodes.size
-                });
-            }
-        }
-    }
-
-    // ============================================
-    // Initialize on DOM ready
-    // ============================================
-
-    document.addEventListener('DOMContentLoaded', () => {
-        window.minimaxApp = new MinimaxApp();
+import { defineViz, fitCanvas } from './lib/viz-runtime.js';
+import { GAMES, POSITIONS, PILES, ORDERS, NIM_ORDERS, MAX_PILE, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, DROP_PARAMS,
+         migrateState, normalizeState, derive, bestChildPath, stateAt } from './minimax-model.js';
+
+const col = (name, a) => window.EAIColor(name, a);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mono = px => `${px}px ${getComputedStyle(document.body).getPropertyValue('--viz-mono-font') || 'monospace'}`;
+const sans = (px, bold) => `${bold ? 'bold ' : ''}${px}px ${getComputedStyle(document.body).fontFamily}`;
+const sideCol = (max, a) => col(max ? 'blue' : 'red', a);
+
+/** A value as a label: exact, or the bound alpha-beta proved. */
+function fmtValue(n) {
+    if (n.pruned) return 'pruned';
+    if (n.limit) return `h = ${n.value}`;
+    return n.bound === 'upper' ? '≤ ' + n.hi : n.bound === 'lower' ? '≥ ' + n.lo : n.bound === 'range' ? `${n.lo}…${n.hi}` : String(n.value);
+}
+const fmtAB = v => (v === -Infinity ? '−∞' : v === Infinity ? '+∞' : v === null ? '–' : String(v));
+const sideName = (s, max) => (s.game === 'nim' ? (max ? 'MAX (player 1)' : 'MIN (player 2)') : max ? 'MAX (X)' : 'MIN (O)');
+function moveName(s, m) {
+    if (m === null || m === undefined) return '–';
+    if (s.game === 'nim') { const [i, k] = m.split('-').map(Number); return `take ${k} from pile ${i + 1}`; }
+    const i = +m; return ['top', 'middle', 'bottom'][Math.floor(i / 3)] + ' ' + ['left', 'centre', 'right'][i % 3];
+}
+
+// ---- state changes ----
+
+const without = (open, path) => open.filter(p => p !== path && !p.startsWith(path ? path + '.' : ''));   // drop a node and its descendants
+const ancestors = path => { const parts = path ? path.split('.') : []; return parts.map((_, i) => parts.slice(0, i).join('.')); };
+/** Select a node: its ancestors open; open it too if asked and it has children to show. */
+function select(viz, path, openIt) {
+    viz.set(s => {
+        const open = new Set([...s.open, ...ancestors(path)]);
+        if (openIt) open.add(path);
+        return { sel: path, open: [...open] };
     });
+}
+function toggle(viz, n) {
+    viz.set(s => (s.open.includes(n.path) ? { open: without(s.open, n.path), sel: n.path } : { open: [...s.open, n.path], sel: n.path }));
+}
+const expandable = n => !n.pruned && !n.terminal && !n.limit && n.moves > 0;
+/** Open the best line from the selected node (or the root) down to the depth limit or the end of the game. */
+function followBest(viz) {
+    for (let guard = 0; guard < 50; guard++) {
+        const d = viz.derived(), from = d.selected || d.root;
+        let n = from;
+        while (n && n.children && n.best >= 0 && viz.state.open.includes(n.path)) n = n.children[n.best];
+        if (!n || !expandable(n)) { viz.set({ sel: (n || from).path }); return; }
+        const next = bestChildPath(d.cfg, n);
+        viz.set(s => ({ open: [...new Set([...s.open, n.path])], sel: next ?? n.path }));
+    }
+}
+function searchFrom(viz, path) {
+    const d = viz.derived(), st = stateAt(d.cfg, path);
+    if (viz.state.game === 'nim') viz.set({ piles: st, open: [''], sel: '' });
+    else viz.set({ position: 'custom', board: st, open: [''], sel: '' });
+}
 
-})();
+// ---- the tree ----
+
+const NODE = 46, GAP = 12, ROW = 92, GUTTER = 64, TOP = 26;
+const tree = { boxes: [], k: 1, shown: undefined };   // shown: the selection last scrolled into view
+
+/** Layout of the visible nodes: each leaf takes a slot; a parent sits over its children. */
+function layout(root) {
+    const boxes = [];
+    let slot = 0, maxPly = 0;
+    (function place(n, parent) {
+        const kids = n.children || [];
+        const box = { n, parent, x: 0, y: TOP + n.ply * ROW };
+        maxPly = Math.max(maxPly, n.ply);
+        boxes.push(box);
+        if (!kids.length) { box.x = GUTTER + slot * (NODE + GAP) + NODE / 2; slot++; return box; }
+        const placed = kids.map(c => place(c, box));
+        box.x = (placed[0].x + placed[placed.length - 1].x) / 2;
+        return box;
+    })(root, null);
+    return { boxes, width: GUTTER + slot * (NODE + GAP) + GAP, height: TOP + maxPly * ROW + NODE + 44, maxPly };
+}
+
+function drawBoard(ctx, state, x, y, size, lastMove) {
+    const c = size / 3;
+    if (lastMove !== null && lastMove !== undefined && !lastMove.includes('-')) {
+        const i = +lastMove; ctx.fillStyle = col('gold', 0.35); ctx.fillRect(x + (i % 3) * c, y + Math.floor(i / 3) * c, c, c);
+    }
+    ctx.strokeStyle = col('grid'); ctx.lineWidth = 1;
+    for (let i = 1; i < 3; i++) {
+        ctx.beginPath(); ctx.moveTo(x + i * c, y + 2); ctx.lineTo(x + i * c, y + size - 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + 2, y + i * c); ctx.lineTo(x + size - 2, y + i * c); ctx.stroke();
+    }
+    ctx.lineWidth = Math.max(1.5, c / 7);
+    [...state].forEach((v, i) => {
+        const cx = x + (i % 3 + 0.5) * c, cy = y + (Math.floor(i / 3) + 0.5) * c, r = c * 0.3;
+        if (v === 'X') { ctx.strokeStyle = col('blue'); ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r); ctx.stroke(); }
+        else if (v === 'O') { ctx.strokeStyle = col('red'); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.stroke(); }
+    });
+}
+
+function drawPiles(ctx, state, x, y, size, lastMove) {
+    const piles = state.split(',').map(Number), h = size / Math.max(3, piles.length), taken = lastMove && lastMove.includes('-') ? lastMove.split('-').map(Number) : null;
+    const w = (size - 4) / MAX_PILE;
+    piles.forEach((n, i) => {
+        const yy = y + i * h + h * 0.2;
+        for (let k = 0; k < n; k++) { ctx.fillStyle = col('ink-soft'); ctx.fillRect(x + 2 + k * w, yy, Math.max(1, w - 1.2), h * 0.6); }
+        if (taken && taken[0] === i) for (let k = n; k < n + taken[1]; k++) { ctx.strokeStyle = col('gold-strong'); ctx.lineWidth = 1; ctx.strokeRect(x + 2.5 + k * w, yy + 0.5, Math.max(1, w - 2.2), h * 0.6 - 1); }
+    });
+}
+
+function renderTree(el, s, d, viz) {
+    const wrap = el.querySelector('.mm-canvas-wrap'), canvas = el.querySelector('canvas'), msg = el.querySelector('.mm-empty');
+    msg.hidden = !d.tooBig;
+    canvas.hidden = d.tooBig;
+    el.querySelector('.mm-readout').textContent = readout(s, d, viz.ui.hover);
+    if (d.tooBig) return;
+    const L = layout(d.root), avail = wrap.clientWidth || 600;
+    const k = Math.min(1.5, Math.max(1, avail / L.width));
+    canvas.style.width = Math.max(avail, L.width * k) + 'px';
+    canvas.style.height = L.height * k + 'px';
+    const { ctx, width: W, height: H } = fitCanvas(canvas);
+    const ox = (W - L.width * k) / 2;
+    Object.assign(tree, { boxes: L.boxes, k, ox });
+    ctx.clearRect(0, 0, W, H); ctx.fillStyle = col('canvas'); ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(ox, 0); ctx.scale(k, k);
+
+    // rows: whose move, and the depth limit
+    const rootMax = d.root.max;
+    for (let p = 0; p <= L.maxPly; p++) {
+        const y = TOP + p * ROW + NODE / 2, max = p % 2 === 0 ? rootMax : !rootMax;
+        ctx.fillStyle = sideCol(max); ctx.font = sans(11, true); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(max ? 'MAX' : 'MIN', 6 - ox / k, y - 7);
+        ctx.fillStyle = col('muted'); ctx.font = sans(10); ctx.fillText('ply ' + p, 6 - ox / k, y + 8);
+    }
+    if (s.depth <= L.maxPly) {
+        const y = TOP + s.depth * ROW - 14;
+        ctx.setLineDash([6, 4]); ctx.strokeStyle = col('gold-strong'); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(-ox / k, y); ctx.lineTo(W / k, y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = col('gold-text'); ctx.font = sans(10, true); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+        ctx.fillText('depth limit', 6 - ox / k, y - 2);
+    }
+
+    // edges first
+    for (const b of L.boxes) {
+        if (!b.parent) continue;
+        const best = d.onLine.has(b.n.path), pr = b.n.pruned;
+        ctx.strokeStyle = best ? col('green') : pr ? col('grid') : col('axis');
+        ctx.lineWidth = best ? 3 : 1.2;
+        if (pr) ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(b.parent.x, b.parent.y + NODE + 15); ctx.lineTo(b.x, b.y - 2); ctx.stroke();
+        ctx.setLineDash([]);
+    }
+    // where alpha-beta cut: a mark across the first pruned edge
+    for (const b of L.boxes) {
+        const n = b.n; if (!n.cut || !n.children) continue;
+        const first = L.boxes.find(c => c.parent === b && c.n.pruned); if (!first) continue;
+        const mx = (b.x + first.x) / 2, my = (b.y + NODE + 15 + first.y) / 2;
+        ctx.strokeStyle = col('red'); ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(mx - 7, my - 7); ctx.lineTo(mx + 7, my + 7); ctx.stroke();
+        ctx.fillStyle = col('red'); ctx.font = sans(10, true); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(n.cut === 'beta' ? 'β cut' : 'α cut', mx + 9, my);
+    }
+    // nodes
+    for (const b of L.boxes) {
+        const n = b.n, x = b.x - NODE / 2, y = b.y, sel = s.sel === n.path, hov = viz.ui.hover === n.path, best = d.onLine.has(n.path);
+        ctx.globalAlpha = n.pruned ? 0.45 : 1;
+        if (sel) { ctx.fillStyle = col('gold', 0.35); ctx.fillRect(x - 5, y - 5, NODE + 10, NODE + 10); }
+        ctx.fillStyle = col('surface'); ctx.fillRect(x, y, NODE, NODE);
+        ctx.strokeStyle = sel ? col('gold-strong') : best ? col('green') : n.pruned ? col('grid') : sideCol(n.max);
+        ctx.lineWidth = sel || best ? 3 : hov ? 2.5 : 1.8;
+        if (n.pruned) ctx.setLineDash([3, 3]);
+        ctx.strokeRect(x, y, NODE, NODE); ctx.setLineDash([]);
+        (s.game === 'nim' ? drawPiles : drawBoard)(ctx, n.state, x + 3, y + 3, NODE - 6, n.move);
+        // the value under the box
+        ctx.font = mono(11); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillStyle = n.pruned ? col('muted') : n.limit ? col('gold-text') : n.value > 0 ? col('blue') : n.value < 0 ? col('red') : col('ink');
+        ctx.fillText(fmtValue(n), b.x, y + NODE + 3);
+        if (expandable(n)) {
+            const open = d.open.has(n.path) && n.children;
+            ctx.font = sans(10); ctx.fillStyle = col('muted');
+            ctx.fillText(open ? '▾' : `+${n.moves}`, b.x, y + NODE + 16);
+        }
+        ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    // a new selection scrolls into view (the tree can be wider than its panel)
+    if (tree.shown !== s.sel) {
+        tree.shown = s.sel;
+        const b = L.boxes.find(x => x.n.path === s.sel);
+        if (b) {
+            const x = ox + b.x * k, y = (b.y + NODE / 2) * k;
+            if (x < wrap.scrollLeft + 40 || x > wrap.scrollLeft + wrap.clientWidth - 40) wrap.scrollLeft = x - wrap.clientWidth / 2;
+            if (y < wrap.scrollTop + 40 || y > wrap.scrollTop + wrap.clientHeight - 40) wrap.scrollTop = y - wrap.clientHeight / 2;
+        }
+    }
+}
+
+function readout(s, d, hover) {
+    if (d.tooBig) return '';
+    const n = (hover !== null && d.index.get(hover)) || d.selected;
+    if (!n) return `The root is worth ${d.root.value}. Tap a node to open it.`;
+    const who = sideName(s, n.max);
+    if (n.pruned) return `${moveName(s, n.move)}: pruned. Alpha-beta never searched it; the move before it already settled its parent.`;
+    if (n.terminal) return `${n.path ? moveName(s, n.move) + ': ' : ''}game over, worth ${n.value}.`;
+    if (n.limit) return `${moveName(s, n.move)}: at the depth limit, so the heuristic scores it ${n.value}.`;
+    const best = n.best >= 0 ? (n.children ? moveName(s, n.children[n.best].move) : 'its best child') : '–';
+    return `${n.path ? moveName(s, n.move) + '. ' : 'The root. '}${who} to move, worth ${fmtValue(n)}; best move: ${best}.`;
+}
+
+function bindTree(viz) {
+    const fig = document.querySelector('#mm-tree'), canvas = fig.querySelector('canvas');
+    const hit = e => {
+        const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left - tree.ox) / tree.k, y = (e.clientY - r.top) / tree.k;
+        return tree.boxes.find(b => x >= b.x - NODE / 2 - 4 && x <= b.x + NODE / 2 + 4 && y >= b.y - 4 && y <= b.y + NODE + 28);
+    };
+    canvas.addEventListener('pointermove', e => {
+        const b = hit(e), p = b ? b.n.path : null;
+        canvas.style.cursor = b ? 'pointer' : 'default';
+        if (p !== viz.ui.hover) viz.setUI({ hover: p });
+    });
+    canvas.addEventListener('pointerleave', () => { if (viz.ui.hover !== null) viz.setUI({ hover: null }); });
+    canvas.addEventListener('click', e => {
+        const b = hit(e); if (!b) return;
+        const n = b.n;
+        if (viz.state.sel === n.path || !expandable(n)) { if (expandable(n)) toggle(viz, n); else viz.set({ sel: n.path }); }
+        else select(viz, n.path, true);
+    });
+}
+
+// ---- the other views ----
+
+function renderBadge(el, s, d) {
+    if (d.tooBig) { el.textContent = 'Too large to search'; return; }
+    el.textContent = s.alphabeta ? `Alpha-beta: ${d.run.nodes.toLocaleString()} nodes` : `Minimax: ${d.run.nodes.toLocaleString()} nodes`;
+}
+
+function renderActions(el, s, d, viz) {
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.insertAdjacentHTML('afterbegin', '<div class="mm-actions">'
+            + '<span class="vc vc-select mm-piles"><label for="mm-piles">Piles</label><select id="mm-piles" class="form-control input-sm"></select></span>'
+            + '<button type="button" class="btn btn-sm btn-success" data-act="best" title="Open the best line from the selected node"><i class="fa fa-level-down"></i> Follow the best line</button>'
+            + '<button type="button" class="btn btn-sm btn-default" data-act="from" title="Make the selected node’s position the root"><i class="fa fa-crosshairs"></i> Search from here</button>'
+            + '<button type="button" class="btn btn-sm btn-default" data-act="collapse" title="Close every node but the root"><i class="fa fa-compress"></i> Collapse</button>'
+            + '<button type="button" class="btn btn-sm btn-default" data-act="shuffle" title="A different random order"><i class="fa fa-random"></i> Reshuffle</button>'
+            + '</div>');
+        const sel = el.querySelector('#mm-piles');
+        sel.addEventListener('change', () => viz.set({ piles: sel.value.split(',').map(Number), open: [''], sel: '' }));
+        el.addEventListener('click', e => {
+            const b = e.target.closest('[data-act]'); if (!b) return;
+            const a = b.dataset.act;
+            if (a === 'best') followBest(viz);
+            else if (a === 'from') searchFrom(viz, viz.state.sel || '');
+            else if (a === 'collapse') viz.set({ open: [''], sel: '' });
+            else if (a === 'shuffle') viz.set(st => ({ orderSeed: st.orderSeed + 1 }));
+        });
+    }
+    const $ = q => el.querySelector(q), piles = s.piles.join(',');
+    $('.mm-piles').style.display = s.game === 'nim' ? '' : 'none';
+    const opts = PILES.includes(piles) ? PILES : [...PILES, piles];
+    if ($('#mm-piles').dataset.opts !== opts.join('|')) {
+        $('#mm-piles').innerHTML = opts.map(p => `<option value="${p}">${PILES.includes(p) ? '[' + p.replace(/,/g, ', ') + ']' : 'Custom [' + p.replace(/,/g, ', ') + ']'}</option>`).join('');
+        $('#mm-piles').dataset.opts = opts.join('|');
+    }
+    $('#mm-piles').value = piles;
+    $('[data-act="from"]').disabled = d.tooBig || !s.sel;
+    $('[data-act="best"]').disabled = d.tooBig;
+    $('[data-act="collapse"]').disabled = s.open.length <= 1 && s.open[0] === '';
+    $('[data-act="shuffle"]').style.display = (s.game === 'nim' ? s.nimOrder : s.order) === 'random' ? '' : 'none';
+}
+
+function renderNode(el, s, d, viz) {
+    const n = d.selected;
+    if (d.tooBig) { el.innerHTML = '<p class="mm-note">Nothing searched: lower the depth or turn alpha-beta on.</p>'; return; }
+    if (!n) { el.innerHTML = '<p class="mm-note">Tap a node in the tree to see its search.</p>'; return; }
+    const pic = s.game === 'nim'
+        ? `<div class="mm-big-piles">${n.state.split(',').map((k, i) => `<div><span>Pile ${i + 1}</span><b>${'<i></i>'.repeat(+k)}</b><em>${k}</em></div>`).join('')}</div>`
+        : `<div class="mm-big-board">${[...n.state].map((c, i) => `<span class="${c === 'X' ? 'mm-x' : c === 'O' ? 'mm-o' : ''}${n.move === String(i) ? ' mm-last' : ''}">${c === '.' ? '' : c}</span>`).join('')}</div>`;
+    const status = n.pruned ? 'Pruned: never searched' : n.terminal ? 'Game over' : n.limit ? 'At the depth limit: scored by the heuristic'
+        : n.cut ? `Cut off after ${n.searched} of ${n.moves} moves (${n.cut === 'beta' ? 'β' : 'α'} cut)` : `Searched all ${n.moves} moves`;
+    const bound = n.bound === 'upper' ? ' (a bound: alpha-beta stopped once it knew no more was needed)' : n.bound === 'lower' ? ' (a bound: alpha-beta stopped once it knew no more was needed)'
+        : n.bound === 'range' ? ' (somewhere in this range; pruning below left it open)' : '';
+    const rows = [['Move', n.path ? moveName(s, n.move) : 'the root'], ['To move', sideName(s, n.max)], ['Ply', n.ply],
+        ['Value', n.pruned ? '–' : esc(fmtValue(n)) + bound], ['α, β on entry', n.pruned ? '–' : `${fmtAB(n.a0)}, ${fmtAB(n.b0)}`],
+        ['Status', status], ['Nodes searched below', n.pruned ? 0 : (n.size - 1).toLocaleString()]];
+    let html = `<div class="mm-node-top">${pic}<table class="table table-condensed mm-table"><tbody>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</tbody></table></div>`;
+    if (n.children && n.children.length) {
+        html += `<h5>Its moves</h5><div class="mm-kids">${n.children.map((c, i) => `<button type="button" class="btn btn-xs btn-default${i === n.best ? ' mm-best' : ''}${c.pruned ? ' mm-pruned' : ''}" data-path="${c.path}">${esc(moveName(s, c.move))} <b>${esc(fmtValue(c))}</b></button>`).join('')}</div>`;
+    } else if (expandable(n)) html += `<p class="mm-note">Tap the node again, or <button type="button" class="btn btn-xs btn-default" data-open="${n.path}">open it</button>, to see its ${n.moves} moves.</p>`;
+    el.innerHTML = html;
+    el.querySelectorAll('[data-path]').forEach(b => b.addEventListener('click', () => select(viz, b.dataset.path, false)));
+    el.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => select(viz, b.dataset.open, true)));
+}
+
+function renderMetrics(el, s, d) {
+    if (d.tooBig) { el.innerHTML = `<p class="mm-note">This search would visit more than ${(2e6).toLocaleString()} nodes. Lower the depth${s.alphabeta ? '' : ' or turn alpha-beta on'}.</p>`; return; }
+    const r = d.run, saved = d.plain && s.alphabeta ? 1 - r.nodes / d.plain : null;
+    const cell = (label, v, note = '') => `<div><span>${label}</span><b>${v}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+    let html = '<div class="mm-metrics">' + cell('Nodes searched', r.nodes.toLocaleString()) + cell('Leaves scored', r.leaves.toLocaleString())
+        + cell('α cuts', r.alphaCuts.toLocaleString(), 'at MIN nodes') + cell('β cuts', r.betaCuts.toLocaleString(), 'at MAX nodes')
+        + cell('Moves never searched', r.skipped.toLocaleString()) + cell('Root value', d.root.value) + '</div>';
+    if (s.alphabeta) html += `<p class="mm-compare">Plain minimax would search ${d.plain === null ? 'more than 2,000,000' : d.plain.toLocaleString()} nodes${saved !== null ? `: alpha-beta skips <b>${Math.round(saved * 100)} %</b> of them` : ''}, and finds the same value and move.</p>`;
+    else html += '<p class="mm-compare">Turn alpha-beta on to see how much of this tree it never needs to search.</p>';
+    html += `<p class="mm-note">Searched in ${d.ms < 1 ? '<1' : Math.round(d.ms)} ms.</p>`;
+    el.innerHTML = html;
+}
+
+// ---- the visualizer ----
+
+const viz = defineViz({
+    id: 'minimax',
+    version: STATE_VERSION,
+    state: STATE_DEFAULTS,
+    ui: { hover: null },
+    legacy: LEGACY_PARAMS,
+    dropParams: DROP_PARAMS,
+    migrate: migrateState,
+    normalize: normalizeState,
+    derive,
+    groups: { controls: ['settings', 'actions'] },
+    views: {
+        badge: { el: '#mm-badge', render: renderBadge },
+        tree: { el: '#mm-tree', figure: true, render: renderTree },
+        settings: {
+            el: '#mm-settings',
+            controls: [
+                [
+                    { key: 'game', type: 'segmented', label: 'Game', options: Object.entries(GAMES).map(([value, label]) => ({ value, label })), patch: v => ({ game: v, open: [''], sel: '' }) },
+                    { key: 'position', type: 'select', label: 'Position', hidden: s => s.game !== 'ttt',
+                      options: [...Object.entries(POSITIONS).map(([value, p]) => ({ value, label: p.label })), { value: 'custom', label: 'Custom (from Search from here)' }],
+                      patch: v => ({ position: v, open: [''], sel: '' }) },
+                ],
+                [
+                    { key: 'depth', type: 'stepper', label: 'Depth limit', min: 1, max: (s, d) => d.maxDepth },
+                    { key: 'alphabeta', type: 'toggle', label: 'Alpha-beta pruning' },
+                ],
+                [
+                    { key: 'order', type: 'select', label: 'Move order', hidden: s => s.game !== 'ttt', options: Object.entries(ORDERS).map(([value, label]) => ({ value, label })) },
+                    { key: 'nimOrder', type: 'select', label: 'Move order', hidden: s => s.game !== 'nim', options: Object.entries(NIM_ORDERS).map(([value, label]) => ({ value, label })) },
+                ],
+            ],
+        },
+        actions: { el: '#mm-actions', render: renderActions },
+        node: { el: '#mm-node', render: renderNode },
+        metrics: { el: '#mm-metrics', render: renderMetrics },
+        heuristic: {
+            el: '#mm-heuristic',
+            controls: [
+                { key: 'win', type: 'stepper', label: 'Win', min: 0, max: 1000, step: 10, title: 'A finished game scores ±(win + 10 − ply)' },
+                { key: 'two', type: 'stepper', label: 'Two in a line', min: 0, max: 100, hidden: s => s.game !== 'ttt' },
+                { key: 'one', type: 'stepper', label: 'One in a line', min: 0, max: 100, hidden: s => s.game !== 'ttt' },
+                { key: 'center', type: 'stepper', label: 'Centre', min: 0, max: 100, hidden: s => s.game !== 'ttt' },
+                { key: 'corner', type: 'stepper', label: 'Corner', min: 0, max: 100, hidden: s => s.game !== 'ttt' },
+                { type: 'button', icon: 'fa-undo', label: 'Default weights', hidden: s => ['win', 'two', 'one', 'center', 'corner'].every(k => s[k] === STATE_DEFAULTS[k]),
+                  onClick: v => v.set({ win: 100, two: 10, one: 1, center: 3, corner: 2 }) },
+            ],
+        },
+    },
+});
+
+bindTree(viz);
