@@ -70,3 +70,21 @@ test('adoptState: migrate runs for older versions only, unknown keys drop, missi
     assert.deepEqual(adoptState(base, null), base);
     assert.deepEqual(adoptState(base, { v: 0, a: 3 }, { version: 2, migrate: () => { throw new Error('x'); } }), { a: 3, b: 2 });
 });
+
+test('migrateState: maps older versions, drops v, keeps every field (a page with its own state fills the gaps)', async () => {
+    const { migrateState } = await load();
+    const migrate = (s, from) => (from < 1 ? { ...s, renamed: s.old } : s);
+    assert.deepEqual(migrateState({ old: 2, extra: [1] }, { version: 1, migrate }), { old: 2, extra: [1], renamed: 2 });
+    assert.deepEqual(migrateState({ v: 1, a: 1 }, { version: 1, migrate }), { a: 1 });
+    assert.deepEqual(migrateState({ v: 7, a: 1 }, { version: 1, migrate }), { a: 1 });   // a newer state is read as far as it goes
+    assert.deepEqual(migrateState(null), {});
+    assert.deepEqual(migrateState([1, 2]), {});
+});
+
+test('expandParts: groups stand for their parts, unknown names drop, order kept, no repeats', async () => {
+    const { expandParts } = await load();
+    const known = ['plot', 'data', 'fit', 'equation'];
+    assert.deepEqual(expandParts(['controls', 'plot'], known, { controls: ['data', 'fit'] }), ['data', 'fit', 'plot']);
+    assert.deepEqual(expandParts(['plot', 'nope', 'plot'], known), ['plot']);
+    assert.deepEqual(expandParts(['controls'], known), []);
+});

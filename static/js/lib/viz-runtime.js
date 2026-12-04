@@ -17,6 +17,15 @@
  * Messages (from the parent frame, or the page itself when top-level): eai-get-state, eai-set-state,
  * eai-snapshot {part?}. Posted: eai-ready {v: 2, parts, state}, eai-state, eai-snapshot, and eai-changed {state}
  * after a local change (never after a remote one, so two mirrored copies cannot loop).
+ *
+ * A page that keeps its own state (an older page moved onto the runtime without a rebuild) passes page instead of
+ * state and controls:
+ *   defineViz({ id, version: 1, page: { get(), set(state), resize() }, views: { plot: { el, figure: true } },
+ *               groups: { controls: ['data', 'fit'] }, legacyParams: true, dropParams: ['regression-data'] });
+ * page.get() returns the page's state; page.set(state) applies a saved one (missing fields keep their defaults);
+ * page.resize() redraws after a part moves or the window changes size. The runtime notices a change by comparing
+ * page.get() after each input event and twice a second (for animations), or at once when the page calls
+ * page.notify(). legacyParams applies the old URLStateManager params (dataset-select=…) once, before ?state=.
  */
 import { renderControls } from './viz-controls.js';
 
@@ -54,11 +63,18 @@ function coerce(v, like) {
  * the page had versions). migrate(state, fromVersion) maps an older state to the current one; then only the keys the
  * page knows are kept, and any it lacks come from base (the defaults).
  */
-export function adoptState(base, raw, { version = 1, migrate } = {}) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...base };
+export function migrateState(raw, { version = 1, migrate } = {}) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const from = Number.isInteger(raw.v) ? raw.v : 0;
     let s = { ...raw };
     if (migrate && from < version) { try { s = migrate(s, from) || s; } catch (e) { console.warn('[viz-runtime] migrate failed; using the fields as they are', e); } }
+    delete s.v;
+    return s;
+}
+
+export function adoptState(base, raw, opts = {}) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...base };
+    const s = migrateState(raw, opts);
     const out = { ...base };
     for (const k of Object.keys(base)) if (k in s && s[k] !== undefined) out[k] = s[k];
     return out;
@@ -104,6 +120,13 @@ export function flatControls(views) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The parts to show: names asked for, a group name standing for its parts, unknown names dropped, no repeats. */
+export function expandParts(asked, known, groups = {}) {
+    const out = [];
+    asked.forEach(n => (groups[n] || [n]).forEach(m => { if (known.includes(m) && !out.includes(m)) out.push(m); }));
+    return out;
+}
+
 // ---- canvas helper for views ----
 
 /** Size a canvas's backing store to its CSS box at the device pixel ratio; returns a context in CSS pixels. */
@@ -144,7 +167,11 @@ export function defineViz(spec) {
     const normalize = s => { const c = clampByControls(s, controls.filter(c => !uiKeys.has(c.key))); return spec.normalize ? spec.normalize(c) : c; };
 
     const version = spec.version || 1, versioning = { version, migrate: spec.migrate };
-    let state = normalize(initialState(spec.state, query, spec.legacy, versioning));
+    const page = spec.page || null;                     // a page that keeps its own state (see the top of this file)
+    const pageState = () => { const { v, ...s } = page.get() || {}; return s; };
+    let state = page ? null : normalize(initialState(spec.state, query, spec.legacy, versioning));
+    let lastPage = null, settleUntil = 0;              // page mode: the state last seen, as JSON
+    const dropParams = new Set([...Object.keys(spec.legacy || {}), ...(spec.dropParams || [])]);
     let ui = { ...(spec.ui || {}) };
     let derived = null, derivedFor = null, frame = 0, changedFrame = 0, urlTimer = 0, ready = false;
     const queue = [], listeners = { change: [] };
@@ -153,13 +180,21 @@ export function defineViz(spec) {
     const viz = {
         id: spec.id,
         version,
-        get: () => JSON.parse(JSON.stringify({ v: version, ...state })),   // what leaves the page always carries its version
-        get state() { return state; },
+        get: () => JSON.parse(JSON.stringify({ v: version, ...(page ? pageState() : state) })),   // what leaves the page always carries its version
+        get state() { return page ? pageState() : state; },
         get ui() { return ui; },
         derived() { if (derivedFor !== state) { derived = spec.derive ? spec.derive(state) : null; derivedFor = state; } return derived; },
         /** Load a saved or mirrored state, of any version; fields it lacks take the defaults. */
-        load(raw, opts = {}) { viz.set(adoptState(spec.state, raw, versioning), { source: 'remote', ...opts }); },
+        load(raw, opts = {}) {
+            if (!page) return viz.set(adoptState(spec.state, raw, versioning), { source: 'remote', ...opts });
+            try { page.set(migrateState(raw, versioning)); } catch (e) { console.warn('[viz-runtime] the page could not apply a state', e); }
+            settleUntil = performance.now() + 700;      // what the page does next on its own (rounding, easing) is not news
+            commit(opts.source || 'remote');
+        },
+        /** Page mode: say the page's state may have changed (it is compared, so a call that changes nothing sends nothing). */
+        changed() { if (page) commit('local'); },
         set(patch, opts = {}) {
+            if (page) { page.set({ ...pageState(), ...((typeof patch === 'function' ? patch(pageState()) : patch) || {}) }); return commit(opts.source || 'local'); }
             const { v, ...p } = (typeof patch === 'function' ? patch(state) : patch) || {};
             const next = normalize({ ...state, ...p });
             if (same(next, state)) return;
@@ -178,6 +213,33 @@ export function defineViz(spec) {
         embed: query.embed,
     };
 
+    // page mode: a change is whatever makes page.get() differ from what was last seen
+    function commit(source) {
+        let now;
+        try { now = JSON.stringify(pageState()); } catch (e) { return; }
+        if (now === lastPage) return;
+        lastPage = now;
+        writeURL();
+        if (source === 'local') sendChanged();
+        listeners.change.forEach(fn => fn(viz.state, source));
+    }
+
+    // the Share button copies an address that rebuilds this view
+    function bindShare() {
+        const btn = document.getElementById('share-btn');
+        if (!btn || btn.dataset.bound) return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', async e => {
+            e.preventDefault();
+            const url = viz.url(), html = btn.innerHTML;
+            try { await navigator.clipboard.writeText(url); }
+            catch (err) { const i = document.createElement('input'); i.value = url; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); }
+            btn.innerHTML = '<i class="fa fa-check"></i> Copied!';
+            btn.classList.add('share-btn--copied');
+            setTimeout(() => { btn.innerHTML = html; btn.classList.remove('share-btn--copied'); }, 2000);
+        });
+    }
+
     // parts: ?embed=part&parts=a,b moves those views into one container and hides everything else
     function mountParts() {
         for (const [name, v] of Object.entries(views)) {
@@ -188,7 +250,8 @@ export function defineViz(spec) {
             els[name] = el;
             if (v.controls) controlSets[name] = renderControls(el, v.controls, viz);
         }
-        bindInfoTabs(document);
+        if (!page) bindInfoTabs(document);              // an older page wires its own tabs
+        bindShare();
         // ?readonly=1: a mirror (the projector copy of the iPad's controls) shows everything but takes no input
         if (query.readonly) {
             document.documentElement.setAttribute('data-readonly', '');
@@ -196,7 +259,8 @@ export function defineViz(spec) {
         }
         if (query.embed === 'part') {
             document.documentElement.setAttribute('data-embed', 'part');
-            const want = (query.parts.length ? query.parts : [Object.keys(views).find(n => views[n].figure) || Object.keys(views)[0]]).filter(n => els[n]);
+            const asked = query.parts.length ? query.parts : [Object.keys(views).find(n => views[n].figure) || Object.keys(views)[0]];
+            const want = expandParts(asked, Object.keys(els), spec.groups);
             const box = document.createElement('div');
             box.className = 'viz-parts';
             box.setAttribute('data-layout', query.layout);
@@ -217,6 +281,7 @@ export function defineViz(spec) {
 
     function renderNow() {
         frame = 0;
+        if (page) { if (page.resize) page.resize(); return; }
         const d = viz.derived();
         for (const [name, v] of Object.entries(views)) {
             if (!els[name]) continue;
@@ -231,7 +296,7 @@ export function defineViz(spec) {
         clearTimeout(urlTimer);
         urlTimer = setTimeout(() => {
             const p = new URLSearchParams(location.search);
-            Object.keys(spec.legacy || {}).forEach(k => p.delete(k));
+            dropParams.forEach(k => p.delete(k));
             p.set('state', encodeState(viz.get()));
             history.replaceState(history.state, '', location.pathname + '?' + p.toString() + location.hash);
         }, 250);
@@ -305,9 +370,30 @@ export function defineViz(spec) {
     // EAIFigure.url() and older callers still work through register
     if (F.register) F.register(() => viz.get(), s => viz.load(s));
 
+    // page mode: the old URLStateManager params (dataset-select=…, reg-lambda=…) are applied once, then ?state= on top
+    function startPage() {
+        page.notify = () => viz.changed();
+        let legacy = false;
+        if (spec.legacyParams && window.VizLib && window.VizLib.URLStateManager) {
+            const u = new window.VizLib.URLStateManager();
+            u.controls.forEach((c, name) => { dropParams.add(name); if (name in query.params) legacy = true; });
+            if (legacy) u.applyFromURL();
+        }
+        if (query.state) { try { page.set(migrateState(query.state, versioning)); } catch (e) { console.warn('[viz-runtime] the page could not apply ?state=', e); } }
+        lastPage = JSON.stringify(pageState());
+        if (legacy) writeURL();
+        // a user's input changes the page's state in its own handlers; look once they have run
+        let soon = 0;
+        const look = () => { if (!soon) soon = setTimeout(() => { soon = 0; commit('local'); }, 0); };
+        ['pointerup', 'click', 'change', 'input', 'keyup', 'wheel'].forEach(t => document.addEventListener(t, look, { passive: true }));
+        document.addEventListener('pointermove', e => { if (e.buttons) look(); }, { passive: true });
+        setInterval(() => commit(performance.now() < settleUntil ? 'remote' : 'local'), 500);     // animations and timers
+    }
+
     viz.ready = (async () => {
         if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
         mountParts();
+        if (page) startPage();
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
         renderNow();
         ready = true;
@@ -316,7 +402,7 @@ export function defineViz(spec) {
             const ro = new ResizeObserver(() => schedule());
             Object.values(els).forEach(el => ro.observe(el));
         }
-        new MutationObserver(() => schedule()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        if (!page) new MutationObserver(() => schedule()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
         if (F.mode || query.embed) post({ type: 'eai-ready', v: 2, parts: Object.keys(els), state: viz.get() });
         return viz;
     })();
