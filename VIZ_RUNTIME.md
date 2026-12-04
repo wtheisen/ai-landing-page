@@ -541,3 +541,20 @@ Rebuilt: 2,617 lines that saved nothing in the address.
 - Parts: `badge`, `puzzles`, `board` (figure; tap a candidate to make it a clue, a clue to clear it, or type 1–4),
   `settings`, `play` (with jumps to the previous / next decision), `metrics` (group `controls` = puzzles + settings +
   play + metrics), `tree`, `log`, `compare`.
+
+## Expert systems (rebuilt 2026-12-04)
+
+Rebuilt: 1,928 lines whose graph overflowed its canvas. The site's URLStateManager saved its selects (`?kb=`,
+`?goal=`, and the add-fact picker as `?fact=`); the mode and the facts were never saved.
+
+- `static/js/expert-model.js` (tests: `tests/expert-model.test.cjs`, `tests/expert-saved-states.test.cjs`): the three
+  rule bases (the old ones, written compactly: `[id, name, conditions, conclusion]`, '!fact' for "must be false") and
+  `run(kb, facts, mode, goal)`, recording each step's working memory, fired rules, derived and needed facts and (backward)
+  the stack of goals. Checked against the old engine on 7,500 random runs: same outcomes.
+- Nothing is assumed false (as before): a '!' condition waits for the fact to be set to False. Any derived fact can be a
+  backward goal, intermediate ones too. The Try-it recipes for the tiger and flu now name every fact their rules need.
+- State v1: `kb`, `mode` (forward, backward), `facts` (observable id → true / false), `goal` (null: the base's first
+  goal), `step` (null: the finished run). Playing, speed and hover are ui.
+- Old links: `kb`, `goal` (and their `-select` forms); `fact` is dropped.
+- Parts: `badge`, `settings`, `goal`, `plot` (figure; tap facts), `facts`, `play` (group `controls` = settings + goal +
+  facts + play), `rules`, `log`.
