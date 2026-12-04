@@ -271,3 +271,26 @@ showed. Its script wrote the query, class, path and leaf counts into element ids
   tab lists the steps instead); an empty leaf takes its parent's class rather than class 1. Datasets Overlap and
   5 clusters are offered.
 
+
+## Linear transformation (rebuilt 2026-12-04)
+
+Rebuilt rather than moved in page mode: no state functions, and two wrong answers in its analysis. Its eigenvector
+for a row of (W − λI) that was zero took (1, 0) whatever the other row said, so Shear Y showed (1, 0) where W fixes
+only (0, 1). Its type check called the reflection across y = x "Reflection + other".
+
+- `static/js/linear-transform-model.js` (tests: `tests/linear-transform-model.test.cjs`,
+  `tests/linear-transform-saved-states.test.cjs`): matrix maths, eigenvalues (real or a complex pair), eigenvectors
+  from the longer row of W − λI (`{every: λ}` when W = λI), singular values in closed form, rank, type, preset
+  matching, `compose` (W_k ⋯ W₁), fixed data points, and the state.
+- State v1: `w00, w01, w10, w11, preset, grid, basis, circle, eigen, data, speed, chain, step`. Entries run −5 to 5
+  (the plot shows −3 to 3; a composed product can go further). `preset` is recomputed from W, never trusted.
+  `chain` holds up to 6 matrices of four numbers; `step` is the chain index being played, or null.
+- Old params `w00` … `w11`, `toggle-grid|basis|circle|eigen|data` and `speed-slider` still apply. The old `preset`
+  param is ignored, as the old page ignored it (the chapters' link carries `preset=identity` with another W).
+- The animation is local to each copy: a mirror receives the target W and animates to it itself. A jump of more than
+  0.3 in any entry animates (2200 − 200·speed ms); slider steps and the first draw snap. Chain playback sets W and
+  `step` through the state, so a mirror plays along.
+- Parts: `plot`, `matrix` (preset, Identity, four entry sliders), `layers` (toggles, speed), `chain` (Add W, One at a
+  time, Product, Clear; tap a chip to remove it), `analysis`. Group `controls` = `matrix` + `layers`.
+- Changed from the old page: the Transform button is gone (W applies as you change it); number inputs became sliders
+  (step 0.05); the data points no longer get new random radii on every load; a Reflect across y = x preset.
