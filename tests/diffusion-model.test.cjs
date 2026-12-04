@@ -80,5 +80,5 @@ test('derive: the picked point\'s path runs from the data (or the noise) to the 
     assert.equal(b.phase, 'reverse'); assert.equal(b.t, 10);
     assert.equal(b.path.length, 21 + 11);
     assert.deepEqual(b.path[b.path.length - 1], b.points[5]);
-    assert.ok(m.describe(m.normalizeState({}), m.derive(m.normalizeState({}))).startsWith('Forward'));
+    assert.ok(m.describe(m.normalizeState({}), m.derive(m.normalizeState({}))).startsWith('Adding noise'));
 });

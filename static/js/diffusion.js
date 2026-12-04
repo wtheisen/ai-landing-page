@@ -1,780 +1,211 @@
 /**
- * Diffusion Models Visualizer
+ * Diffusion visualizer, on the viz runtime (see VIZ_RUNTIME.md). The model and the state are in diffusion-model.js.
  *
- * Interactive visualization of forward and reverse diffusion processes
- * on 2D point distributions. Demonstrates how diffusion models progressively
- * add noise (forward) and remove noise (reverse) to generate data.
- *
- * The reverse process is simulated by interpolating between the noisy
- * distribution and the original, since true reverse diffusion requires
- * a trained neural network.
+ * Parts: badge, plot (figure: the points at the current step; click a point to follow its path), play (step through
+ * the process), schedule (signal and noise by step; click a step), settings, math (Math tab).
+ * Group controls = play + settings.
  */
-(function() {
-    'use strict';
+import { defineViz, fitCanvas } from './lib/viz-runtime.js';
+import { DISTS, DIST_ORDER, SCHEDULES, MODES, NEAR, H as BLUR, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, DROP_PARAMS, migrateState,
+         normalizeState, derive, describe, frameCount, frameFor } from './diffusion-model.js';
 
-    // ============================================
-    // Constants
-    // ============================================
-    const MAIN_CANVAS_W = 560;
-    const MAIN_CANVAS_H = 400;
-    const SCHEDULE_CANVAS_W = 560;
-    const SCHEDULE_CANVAS_H = 120;
-    const NUM_POINTS = 300;
-    const POINT_RADIUS = 2.5;
+const col = (name, a) => window.EAIColor(name, a);
+const readonly = () => document.documentElement.hasAttribute('data-readonly');
+const mono = () => getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim() || 'monospace';
+const pct = v => `${(100 * v).toFixed(0)}%`;
+const VIEW = 3.2;   // the plot shows [−VIEW, VIEW] across its shorter side
 
-    // Noise schedule bounds (linear beta schedule)
-    const BETA_START = 0.0001;
-    const BETA_END = 0.02;
+// ---- the plot ----
 
-    // ============================================
-    // State
-    // ============================================
-    let mainCanvas, mainCtx, mainDpr, mainLogW, mainLogH;
-    let schedCanvas, schedCtx, schedDpr, schedLogW, schedLogH;
-
-    let originalPoints = [];   // [{x, y}] original distribution in [-3, 3]
-    let currentPoints = [];    // [{x, y}] current noisy/denoised positions
-    let noiseEpsilons = [];    // [{x, y}] per-point noise vectors for closed-form forward
-
-    let totalSteps = 50;
-    let currentStep = 0;
-    let processMode = 'forward';  // 'forward', 'reverse', 'both'
-    let currentProcess = 'forward'; // which direction is currently running
-    let distributionType = 'swiss-roll';
-    let speed = 5;
-    let isAnimating = false;
-    let animTimer = null;
-
-    // Precomputed noise schedule arrays
-    let betas = [];
-    let alphas = [];
-    let alphaBars = [];
-
-    // ============================================
-    // Noise Schedule Computation
-    // ============================================
-    function computeSchedule(T) {
-        betas = [];
-        alphas = [];
-        alphaBars = [];
-
-        for (let t = 0; t < T; t++) {
-            const beta = BETA_START + (BETA_END - BETA_START) * (t / (T - 1));
-            betas.push(beta);
-            alphas.push(1 - beta);
-        }
-
-        let cumProd = 1;
-        for (let t = 0; t < T; t++) {
-            cumProd *= alphas[t];
-            alphaBars.push(cumProd);
+let geo = null;
+function renderPlot(el, s, d, viz) {
+    const canvas = el.querySelector('canvas');
+    if (!canvas.dataset.bound) {
+        canvas.dataset.bound = '1';
+        canvas.addEventListener('pointerdown', e => {
+            if (readonly() || e.button !== 0 || !geo) return;
+            const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+            let best = null, bd = 14 * 14;
+            geo.pts.forEach(([px, py], i) => { const q = (px - x) ** 2 + (py - y) ** 2; if (q < bd) { bd = q; best = i; } });
+            viz.set({ pick: best === viz.state.pick ? null : best });
+        });
+    }
+    const { ctx, width: W, height: Hh } = fitCanvas(canvas);
+    ctx.clearRect(0, 0, W, Hh);
+    const sc = Math.min(W, Hh) / (2 * VIEW), X = x => W / 2 + x * sc, Y = y => Hh / 2 - y * sc;
+    const M = mono();
+    // grid: unit lines and the axes
+    ctx.lineWidth = 1;
+    for (let v = -Math.floor(W / 2 / sc); v <= W / 2 / sc; v++) { ctx.strokeStyle = col(v === 0 ? 'axis' : 'grid', v === 0 ? 0.5 : 1); ctx.beginPath(); ctx.moveTo(Math.round(X(v)) + 0.5, 0); ctx.lineTo(Math.round(X(v)) + 0.5, Hh); ctx.stroke(); }
+    for (let v = -Math.floor(Hh / 2 / sc); v <= Hh / 2 / sc; v++) { ctx.strokeStyle = col(v === 0 ? 'axis' : 'grid', v === 0 ? 0.5 : 1); ctx.beginPath(); ctx.moveTo(0, Math.round(Y(v)) + 0.5); ctx.lineTo(W, Math.round(Y(v)) + 0.5); ctx.stroke(); }
+    const r = Math.max(2, Math.min(3.5, W / 200));
+    // the data, faint, for comparison
+    if (s.data) {
+        ctx.fillStyle = col('ink', 0.13);
+        for (const p of d.run.data) { ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), r + 1.5, 0, 2 * Math.PI); ctx.fill(); }
+    }
+    // the denoiser's arrows: from x toward its guess x̂₀ of the clean point
+    if (s.field && d.x0hat) {
+        const step = Math.max(26, Math.min(W, Hh) / 14), cap = step * 0.42;
+        ctx.strokeStyle = col('purple', 0.7); ctx.fillStyle = col('purple', 0.7); ctx.lineWidth = 1.3;
+        for (let gx = step / 2; gx < W; gx += step) for (let gy = step / 2; gy < Hh; gy += step) {
+            const x = [(gx - W / 2) / sc, (Hh / 2 - gy) / sc], g = d.x0hat(x);
+            let dx = (g[0] - x[0]) * sc, dy = -(g[1] - x[1]) * sc;
+            const len = Math.hypot(dx, dy);
+            if (len < 1.5) continue;
+            const L = Math.min(cap, 4 + len * 0.25);
+            dx *= L / len; dy *= L / len;
+            ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + dx, gy + dy); ctx.stroke();
+            const a = Math.atan2(dy, dx);
+            ctx.beginPath(); ctx.moveTo(gx + dx, gy + dy);
+            ctx.lineTo(gx + dx - 4 * Math.cos(a - 0.45), gy + dy - 4 * Math.sin(a - 0.45));
+            ctx.lineTo(gx + dx - 4 * Math.cos(a + 0.45), gy + dy - 4 * Math.sin(a + 0.45));
+            ctx.closePath(); ctx.fill();
         }
     }
-
-    // ============================================
-    // Distribution Generators
-    // ============================================
-    function generateDistribution(type, n) {
-        const points = [];
-
-        switch (type) {
-            case 'swiss-roll':
-                for (let i = 0; i < n; i++) {
-                    const t = 1.5 * Math.PI * (1 + 2 * Math.random());
-                    const x = t * Math.cos(t) * 0.15;
-                    const y = t * Math.sin(t) * 0.15;
-                    points.push({ x: x + gaussianRandom() * 0.08, y: y + gaussianRandom() * 0.08 });
-                }
-                break;
-
-            case 'two-moons':
-                for (let i = 0; i < n; i++) {
-                    if (i < n / 2) {
-                        const angle = Math.PI * Math.random();
-                        points.push({
-                            x: Math.cos(angle) + gaussianRandom() * 0.08,
-                            y: Math.sin(angle) + gaussianRandom() * 0.08
-                        });
-                    } else {
-                        const angle = Math.PI * Math.random();
-                        points.push({
-                            x: 1 - Math.cos(angle) + gaussianRandom() * 0.08,
-                            y: -Math.sin(angle) + 0.5 + gaussianRandom() * 0.08
-                        });
-                    }
-                }
-                break;
-
-            case 'gaussian-mixture': {
-                const centers = [
-                    { x: -1.2, y: -1.2 },
-                    { x: 1.2, y: -1.2 },
-                    { x: 0, y: 1.5 },
-                    { x: -1.5, y: 0.8 },
-                    { x: 1.5, y: 0.8 }
-                ];
-                for (let i = 0; i < n; i++) {
-                    const c = centers[i % centers.length];
-                    points.push({
-                        x: c.x + gaussianRandom() * 0.25,
-                        y: c.y + gaussianRandom() * 0.25
-                    });
-                }
-                break;
-            }
-
-            case 'ring':
-                for (let i = 0; i < n; i++) {
-                    const angle = 2 * Math.PI * Math.random();
-                    const r = 1.8 + gaussianRandom() * 0.15;
-                    points.push({
-                        x: r * Math.cos(angle),
-                        y: r * Math.sin(angle)
-                    });
-                }
-                break;
-
-            default:
-                return generateDistribution('swiss-roll', n);
-        }
-
-        return points;
+    // the points, coloured by where on the shape they started (forward) or ended (reverse)
+    const pts = d.points.map(p => [X(p[0]), Y(p[1])]);
+    pts.forEach(([x, y], i) => {
+        ctx.fillStyle = col(`class-${d.colours[i]}`, s.pick === null ? 0.85 : 0.35);
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
+    });
+    geo = { pts };
+    // the picked point's path
+    if (s.pick !== null && d.path.length) {
+        // in Both, the forward half (data → noise) is dashed and faint, the reverse half (noise → sample) solid
+        const split = s.mode === 'both' && d.phase === 'reverse' ? d.T : 0;
+        const seg = (a, b) => { ctx.beginPath(); d.path.slice(a, b).forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.stroke(); };
+        ctx.lineJoin = 'round';
+        if (split) { ctx.strokeStyle = col('ink', 0.3); ctx.lineWidth = 1; ctx.setLineDash([3, 3]); seg(0, split + 1); ctx.setLineDash([]); }
+        ctx.strokeStyle = col('ink', 0.75); ctx.lineWidth = 1.5; seg(split, d.path.length);
+        const s0 = d.path[0];
+        ctx.fillStyle = col('surface'); ctx.strokeStyle = col('ink'); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(X(s0[0]), Y(s0[1]), 3.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+        const [px, py] = pts[s.pick];
+        ctx.fillStyle = col(`class-${d.colours[s.pick]}`); ctx.strokeStyle = col('ink'); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(px, py, r + 3, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
     }
+    // corner label
+    ctx.font = `11px ${M}`; ctx.fillStyle = col('muted'); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`${d.phase === 'forward' ? 'x' : 'sample'} at t = ${d.t}`, 8, 8);
+    const cap = el.querySelector('figcaption');
+    if (readonly()) { cap.textContent = ''; return; }
+    cap.textContent = s.pick !== null
+        ? (d.phase === 'forward' ? 'The picked point\'s path from its place in the data (white dot) through the noise. Click it again to let go.'
+            : s.mode === 'both' ? 'The picked point\'s path: noised away from the data, then denoised to a new place. Click it again to let go.'
+            : 'The picked sample\'s path from pure noise (white dot) toward the data. Click it again to let go.')
+        : d.phase === 'forward'
+            ? 'Each point is one data point with noise added; its colour says where on the shape it started. Click a point to follow its path.'
+            : 'Each point is one sample being denoised; its colour says where on the shape it will land. Click a point to follow its path.';
+}
 
-    // gaussianRandom assigned in init() after VizLib is available
-    let gaussianRandom;
+// ---- the schedule: how much signal and noise are left at each step ----
 
-    // ============================================
-    // Diffusion Process
-    // ============================================
-
-    /**
-     * Generate per-point noise vectors (sampled once, reused for closed-form).
-     */
-    function generateNoiseVectors(n) {
-        noiseEpsilons = [];
-        for (let i = 0; i < n; i++) {
-            noiseEpsilons.push({ x: gaussianRandom(), y: gaussianRandom() });
-        }
+let sgeo = null;
+function renderSchedule(el, s, d, viz) {
+    const canvas = el.querySelector('canvas'), note = el.querySelector('.df-sched-note');
+    if (!canvas.dataset.bound) {
+        canvas.dataset.bound = '1';
+        canvas.addEventListener('pointerdown', e => {
+            if (readonly() || !sgeo || e.button !== 0) return;
+            const b = canvas.getBoundingClientRect(), x = e.clientX - b.left;
+            const st = viz.state, t = Math.max(0, Math.min(st.steps, Math.round((x - sgeo.l) / sgeo.w * st.steps)));
+            const { phase } = { phase: sgeo.phase };
+            viz.set({ k: frameFor(st, phase, t) });
+        });
     }
-
-    /**
-     * Compute points at timestep t using the closed-form forward formula:
-     * x_t = sqrt(alpha_bar_t) * x_0 + sqrt(1 - alpha_bar_t) * epsilon
-     */
-    function getForwardPoints(t) {
-        if (t <= 0) return originalPoints.map(p => ({ x: p.x, y: p.y }));
-
-        const stepIdx = Math.min(t - 1, alphaBars.length - 1);
-        const aBar = alphaBars[stepIdx];
-        const sqrtABar = Math.sqrt(aBar);
-        const sqrtOneMinusABar = Math.sqrt(1 - aBar);
-
-        return originalPoints.map((p, i) => ({
-            x: sqrtABar * p.x + sqrtOneMinusABar * noiseEpsilons[i].x,
-            y: sqrtABar * p.y + sqrtOneMinusABar * noiseEpsilons[i].y
-        }));
+    const { ctx, width: W, height: Hh } = fitCanvas(canvas);
+    ctx.clearRect(0, 0, W, Hh);
+    const M = mono(), l = 34, r = 10, t0 = 8, bt = 20, T = d.T, abar = d.run.sch.abar;
+    const X = t => l + (W - l - r) * t / T, Y = v => t0 + (Hh - t0 - bt) * (1 - v);
+    ctx.font = `10px ${M}`; ctx.lineWidth = 1;
+    for (const v of [0, 0.5, 1]) {
+        ctx.strokeStyle = col('grid'); ctx.beginPath(); ctx.moveTo(l, Math.round(Y(v)) + 0.5); ctx.lineTo(W - r, Math.round(Y(v)) + 0.5); ctx.stroke();
+        ctx.fillStyle = col('muted'); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(v.toFixed(1), l - 4, Y(v));
     }
-
-    /**
-     * Simulated reverse process: interpolate from noise back to original.
-     * At step t in reverse (counting from T down to 0), we use a smooth
-     * interpolation that mirrors the noise schedule.
-     */
-    function getReversePoints(t) {
-        // t goes from totalSteps (pure noise) down to 0 (clean)
-        // We compute the same as forward at step t, creating a smooth denoising
-        return getForwardPoints(t);
-    }
-
-    // ============================================
-    // Coordinate Mapping
-    // ============================================
-    const COORD_RANGE = 3.5;
-
-    function dataToCanvasX(x) {
-        return (x + COORD_RANGE) / (2 * COORD_RANGE) * mainLogW;
-    }
-
-    function dataToCanvasY(y) {
-        return (COORD_RANGE - y) / (2 * COORD_RANGE) * mainLogH;
-    }
-
-    // ============================================
-    // Colors
-    // ============================================
-    function getColors() {
-        const isDark = VizLib.ThemeManager.isDarkTheme();
-        return {
-            bg:           isDark ? EAIColor('canvas', 'dark') : EAIColor('surface', 'light'),
-            original:     isDark ? EAIColor('blue', 'dark') : EAIColor('blue', 'light'),
-            originalGhost: isDark ? EAIColor('blue', 0.2, 'dark') : EAIColor('blue', 0.15),
-            noiseLow:     isDark ? EAIColor('green', 'dark') : EAIColor('green', 'light'),
-            noiseHigh:    isDark ? EAIColor('gold-strong', 'dark') : EAIColor('gold-strong', 'light'),
-            noiseMid:     isDark ? EAIColor('gold', 'dark') : EAIColor('gold', 'light'),
-            grid:         isDark ? EAIColor('muted', 0.1, 'dark') : 'rgba(0,0,0,0.06)',
-            axis:         isDark ? EAIColor('muted', 0.25, 'dark') : 'rgba(0,0,0,0.12)',
-            text:         isDark ? EAIColor('ink-soft', 'dark') : EAIColor('ink-soft', 'light'),
-            textMuted:    isDark ? EAIColor('muted', 'dark') : EAIColor('muted', 'light'),
-
-            // Schedule canvas
-            schedBg:      isDark ? EAIColor('canvas', 'dark') : EAIColor('surface', 'light'),
-            schedLine:    isDark ? EAIColor('blue', 'dark') : EAIColor('blue', 'light'),
-            schedFill:    isDark ? EAIColor('blue', 0.2, 'dark') : EAIColor('blue', 0.15),
-            schedMarker:  isDark ? EAIColor('red', 'dark') : EAIColor('red', 'light'),
-            schedGrid:    isDark ? EAIColor('muted', 0.15, 'dark') : 'rgba(0,0,0,0.08)',
-            schedAxis:    isDark ? EAIColor('muted', 0.3, 'dark') : 'rgba(0,0,0,0.2)',
-            schedText:    isDark ? EAIColor('muted', 'dark') : EAIColor('muted', 'light')
-        };
-    }
-
-    /**
-     * Interpolate color from green (low noise) through yellow to orange (high noise)
-     */
-    function getNoiseColor(noiseRatio, colors) {
-        if (noiseRatio < 0.5) {
-            return lerpColor(colors.noiseLow, colors.noiseMid, noiseRatio * 2);
-        } else {
-            return lerpColor(colors.noiseMid, colors.noiseHigh, (noiseRatio - 0.5) * 2);
-        }
-    }
-
-    function lerpColor(c1, c2, t) {
-        const r1 = parseInt(c1.slice(1, 3), 16);
-        const g1 = parseInt(c1.slice(3, 5), 16);
-        const b1 = parseInt(c1.slice(5, 7), 16);
-        const r2 = parseInt(c2.slice(1, 3), 16);
-        const g2 = parseInt(c2.slice(3, 5), 16);
-        const b2 = parseInt(c2.slice(5, 7), 16);
-        const r = Math.round(r1 + (r2 - r1) * t);
-        const g = Math.round(g1 + (g2 - g1) * t);
-        const b = Math.round(b1 + (b2 - b1) * t);
-        return '#' + r.toString(16).padStart(2, '0') + g.toString(16).padStart(2, '0') + b.toString(16).padStart(2, '0');
-    }
-
-    // ============================================
-    // Main Canvas Rendering
-    // ============================================
-    function renderMain() {
-        const ctx = mainCtx;
-        const colors = getColors();
-
-        VizLib.resetCanvasTransform(ctx, mainDpr);
-        VizLib.clearCanvas(ctx, mainLogW, mainLogH, colors.bg);
-
-        // Draw subtle grid
-        drawGrid(ctx, colors);
-
-        // Draw original distribution as ghosts
-        ctx.fillStyle = colors.originalGhost;
-        for (const p of originalPoints) {
-            const cx = dataToCanvasX(p.x);
-            const cy = dataToCanvasY(p.y);
-            ctx.beginPath();
-            ctx.arc(cx, cy, POINT_RADIUS + 1, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        // Draw current points colored by noise level
-        const noiseRatio = currentStep / totalSteps;
-        for (let i = 0; i < currentPoints.length; i++) {
-            const p = currentPoints[i];
-            const cx = dataToCanvasX(p.x);
-            const cy = dataToCanvasY(p.y);
-
-            const color = getNoiseColor(noiseRatio, colors);
-            ctx.fillStyle = color;
-            ctx.globalAlpha = 0.85;
-            ctx.beginPath();
-            ctx.arc(cx, cy, POINT_RADIUS, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        ctx.globalAlpha = 1.0;
-
-        // Draw step label
-        ctx.fillStyle = colors.textMuted;
-        ctx.font = '11px ' + getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim().split(',')[0].replace(/'/g, '');
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        const label = currentProcess === 'forward' ? 'Forward' : 'Reverse';
-        ctx.fillText(label + ' t=' + currentStep + '/' + totalSteps, 8, 8);
-
-        // Show alpha_bar value
-        if (currentStep > 0 && currentStep <= totalSteps) {
-            const aBar = alphaBars[Math.min(currentStep - 1, alphaBars.length - 1)];
-            ctx.fillText('\u03B1\u0304_t = ' + aBar.toFixed(4), 8, 22);
-        } else if (currentStep === 0) {
-            ctx.fillText('\u03B1\u0304_t = 1.0000', 8, 22);
-        }
-    }
-
-    function drawGrid(ctx, colors) {
-        ctx.strokeStyle = colors.grid;
-        ctx.lineWidth = 1;
-
-        // Vertical lines
-        for (let x = -3; x <= 3; x++) {
-            const cx = dataToCanvasX(x);
-            ctx.beginPath();
-            ctx.moveTo(cx, 0);
-            ctx.lineTo(cx, mainLogH);
-            ctx.stroke();
-        }
-
-        // Horizontal lines
-        for (let y = -3; y <= 3; y++) {
-            const cy = dataToCanvasY(y);
-            ctx.beginPath();
-            ctx.moveTo(0, cy);
-            ctx.lineTo(mainLogW, cy);
-            ctx.stroke();
-        }
-
-        // Axes
-        ctx.strokeStyle = colors.axis;
-        ctx.lineWidth = 1.5;
-        const ox = dataToCanvasX(0);
-        const oy = dataToCanvasY(0);
-        ctx.beginPath();
-        ctx.moveTo(ox, 0);
-        ctx.lineTo(ox, mainLogH);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const t of [0, Math.round(T / 2), T]) ctx.fillText(String(t), X(t), Hh - bt + 5);
+    const curve = (f, c) => {
+        ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath();
+        for (let t = 0; t <= T; t++) (t ? ctx.lineTo(X(t), Y(f(abar[t]))) : ctx.moveTo(X(t), Y(f(abar[t]))));
         ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(0, oy);
-        ctx.lineTo(mainLogW, oy);
-        ctx.stroke();
-    }
+    };
+    curve(a => Math.sqrt(a), col('blue'));
+    curve(a => Math.sqrt(1 - a), col('gold-strong'));
+    const cx = X(d.t);
+    ctx.strokeStyle = col('ink', 0.5); ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(Math.round(cx) + 0.5, t0); ctx.lineTo(Math.round(cx) + 0.5, Hh - bt); ctx.stroke(); ctx.setLineDash([]);
+    for (const [v, c] of [[d.signal, 'blue'], [d.noise, 'gold-strong']]) { ctx.fillStyle = col(c); ctx.beginPath(); ctx.arc(cx, Y(v), 3.5, 0, 2 * Math.PI); ctx.fill(); }
+    sgeo = { l, w: W - l - r, phase: d.phase };
+    note.innerHTML = `t = <b>${d.t}</b> of ${T}: x<sub>t</sub> = <span class="df-key df-key-signal"></span><b>${d.signal.toFixed(2)}</b>·x<sub>0</sub> + `
+        + `<span class="df-key df-key-noise"></span><b>${d.noise.toFixed(2)}</b>·noise. `
+        + `Within ${NEAR} of a data point: ${pct(d.near)}.` + (readonly() ? '' : ' Click a step.');
+}
 
-    // ============================================
-    // Schedule Canvas Rendering
-    // ============================================
-    function renderSchedule() {
-        const ctx = schedCtx;
-        const colors = getColors();
-        const PAD_L = 45, PAD_R = 15, PAD_T = 15, PAD_B = 25;
-        const plotW = schedLogW - PAD_L - PAD_R;
-        const plotH = schedLogH - PAD_T - PAD_B;
+// ---- math ----
 
-        VizLib.resetCanvasTransform(ctx, schedDpr);
-        VizLib.clearCanvas(ctx, schedLogW, schedLogH, colors.schedBg);
+function renderMath(el, s, d) {
+    const sig = `${s.schedule}|${s.steps}|${d.t}|${d.phase}`;
+    if (el.dataset.sig === sig) return;
+    el.dataset.sig = sig;
+    const b = d.run.sch.beta;
+    el.innerHTML = `
+        <h4><i class="fa fa-superscript"></i> The schedule</h4>
+        <div class="math-formula-display"><code>α<sub>t</sub> = 1 − β<sub>t</sub>,&nbsp;&nbsp; ᾱ<sub>t</sub> = α<sub>1</sub> α<sub>2</sub> ⋯ α<sub>t</sub></code></div>
+        <p class="formula-desc">${s.schedule === 'linear'
+            ? 'Linear (as in DDPM): the noise rate grows linearly in time, ᾱ(s) = exp(−(0.1 s + 9.95 s²)) for s = t/T.'
+            : 'Cosine (improved DDPM): ᾱ(s) = cos²(((s + 0.008)/1.008)·π/2), normalized; it keeps more signal early on.'}
+        Both are defined for s from 0 to 1, so ${s.steps} steps end at ᾱ<sub>T</sub> = ${d.run.sch.abar[s.steps].toExponential(1)}: pure noise.
+        Here β<sub>1</sub> = ${b[1].toFixed(4)} and β<sub>${s.steps}</sub> = ${b[s.steps].toFixed(3)}.</p>
+        <h4>Forward, in one jump</h4>
+        <div class="math-formula-display"><code>x<sub>t</sub> = √ᾱ<sub>t</sub> x<sub>0</sub> + √(1 − ᾱ<sub>t</sub>) ε,&nbsp;&nbsp; ε ~ N(0, I)</code></div>
+        <p class="formula-desc">The page runs the chain x<sub>t</sub> = √α<sub>t</sub> x<sub>t−1</sub> + √β<sub>t</sub> z step by step; this formula gives the same spread at every t.
+        Now: √ᾱ<sub>${d.t}</sub> = ${d.signal.toFixed(3)}, √(1 − ᾱ<sub>${d.t}</sub>) = ${d.noise.toFixed(3)}.</p>
+        <h4>Reverse, one step</h4>
+        <div class="math-formula-display"><code>x<sub>t−1</sub> = c<sub>0</sub> x̂<sub>0</sub>(x<sub>t</sub>, t) + c<sub>t</sub> x<sub>t</sub> + σ<sub>t</sub> z</code></div>
+        <p class="formula-desc">c<sub>0</sub> = √ᾱ<sub>t−1</sub> β<sub>t</sub> / (1 − ᾱ<sub>t</sub>), c<sub>t</sub> = √α<sub>t</sub> (1 − ᾱ<sub>t−1</sub>) / (1 − ᾱ<sub>t</sub>),
+        σ<sub>t</sub>² = β<sub>t</sub> (1 − ᾱ<sub>t−1</sub>) / (1 − ᾱ<sub>t</sub>): the mean and spread of x<sub>t−1</sub> given x<sub>t</sub> and a guess x̂<sub>0</sub> of the clean point.</p>
+        <h4>The denoiser</h4>
+        <div class="math-formula-display"><code>x̂<sub>0</sub>(x, t) = Σ<sub>i</sub> w<sub>i</sub> [ x<sub>i</sub> + (a h² / v)(x − a x<sub>i</sub>) ],&nbsp;&nbsp; w<sub>i</sub> ∝ exp(−|x − a x<sub>i</sub>|² / 2v)</code></div>
+        <p class="formula-desc">a = √ᾱ<sub>t</sub>, v = a²h² + 1 − ᾱ<sub>t</sub>, h = ${BLUR}. This is the best possible guess E[x<sub>0</sub> | x<sub>t</sub>] when the data are the 300 points each blurred by h.
+        A real model learns it with a network ε<sub>θ</sub>(x<sub>t</sub>, t), trained on L = E ‖ε − ε<sub>θ</sub>(√ᾱ<sub>t</sub> x<sub>0</sub> + √(1 − ᾱ<sub>t</sub>) ε, t)‖²; the two are linked by x̂<sub>0</sub> = (x<sub>t</sub> − √(1 − ᾱ<sub>t</sub>) ε<sub>θ</sub>) / √ᾱ<sub>t</sub>.</p>`;
+}
 
-        // Y-axis: alpha_bar_t from 0 to 1
-        // X-axis: timestep from 0 to T
+function renderBadge(el, s, d) { el.textContent = describe(s, d); }
 
-        // Grid lines
-        ctx.strokeStyle = colors.schedGrid;
-        ctx.lineWidth = 1;
-        for (let v = 0; v <= 1; v += 0.25) {
-            const y = PAD_T + plotH * (1 - v);
-            ctx.beginPath();
-            ctx.moveTo(PAD_L, y);
-            ctx.lineTo(PAD_L + plotW, y);
-            ctx.stroke();
-        }
+// ---- the page ----
 
-        // Axis labels
-        ctx.fillStyle = colors.schedText;
-        ctx.font = '10px sans-serif';
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        for (let v = 0; v <= 1; v += 0.5) {
-            const y = PAD_T + plotH * (1 - v);
-            ctx.fillText(v.toFixed(1), PAD_L - 5, y);
-        }
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        ctx.fillText('0', PAD_L, PAD_T + plotH + 5);
-        ctx.fillText(String(totalSteps), PAD_L + plotW, PAD_T + plotH + 5);
-        ctx.fillText('Timestep t', PAD_L + plotW / 2, PAD_T + plotH + 12);
-
-        // Y-axis label
-        ctx.save();
-        ctx.translate(12, PAD_T + plotH / 2);
-        ctx.rotate(-Math.PI / 2);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('\u03B1\u0304_t', 0, 0);
-        ctx.restore();
-
-        // Draw alpha_bar curve with fill
-        if (alphaBars.length > 0) {
-            // Fill under curve
-            ctx.fillStyle = colors.schedFill;
-            ctx.beginPath();
-            ctx.moveTo(PAD_L, PAD_T + plotH);
-            // Step 0: alpha_bar = 1
-            ctx.lineTo(PAD_L, PAD_T + plotH * (1 - 1));
-            for (let t = 0; t < alphaBars.length; t++) {
-                const x = PAD_L + ((t + 1) / totalSteps) * plotW;
-                const y = PAD_T + plotH * (1 - alphaBars[t]);
-                ctx.lineTo(x, y);
-            }
-            ctx.lineTo(PAD_L + plotW, PAD_T + plotH);
-            ctx.closePath();
-            ctx.fill();
-
-            // Draw curve line
-            ctx.strokeStyle = colors.schedLine;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            // Start from alpha_bar = 1 at t=0
-            ctx.moveTo(PAD_L, PAD_T + plotH * (1 - 1));
-            for (let t = 0; t < alphaBars.length; t++) {
-                const x = PAD_L + ((t + 1) / totalSteps) * plotW;
-                const y = PAD_T + plotH * (1 - alphaBars[t]);
-                ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-        }
-
-        // Draw current step marker
-        if (currentStep >= 0 && currentStep <= totalSteps) {
-            let aBarVal = (currentStep === 0) ? 1.0 : alphaBars[Math.min(currentStep - 1, alphaBars.length - 1)];
-            const mx = PAD_L + (currentStep / totalSteps) * plotW;
-            const my = PAD_T + plotH * (1 - aBarVal);
-
-            // Vertical dashed line
-            ctx.strokeStyle = colors.schedMarker;
-            ctx.lineWidth = 1;
-            ctx.setLineDash([3, 3]);
-            ctx.beginPath();
-            ctx.moveTo(mx, PAD_T);
-            ctx.lineTo(mx, PAD_T + plotH);
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            // Marker dot
-            ctx.fillStyle = colors.schedMarker;
-            ctx.beginPath();
-            ctx.arc(mx, my, 5, 0, Math.PI * 2);
-            ctx.fill();
-
-            // White center
-            ctx.fillStyle = colors.schedBg;
-            ctx.beginPath();
-            ctx.arc(mx, my, 2, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        // Axes border
-        ctx.strokeStyle = colors.schedAxis;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(PAD_L, PAD_T);
-        ctx.lineTo(PAD_L, PAD_T + plotH);
-        ctx.lineTo(PAD_L + plotW, PAD_T + plotH);
-        ctx.stroke();
-    }
-
-    // ============================================
-    // Metrics Update
-    // ============================================
-    function updateMetrics() {
-        document.getElementById('metric-step').textContent = currentStep;
-        document.getElementById('metric-total-steps').textContent = totalSteps;
-        document.getElementById('metric-process').textContent =
-            currentProcess === 'forward' ? 'Forward' : 'Reverse';
-
-        let aBar;
-        if (currentStep === 0) {
-            aBar = 1.0;
-        } else {
-            aBar = alphaBars[Math.min(currentStep - 1, alphaBars.length - 1)];
-        }
-        document.getElementById('metric-noise-level').textContent = aBar.toFixed(4);
-
-        const distNames = {
-            'swiss-roll': 'Swiss Roll',
-            'two-moons': 'Two Moons',
-            'gaussian-mixture': 'Gaussian Mixture',
-            'ring': 'Ring'
-        };
-        document.getElementById('metric-distribution').textContent =
-            distNames[distributionType] || distributionType;
-
-        // Status
-        let status;
-        if (isAnimating) {
-            status = currentProcess === 'forward' ? 'Adding noise...' : 'Denoising...';
-        } else if (currentStep === 0) {
-            status = 'Ready';
-        } else if (currentStep === totalSteps) {
-            status = currentProcess === 'forward' ? 'Pure noise' : 'Complete';
-        } else {
-            status = 'Paused at step ' + currentStep;
-        }
-        document.getElementById('metric-status').textContent = status;
-
-        // Update badge
-        const badge = document.getElementById('step-badge');
-        badge.textContent = 'Step ' + currentStep + ' / ' + totalSteps;
-
-        badge.classList.remove('low-loss', 'medium-loss', 'high-loss');
-        if (aBar > 0.7) {
-            badge.classList.add('low-loss');     // Low noise (mostly signal)
-        } else if (aBar > 0.3) {
-            badge.classList.add('medium-loss');  // Medium noise
-        } else {
-            badge.classList.add('high-loss');    // High noise
-        }
-    }
-
-    // ============================================
-    // Render All
-    // ============================================
-    function renderAll() {
-        renderMain();
-        renderSchedule();
-        updateMetrics();
-    }
-
-    // ============================================
-    // Animation
-    // ============================================
-    function stopAnimation() {
-        isAnimating = false;
-        if (animTimer) {
-            clearTimeout(animTimer);
-            animTimer = null;
-        }
-    }
-
-    function getDelay() {
-        // Speed 1 = 500ms, Speed 10 = 30ms
-        return Math.max(30, 550 - speed * 52);
-    }
-
-    function runForward() {
-        stopAnimation();
-        currentProcess = 'forward';
-
-        if (currentStep >= totalSteps) {
-            // Already at end, reset first
-            currentStep = 0;
-            currentPoints = getForwardPoints(0);
-        }
-
-        isAnimating = true;
-        renderAll();
-        stepForwardAnim();
-    }
-
-    function stepForwardAnim() {
-        if (!isAnimating) return;
-        if (currentStep >= totalSteps) {
-            isAnimating = false;
-
-            if (processMode === 'both') {
-                // After forward completes, start reverse
-                setTimeout(function() { runReverse(); }, getDelay() * 2);
-            } else {
-                renderAll();
-            }
-            return;
-        }
-
-        currentStep++;
-        currentPoints = getForwardPoints(currentStep);
-        renderAll();
-
-        animTimer = setTimeout(stepForwardAnim, getDelay());
-    }
-
-    function runReverse() {
-        stopAnimation();
-        currentProcess = 'reverse';
-
-        if (currentStep <= 0) {
-            // Start from pure noise
-            currentStep = totalSteps;
-            currentPoints = getForwardPoints(totalSteps);
-        }
-
-        isAnimating = true;
-        renderAll();
-        stepReverseAnim();
-    }
-
-    function stepReverseAnim() {
-        if (!isAnimating) return;
-        if (currentStep <= 0) {
-            isAnimating = false;
-            renderAll();
-            return;
-        }
-
-        currentStep--;
-        currentPoints = getReversePoints(currentStep);
-        renderAll();
-
-        animTimer = setTimeout(stepReverseAnim, getDelay());
-    }
-
-    function stepOnce() {
-        stopAnimation();
-
-        if (currentProcess === 'forward') {
-            if (currentStep < totalSteps) {
-                currentStep++;
-                currentPoints = getForwardPoints(currentStep);
-            }
-        } else {
-            if (currentStep > 0) {
-                currentStep--;
-                currentPoints = getReversePoints(currentStep);
-            }
-        }
-
-        renderAll();
-    }
-
-    function resetVisualization() {
-        stopAnimation();
-        currentStep = 0;
-        currentProcess = 'forward';
-
-        originalPoints = generateDistribution(distributionType, NUM_POINTS);
-        generateNoiseVectors(originalPoints.length);
-        computeSchedule(totalSteps);
-        currentPoints = getForwardPoints(0);
-
-        renderAll();
-    }
-
-    // ============================================
-    // Controls Binding
-    // ============================================
-    function bindControls() {
-        // Distribution select
-        document.getElementById('distribution-select').addEventListener('change', function(e) {
-            distributionType = e.target.value;
-            resetVisualization();
-        });
-
-        // Steps slider
-        var stepsSlider = document.getElementById('steps-slider');
-        var stepsValue = document.getElementById('steps-value');
-        stepsSlider.addEventListener('input', function(e) {
-            totalSteps = parseInt(e.target.value);
-            stepsValue.textContent = totalSteps;
-            computeSchedule(totalSteps);
-            // Re-generate noise vectors to match new schedule
-            generateNoiseVectors(originalPoints.length);
-            currentStep = 0;
-            currentPoints = getForwardPoints(0);
-            renderAll();
-        });
-
-        // Process select
-        document.getElementById('process-select').addEventListener('change', function(e) {
-            processMode = e.target.value;
-        });
-
-        // Speed slider
-        var speedSlider = document.getElementById('speed-slider');
-        var speedValue = document.getElementById('speed-value');
-        speedSlider.addEventListener('input', function(e) {
-            speed = parseInt(e.target.value);
-            speedValue.textContent = speed;
-        });
-
-        // Buttons
-        document.getElementById('btn-forward').addEventListener('click', function() {
-            if (processMode === 'both') {
-                // In 'both' mode, forward button runs full forward then reverse
-                currentStep = 0;
-                currentPoints = getForwardPoints(0);
-                currentProcess = 'forward';
-                runForward();
-            } else {
-                currentProcess = 'forward';
-                runForward();
-            }
-        });
-
-        document.getElementById('btn-reverse').addEventListener('click', function() {
-            currentProcess = 'reverse';
-            runReverse();
-        });
-
-        document.getElementById('btn-step').addEventListener('click', function() {
-            stepOnce();
-        });
-
-        document.getElementById('btn-reset').addEventListener('click', function() {
-            resetVisualization();
-        });
-    }
-
-    // ============================================
-    // Theme Change Handler
-    // ============================================
-    function bindThemeChange() {
-        VizLib.ThemeManager.onThemeChange(function() {
-            renderAll();
-        });
-    }
-
-    // ============================================
-    // Info Panel Tab Wiring
-    // ============================================
-    function wireInfoTabs() {
-        var tabButtons = document.querySelectorAll('.info-panel-tabs [data-tab]');
-        tabButtons.forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                tabButtons.forEach(function(b) { b.classList.remove('active'); });
-                btn.classList.add('active');
-                var panel = btn.closest('.panel');
-                panel.querySelectorAll('.info-tab-content').forEach(function(c) {
-                    c.classList.remove('active');
-                });
-                var target = panel.querySelector('#tab-' + btn.dataset.tab);
-                if (target) target.classList.add('active');
-            });
-        });
-    }
-
-    // ============================================
-    // Initialization
-    // ============================================
-    function init() {
-        gaussianRandom = VizLib.MathUtils.gaussian;
-
-        // Set up main canvas
-        mainCanvas = document.getElementById('diffusion-canvas');
-        if (!mainCanvas) return;
-
-        var mainSetup = VizLib.setupHiDPICanvas(mainCanvas);
-        mainCtx = mainSetup.ctx;
-        mainDpr = mainSetup.dpr;
-        mainLogW = mainSetup.logicalWidth;
-        mainLogH = mainSetup.logicalHeight;
-
-        // Set up schedule canvas
-        schedCanvas = document.getElementById('schedule-canvas');
-        if (!schedCanvas) return;
-
-        var schedSetup = VizLib.setupHiDPICanvas(schedCanvas);
-        schedCtx = schedSetup.ctx;
-        schedDpr = schedSetup.dpr;
-        schedLogW = schedSetup.logicalWidth;
-        schedLogH = schedSetup.logicalHeight;
-
-        // Generate initial data
-        computeSchedule(totalSteps);
-        originalPoints = generateDistribution(distributionType, NUM_POINTS);
-        generateNoiseVectors(originalPoints.length);
-        currentPoints = getForwardPoints(0);
-
-        bindControls();
-        bindThemeChange();
-        wireInfoTabs();
-        renderAll();
-    }
-
-    // ============================================
-    // Bootstrap
-    // ============================================
-    window.addEventListener('vizlib-ready', init);
-})();
+defineViz({
+    id: 'diffusion',
+    version: STATE_VERSION,
+    state: STATE_DEFAULTS,
+    ui: { speed: 9 },
+    legacy: LEGACY_PARAMS,
+    dropParams: DROP_PARAMS,
+    migrate: migrateState,
+    normalize: normalizeState,
+    derive,
+    groups: { controls: ['play', 'settings'] },
+    views: {
+        badge: { el: '#df-badge', render: renderBadge },
+        plot: { el: '#df-plot', figure: true, render: renderPlot },
+        play: {
+            el: '#df-play',
+            controls: [[{ type: 'playback', key: 'k', count: st => frameCount(st), doneLabel: 'done' },
+                        { type: 'slider', key: 'speed', label: 'Speed', min: 1, max: 10, step: 1 }]],
+        },
+        schedule: { el: '#df-schedule', render: renderSchedule },
+        settings: {
+            el: '#df-settings',
+            controls: [
+                [{ type: 'select', key: 'dist', label: 'Data', options: DIST_ORDER.map(k => ({ value: k, label: DISTS[k].label })), patch: v => ({ dist: v, pick: null }) },
+                 { type: 'segmented', key: 'mode', label: 'Process', options: Object.keys(MODES).map(k => ({ value: k, label: MODES[k].label })), patch: v => ({ mode: v, k: 0 }) }],
+                [{ type: 'segmented', key: 'schedule', label: 'Schedule', options: Object.keys(SCHEDULES).map(k => ({ value: k, label: SCHEDULES[k].label })) },
+                 { type: 'slider', key: 'steps', label: 'Steps T', min: 10, max: 200, step: 10, patch: v => ({ steps: v, k: 0 }) }],
+                [{ type: 'button', label: 'New noise', icon: 'fa-random', onClick: viz => viz.set({ seed: viz.state.seed + 1 }) },
+                 { type: 'toggle', key: 'data', label: 'Show the data' },
+                 { type: 'toggle', key: 'field', label: 'Denoiser arrows', hidden: st => st.mode === 'forward' }],
+            ],
+        },
+        math: { el: '#df-math', render: renderMath },
+    },
+});

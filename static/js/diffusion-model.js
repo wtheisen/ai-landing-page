@@ -63,7 +63,7 @@ export function makeData(dist, n = N) {
         } else if (dist === 'gaussian-mixture') {
             const C = [[-1.3, -1.2], [1.3, -1.2], [0, 1.6], [-1.6, 0.6], [1.6, 0.6]], k = i % 5;
             pts.push([C[k][0] + jit(0.22), C[k][1] + jit(0.22)]);
-            band.push(2 * k);
+            band.push(k);
         } else if (dist === 'ring') {
             const f = u(), a = 2 * Math.PI * f, r = 1.8 + jit(0.08);
             pts.push([r * Math.cos(a), r * Math.sin(a)]);
@@ -197,6 +197,7 @@ export const STATE_DEFAULTS = { dist: 'swiss-roll', steps: 50, schedule: 'linear
  * the page's own setting, not saved). The step and the random points were not saved; the page opened at step 0.
  */
 export const LEGACY_PARAMS = { 'distribution-select': 'dist', 'steps-slider': 'steps', 'process-select': 'mode' };
+export const DROP_PARAMS = ['speed-slider'];
 
 export function migrateState(s) { return s; }
 
@@ -258,6 +259,6 @@ export function derive(s) {
 }
 
 export function describe(s, d) {
-    const dir = d.phase === 'forward' ? 'Forward (adding noise)' : 'Reverse (removing noise)';
+    const dir = d.phase === 'forward' ? 'Adding noise' : 'Removing noise';
     return `${dir} · t = ${d.t} / ${d.T} · ᾱ = ${d.abar.toFixed(3)}`;
 }

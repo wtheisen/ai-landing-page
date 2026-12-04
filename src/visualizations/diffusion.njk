@@ -7,203 +7,110 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "diffusion.html"
-extraScript: "static/js/diffusion.js"
+extraModule: "static/js/diffusion.js?v=runtime-1"
 tags: visualization
 cardTitle: "Diffusion Models"
 cardIcon: fa-cloud
-cardDescription: "Watch the forward and reverse diffusion process. See how noise is progressively added and then removed to generate data."
+cardDescription: "Add noise to 2-D data step by step until nothing is left, then run a denoiser backwards from pure noise to make new points on the same shape."
 cardTags:
   - Deep Learning
   - Generative
-cardHaystack: "diffusion model denoising noise schedule forward reverse process generative DDPM score matching"
+cardHaystack: "diffusion model denoising noise schedule forward reverse process generative DDPM score matching cosine linear sampling"
 cardOrder: 26
 cardImage: static/img/vis_cards/diffusion.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/metrics-panel.njk" import metricsPanel %}
 
-<link rel="stylesheet" href="static/css/diffusion.css">
+<link rel="stylesheet" href="static/css/diffusion.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, plot, play, schedule,
+   settings (group: controls = play + settings), math. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Canvases + Controls -->
     <div class="col-md-7">
-        <!-- 2D Distribution Panel -->
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-cloud"></i> 2D Distribution</span>
-                    <span class="viz-badge step-badge" id="step-badge">Step 0 / 50</span>
+                <div class="panel-heading-content df-heading">
+                    <span class="panel-title-text"><i class="fa fa-cloud"></i> Noise in, noise out</span>
+                    <span id="df-badge" class="viz-badge df-badge" role="status"></span>
                 </div>
             </div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="diffusion-canvas" width="560" height="400"></canvas>
-                </div>
+                <figure id="df-plot" class="df-plot">
+                    <canvas data-fig-canvas aria-label="300 points in the plane at the current step of the diffusion process, coloured by where on the shape they start or end."></canvas>
+                    <figcaption></figcaption>
+                </figure>
             </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'diff-original', label: 'Original Data', type: 'dot'},
-                        {class: 'diff-noisy', label: 'Current State', type: 'dot'},
-                        {class: 'diff-noise-low', label: 'Low Noise', type: 'dot'},
-                        {class: 'diff-noise-high', label: 'High Noise', type: 'dot'}
-                    ]
-                ) }}
-            </div>
-        </div>
-
-        <!-- Noise Schedule Panel -->
-        <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-line-chart"></i> Noise Schedule</h3>
-            </div>
-            <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="schedule-canvas" width="560" height="120"></canvas>
+            <div class="panel-body df-play-body"><div id="df-play"></div></div>
+            <div class="panel-body df-sched-body">
+                <div id="df-schedule" class="df-schedule">
+                    <canvas aria-label="The schedule: how much of the data (signal, blue) and of the noise (gold) x_t holds at each step. Click a step."></canvas>
+                    <div class="df-sched-note"></div>
                 </div>
             </div>
         </div>
 
-        <!-- Controls Panel -->
         <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-sliders"></i> Controls</h3>
-            </div>
-            <div class="panel-body compact-panel diff-controls-panel">
-                <!-- Left: Options -->
-                <div class="diff-options-col">
-                    <div class="option-row">
-                        <label>Distribution:</label>
-                        <select id="distribution-select" class="form-control input-sm">
-                            <option value="swiss-roll" selected>Swiss Roll</option>
-                            <option value="two-moons">Two Moons</option>
-                            <option value="gaussian-mixture">Gaussian Mixture</option>
-                            <option value="ring">Ring</option>
-                        </select>
-                    </div>
-                    <div class="option-row">
-                        <label>Steps:</label>
-                        <input type="range" id="steps-slider" min="10" max="100" value="50">
-                        <span id="steps-value" class="range-value">50</span>
-                    </div>
-                    <div class="option-row">
-                        <label>Process:</label>
-                        <select id="process-select" class="form-control input-sm">
-                            <option value="forward" selected>Forward</option>
-                            <option value="reverse">Reverse</option>
-                            <option value="both">Both</option>
-                        </select>
-                    </div>
-                    <div class="option-row">
-                        <label>Speed:</label>
-                        <input type="range" id="speed-slider" min="1" max="10" value="5">
-                        <span id="speed-value" class="range-value">5</span>
-                    </div>
-                </div>
-
-                <!-- Right: Playback -->
-                <div class="diff-playback-col">
-                    <div class="btn-toolbar" role="toolbar">
-                        <button id="btn-forward" class="btn btn-sm btn-success" title="Run Forward">
-                            <i class="fa fa-arrow-right"></i> Forward
-                        </button>
-                        <button id="btn-reverse" class="btn btn-sm btn-info" title="Run Reverse">
-                            <i class="fa fa-arrow-left"></i> Reverse
-                        </button>
-                    </div>
-                    <div class="btn-toolbar" role="toolbar">
-                        <button id="btn-step" class="btn btn-sm btn-default" title="Step">
-                            <i class="fa fa-step-forward"></i> Step
-                        </button>
-                        <button id="btn-reset" class="btn btn-sm btn-danger" title="Reset">
-                            <i class="fa fa-refresh"></i> Reset
-                        </button>
-                    </div>
-                </div>
-            </div>
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-sliders"></i> Controls</h3></div>
+            <div class="panel-body"><div id="df-settings"></div></div>
         </div>
     </div>
 
-    <!-- Right Column: Info + Metrics -->
     <div class="col-md-5">
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-                    <h4><i class="fa fa-cloud"></i> What are Diffusion Models?</h4>
+                    <h4><i class="fa fa-cloud"></i> Making data out of noise</h4>
                     <p>
-                        <strong>Diffusion models</strong> are generative models that learn to produce data
-                        by reversing a gradual noising process. They have achieved state-of-the-art results
-                        in image generation (DALL-E 2, Stable Diffusion, Midjourney).
+                        A <strong>diffusion model</strong> learns to undo noise. The <strong>forward process</strong>
+                        adds a little Gaussian noise to the data at each of T steps until nothing of it is left. The
+                        <strong>reverse process</strong> starts from pure noise and, step by step, removes a little of
+                        it, guided by a <strong>denoiser</strong> that guesses what the clean point was. It ends on
+                        new points shaped like the data. Image generators (Stable Diffusion, DALL&middot;E) do the same
+                        with millions of pixels instead of 2 numbers.
                     </p>
-                    <h4><i class="fa fa-arrow-right"></i> Forward Process</h4>
                     <p>
-                        The <strong>forward process</strong> gradually adds Gaussian noise to data over
-                        T timesteps until it becomes pure noise. This destroys all structure in the data.
+                        Here the denoiser is not trained: for 300 points it can be computed exactly, so the reverse
+                        process is what a perfectly trained network would do.
                     </p>
-                    <h4><i class="fa fa-arrow-left"></i> Reverse Process</h4>
-                    <p>
-                        The <strong>reverse process</strong> learns to denoise: starting from pure noise,
-                        a neural network predicts and removes noise at each step, gradually recovering
-                        the original data distribution.
-                    </p>
-                    <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
-                    <ul class="interaction-list">
-                        <li><strong>Choose a distribution</strong> to set the data shape</li>
-                        <li><strong>Run Forward</strong> to watch noise destroy structure</li>
-                        <li><strong>Run Reverse</strong> to watch data emerge from noise</li>
-                        <li><strong>Use Step</strong> to advance one timestep at a time</li>
-                        <li><strong>Adjust steps</strong> to control the diffusion granularity</li>
+                    <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
+                    <ul>
+                        <li><strong>Play</strong>, or step, through the process; <strong>Both</strong> runs forward, then back.</li>
+                        <li><strong>Click a point</strong> to follow its path.</li>
+                        <li>Click the <strong>schedule</strong> chart to jump to a step.</li>
+                        <li>In reverse, turn on the <strong>denoiser arrows</strong> to see where it pulls each place in the plane.</li>
+                    </ul>
+                    <h4><i class="fa fa-lightbulb-o"></i> Things to see</h4>
+                    <ul>
+                        <li>Colours mix as noise goes in: by the end, a point&rsquo;s place says nothing about where it started.</li>
+                        <li>Reverse does not bring back the original points. Follow one through <strong>Both</strong>: it lands somewhere new on the shape.</li>
+                        <li>The arrows point to the middle of all the data while the noise is high, and to the nearest part of the shape only near the end. The shape appears late.</li>
+                        <li>With 10 steps the samples are blurrier than with 50: each step must remove more noise at once.</li>
+                        <li>The cosine schedule keeps the shape visible for longer than the linear one.</li>
                     </ul>
                 '},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
-                    <h4><i class="fa fa-cogs"></i> Forward Diffusion</h4>
-                    <p>At each timestep t, noise is added according to a variance schedule &beta;<sub>t</sub>:</p>
-                    <code>q(x<sub>t</sub> | x<sub>t-1</sub>) = N(x<sub>t</sub>; &radic;(1 - &beta;<sub>t</sub>) x<sub>t-1</sub>, &beta;<sub>t</sub> I)</code>
-                    <p class="formula-desc">Each step mixes the current sample with a small amount of Gaussian noise.</p>
-
-                    <h4><i class="fa fa-cogs"></i> Reverse Denoising</h4>
-                    <p>A neural network &epsilon;<sub>&theta;</sub> is trained to predict the noise added at each step:</p>
-                    <code>p<sub>&theta;</sub>(x<sub>t-1</sub> | x<sub>t</sub>) = N(x<sub>t-1</sub>; &mu;<sub>&theta;</sub>(x<sub>t</sub>, t), &sigma;<sub>t</sub>&sup2; I)</code>
-                    <p class="formula-desc">The model predicts the mean &mu;<sub>&theta;</sub> of the denoised distribution.</p>
-
-                    <h4><i class="fa fa-lightbulb-o"></i> Training Objective</h4>
-                    <p>The model is trained to predict the noise &epsilon; that was added:</p>
-                    <code>L = E[ || &epsilon; - &epsilon;<sub>&theta;</sub>(&radic;&alpha;&#773;<sub>t</sub> x<sub>0</sub> + &radic;(1 - &alpha;&#773;<sub>t</sub>) &epsilon;, t) ||&sup2; ]</code>
-                    <p class="formula-desc">Simple MSE loss between actual and predicted noise.</p>
+                    <h4><i class="fa fa-arrow-right"></i> Forward: adding noise</h4>
+                    <ol>
+                        <li>Start from the data, x<sub>0</sub>.</li>
+                        <li>For t = 1 &hellip; T: shrink the point a little and add a little noise, x<sub>t</sub> = &radic;&alpha;<sub>t</sub> x<sub>t&minus;1</sub> + &radic;&beta;<sub>t</sub> z.</li>
+                        <li>The schedule &beta;<sub>1</sub> &hellip; &beta;<sub>T</sub> is chosen so that x<sub>T</sub> is pure noise, N(0, I).</li>
+                    </ol>
+                    <h4><i class="fa fa-graduation-cap"></i> Training (not run here)</h4>
+                    <ol>
+                        <li>Take a data point x<sub>0</sub>, a random step t and noise &epsilon;.</li>
+                        <li>Make x<sub>t</sub> = &radic;&#257;<sub>t</sub> x<sub>0</sub> + &radic;(1 &minus; &#257;<sub>t</sub>) &epsilon; in one jump.</li>
+                        <li>Train a network to predict &epsilon; from (x<sub>t</sub>, t): a plain squared-error loss.</li>
+                    </ol>
+                    <h4><i class="fa fa-arrow-left"></i> Reverse: sampling</h4>
+                    <ol>
+                        <li>Start from pure noise, x<sub>T</sub>.</li>
+                        <li>For t = T &hellip; 1: guess the clean point x&#770;<sub>0</sub> from x<sub>t</sub>; step part of the way toward it; add a little fresh noise (none on the last step).</li>
+                        <li>x<sub>0</sub> is a new sample.</li>
+                    </ol>
                 '},
-                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
-                    <h4><i class="fa fa-superscript"></i> Noise Schedule</h4>
-                    <code>&beta;<sub>t</sub></code> <span class="formula-desc" style="display:inline">= linear schedule from &beta;<sub>1</sub> to &beta;<sub>T</sub></span>
-                    <br>
-                    <code>&alpha;<sub>t</sub> = 1 - &beta;<sub>t</sub></code>
-                    <br>
-                    <code>&alpha;&#773;<sub>t</sub> = &prod;<sub>s=1</sub><sup>t</sup> &alpha;<sub>s</sub></code>
-                    <p class="formula-desc">&alpha;&#773;<sub>t</sub> (alpha-bar) controls the total noise at step t. It decreases from 1 (clean) to ~0 (pure noise).</p>
-
-                    <h4>Closed-Form Forward</h4>
-                    <code>q(x<sub>t</sub> | x<sub>0</sub>) = N(x<sub>t</sub>; &radic;&alpha;&#773;<sub>t</sub> x<sub>0</sub>, (1 - &alpha;&#773;<sub>t</sub>) I)</code>
-                    <p class="formula-desc">We can jump to any timestep t directly without iterating.</p>
-
-                    <h4>Evidence Lower Bound (ELBO)</h4>
-                    <code>log p(x) &ge; E<sub>q</sub>[ log p(x<sub>0</sub>|x<sub>1</sub>) - &Sigma;<sub>t</sub> D<sub>KL</sub>(q(x<sub>t-1</sub>|x<sub>t</sub>,x<sub>0</sub>) || p<sub>&theta;</sub>(x<sub>t-1</sub>|x<sub>t</sub>)) ]</code>
-                    <p class="formula-desc">The training maximizes a variational lower bound on the log-likelihood.</p>
-                '}
-            ]
-        ) }}
-
-        {{ metricsPanel(
-            title='Diffusion Status',
-            icon='fa-bar-chart',
-            metrics=[
-                {icon: 'fa-step-forward', label: 'Current Step', id: 'metric-step', default: '0'},
-                {icon: 'fa-list-ol', label: 'Total Steps', id: 'metric-total-steps', default: '50'},
-                {icon: 'fa-exchange', label: 'Process', id: 'metric-process', default: 'Forward'},
-                {icon: 'fa-volume-up', label: 'Noise Level (&alpha;&#773;<sub>t</sub>)', id: 'metric-noise-level', default: '1.000'},
-                {icon: 'fa-dot-circle-o', label: 'Distribution', id: 'metric-distribution', default: 'Swiss Roll'},
-                {icon: 'fa-info-circle', label: 'Status', id: 'metric-status', default: 'Ready'}
+                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '<div id="df-math"></div>'}
             ]
         ) }}
     </div>
