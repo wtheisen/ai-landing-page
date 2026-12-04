@@ -28,7 +28,7 @@ test('old links: the example and the temperature carry over; the synthetic setti
 });
 
 test('v1, frozen: GPT-2, a late layer, warm', async () => {
-    const st = { v: 1, arch: 'gpt2', sentence: 'kitties', block: 'self', layer: 9, head: 3, query: 6, temp: 1.7 };
+    const st = { v: 1, arch: 'gpt2', sentence: 'kitties', block: 'dec', layer: 9, head: 3, query: 6, temp: 1.7 };
     const s = await loadFrom(stateParam(st));
     const { v, ...rest } = st;
     assert.deepEqual(s, rest);

@@ -7,193 +7,107 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "transformer.html"
-extraScript: "static/js/transformer.js"
+extraModule: "static/js/transformer.js?v=runtime-1"
 tags: visualization
 cardTitle: "Transformers & Attention"
 cardIcon: fa-eye
-cardDescription: "Explore self-attention with an interactive architecture diagram: navigate attention heads in a scrollable gallery, expand Q/K/V projections, and trace how tokens attend to each other."
+cardDescription: "The whole of BERT, GPT-2 or an encoder–decoder translator as a diagram: every layer, every head's real attention pattern, the residual adds and the feed-forward blocks."
 cardTags:
   - Deep Learning
   - NLP
-cardHaystack: "transformer attention self-attention multi-head query key value positional encoding NLP"
+cardHaystack: "transformer attention self-attention multi-head query key value positional encoding NLP bert gpt-2 encoder decoder cross-attention layernorm residual feed-forward parameters translation marian"
 cardOrder: 23
 cardImage: static/img/vis_cards/transformer.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/stepper-control.njk" import stepperControl %}
 
-<link rel="stylesheet" href="static/css/transformer.css">
-<script src="https://d3js.org/d3.v7.min.js"></script>
+<link rel="stylesheet" href="static/css/transformer.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, arch, head, settings
+   (group: controls), sizes, math. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Architecture Diagram -->
     <div class="col-md-7">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <div class="btn-group btn-group-sm tf-arch-toggle" role="group">
-                        <button class="btn btn-default active" id="btn-arch-bert">
-                            <i class="fa fa-arrows-left-right"></i> BERT
-                        </button>
-                        <button class="btn btn-default" id="btn-arch-gpt2">
-                            <i class="fa fa-arrow-right"></i> GPT-2
-                        </button>
-                        <button class="btn btn-default" id="btn-arch-original">
-                            <i class="fa fa-right-left"></i> Original
-                        </button>
-                    </div>
-                    <div class="header-controls">
-                        <span class="viz-badge" id="tf-arch-badge">Encoder Only</span>
-                        <span class="viz-badge" id="tf-layer-badge">12 Layers</span>
-                        <span class="viz-badge" id="tf-head-badge">4 Heads</span>
-                        <span class="viz-badge" id="tf-dim-badge">d=64</span>
-                        <span class="viz-badge tf-data-badge" id="tf-data-badge" style="display:none;"></span>
-                    </div>
+                <div class="panel-heading-content tf-heading">
+                    <span class="panel-title-text"><i class="fa fa-eye"></i> The whole model</span>
+                    <span id="tf-badge" class="viz-badge tf-badge" role="status"></span>
                 </div>
             </div>
-            <div class="panel-body compact-panel">
-                <div id="tf-svg-container" class="tf-svg-container" aria-label="Attention Architecture Diagram">
-                    <!-- D3/SVG diagram rendered by JS -->
-                </div>
+            <div class="panel-body tf-controls-body"><div id="tf-settings"></div></div>
+            <div class="panel-body canvas-panel-body">
+                <figure id="tf-arch" class="tf-arch">
+                    <canvas data-fig-canvas aria-label="The model as a block diagram: tokens, embeddings, every layer with a small attention map for each head, the open layer's LayerNorm, attention, residual adds and feed-forward block, and the output."></canvas>
+                    <figcaption></figcaption>
+                </figure>
             </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'tf-embed-legend', label: 'Embedding'},
-                        {class: 'tf-qkv-legend', label: 'Q / K / V'},
-                        {class: 'tf-head-legend', label: 'Attn Head'},
-                        {class: 'tf-ffn-legend', label: 'FFN'},
-                        {class: 'tf-ln-legend', label: 'LayerNorm'},
-                        {class: 'tf-output-legend', label: 'Output'},
-                        {class: 'tf-mask-legend tf-legend-mask', label: 'Causal Mask'},
-                        {class: 'tf-cross-legend tf-legend-cross', label: 'Cross-Attn'},
-                        {class: 'tf-flow-legend', label: 'Data Flow', type: 'dot'}
-                    ]
-                ) }}
+        </div>
+
+        <div class="panel panel-default">
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-th"></i> The chosen head</h3></div>
+            <div class="panel-body">
+                <figure id="tf-head" class="tf-head">
+                    <canvas tabindex="0" aria-label="The chosen head's attention weights: one row per query token, one column per key token. Click a row to make it the query."></canvas>
+                    <figcaption></figcaption>
+                </figure>
             </div>
         </div>
     </div>
 
-    <!-- Right Column: Info Tabs -->
     <div class="col-md-5">
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
-                    <h4><i class="fa fa-eye"></i> Transformer Attention</h4>
+                    <h4><i class="fa fa-eye"></i> A Transformer, whole</h4>
                     <p>
-                        Self-attention allows each token to look at every other token and decide
-                        how much to focus on it. This visualization shows <strong>N stacked layers</strong>,
-                        with one layer expandable at a time to show full internals.
-                        Toggle between three architectures:
+                        A Transformer is a stack of identical <strong>layers</strong>. Each layer lets every token
+                        gather information from the others (<strong>attention</strong>, split into several
+                        <strong>heads</strong>), then transforms each token on its own (the <strong>feed-forward</strong>
+                        block). Residual adds and LayerNorm keep the stack trainable.
                     </p>
-                    <ul class="tf-how-list">
-                        <li><strong>BERT</strong> (encoder-only) &mdash; 12 layers of bidirectional self-attention</li>
-                        <li><strong>GPT-2</strong> (decoder-only) &mdash; 12 layers of causal self-attention (upper triangle masked)</li>
-                        <li><strong>Original Transformer</strong> (encoder-decoder) &mdash; 6 encoder + 6 decoder layers; decoder has masked self-attention plus cross-attention to encoder</li>
+                    <p>Three real models, recorded on three sentences:</p>
+                    <ul>
+                        <li><strong>BERT</strong> (encoder only): every token sees every other. Trained to fill in masked words.</li>
+                        <li><strong>GPT-2</strong> (decoder only): a token sees only itself and earlier tokens. Trained to predict the next token.</li>
+                        <li><strong>Enc&ndash;Dec</strong>: MarianMT, English &rarr; French, the 2017 Transformer&rsquo;s shape. The decoder reads the French so far (starting from <code>&lt;pad&gt;</code>, Marian&rsquo;s start token) and, through <strong>cross-attention</strong>, the encoded English.</li>
                     </ul>
-                    <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
-                    <ul class="tf-how-list">
-                        <li><strong>Toggle architecture</strong> via buttons in the panel header</li>
-                        <li><strong>Click a collapsed layer</strong> to expand it and see Q/K/V projections, attention heatmap, and concat</li>
-                        <li><strong>Click tokens</strong> to select which query to highlight</li>
-                        <li><strong>Click chips</strong> to expand and see matrices/heatmaps</li>
-                        <li><strong>Switch heads</strong> via colored squares in the head box</li>
-                        <li><strong>Original mode:</strong> expand encoder or decoder layers independently</li>
+                    <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
+                    <ul>
+                        <li>Every small square is <strong>one head&rsquo;s attention</strong>: rows look, columns are looked at. <strong>Hover</strong> one to read what it does; <strong>click</strong> it to open it below.</li>
+                        <li>Click a <strong>layer number</strong> to open that layer and see its parts in order.</li>
+                        <li>Click a <strong>token</strong> (or a row of the large map) to choose the query.</li>
+                        <li><strong>Temperature</strong> divides the scores before the softmax: above 1 flattens every head, below 1 sharpens it.</li>
+                    </ul>
+                    <h4><i class="fa fa-lightbulb-o"></i> Things to see</h4>
+                    <ul>
+                        <li>BERT layer 2: heads that look at the next or the previous word.</li>
+                        <li>BERT&rsquo;s middle layers: most heads park their attention on <code>[SEP]</code>.</li>
+                        <li>GPT-2: from layer 3 on, almost every head parks on the first token.</li>
+                        <li>Enc&ndash;Dec cross-attention, layers 3&ndash;5: French words lining up with the English words they translate.</li>
                     </ul>
                 '},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
-                    <h4><i class="fa fa-book"></i> Scaled Dot-Product Attention</h4>
-                    <ol class="tf-algo-steps">
-                        <li><strong>Embed:</strong> Look up each token in the embedding matrix, add positional encoding</li>
-                        <li><strong>Project:</strong> Multiply by W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub> to get Query, Key, Value</li>
-                        <li><strong>Score:</strong> Compute q<sub>i</sub>&middot;k<sub>j</sub> for all token pairs</li>
-                        <li><strong>Scale:</strong> Divide by &radic;d<sub>k</sub></li>
-                        <li><strong>Softmax:</strong> Normalize each row &rarr; attention weights</li>
-                        <li><strong>Attend:</strong> Weighted sum of Values = output</li>
+                    <h4><i class="fa fa-book"></i> A forward pass</h4>
+                    <ol>
+                        <li><strong>Tokenize</strong> and look up a vector of width d for each token; add a position vector.</li>
+                        <li>For each layer:
+                            <ol>
+                                <li><strong>Attention</strong>: each head projects every token to q, k, v (64 numbers), weights the values by softmax(q&middot;k/&radic;64), and the heads&rsquo; outputs are joined and projected back to d.</li>
+                                <li><strong>Add</strong> the result to the layer&rsquo;s input (the residual), and <strong>normalize</strong>.</li>
+                                <li><strong>Feed-forward</strong>: widen each token to 4d, apply a nonlinearity, narrow back to d. Add and normalize again.</li>
+                            </ol>
+                        </li>
+                        <li><strong>Output</strong>: turn each final vector into scores over the vocabulary.</li>
                     </ol>
-                    <h4><i class="fa fa-copy"></i> Multi-Head Attention</h4>
-                    <p style="font-size:12px;">
-                        Multiple heads run in parallel with different learned W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub>.
-                        Outputs are concatenated and projected through W<sub>O</sub>.
-                    </p>
-                    <div class="tf-formula">
-                        Attention(Q,K,V) = softmax(QK<sup>T</sup> / &radic;d<sub>k</sub>)V
-                    </div>
+                    <h4><i class="fa fa-random"></i> The three shapes</h4>
+                    <p class="formula-desc"><strong>Encoder</strong>: attention sees the whole input. <strong>Decoder</strong>: a causal mask hides later tokens, so it can generate one token at a time. <strong>Encoder&ndash;decoder</strong>: the decoder adds a cross-attention block whose queries come from the output so far and whose keys and values come from the encoder.</p>
+                    <h4><i class="fa fa-th"></i> What heads do</h4>
+                    <p class="formula-desc">The labels here are a rough reading: which of a few simple behaviours (itself, the previous or next token, the first or last token) carries most of a head&rsquo;s weight. Many real heads park their weight on a special token when nothing else is relevant.</p>
                 '},
-                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
-                    <h4><i class="fa fa-superscript"></i> Live Computation</h4>
-                    <div id="tf-math-panel">
-                        <span style="font-size:12px; color:var(--viz-text-muted);">
-                            Select a token and navigate heads to see live computations here.
-                        </span>
-                    </div>
-                '},
-                {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '
-                    <div class="tf-controls-inner">
-                        <div class="option-row">
-                            <label>Data:</label>
-                            <div class="btn-group btn-group-sm" id="tf-data-mode-toggle">
-                                <button class="btn btn-default active" id="btn-data-synthetic">Synthetic</button>
-                                <button class="btn btn-default" id="btn-data-real">Real Model</button>
-                            </div>
-                        </div>
-                        <div class="option-row">
-                            <label id="tf-example-label">Example:</label>
-                            <select id="tf-example-select" class="form-control input-sm">
-                                <option value="0">The cat sat on the mat</option>
-                                <option value="1">I like cute kitties and</option>
-                                <option value="2">King is to queen as man</option>
-                            </select>
-                        </div>
-                        <div class="option-row" id="tf-target-row" style="display: none;">
-                            <label>Target:</label>
-                            <select id="tf-target-select" class="form-control input-sm">
-                                <option value="0">Le chat assis sur le tapis</option>
-                                <option value="1">J&apos;aime les chatons mignons et</option>
-                                <option value="2">Roi est &agrave; reine comme homme</option>
-                            </select>
-                        </div>
-                        <div class="option-row">
-                            <label>Token:</label>
-                            ' + stepperControl(id='tf-token-step', value='0', title='Token') + '
-                        </div>
-                        <div class="option-row">
-                            <label>Heads:</label>
-                            <select id="tf-num-heads" class="form-control input-sm">
-                                <option value="1">1</option>
-                                <option value="2">2</option>
-                                <option value="4" selected>4</option>
-                                <option value="8">8</option>
-                            </select>
-                        </div>
-                        <div class="option-row">
-                            <label>Model Dim:</label>
-                            <select id="tf-model-dim" class="form-control input-sm">
-                                <option value="32">32</option>
-                                <option value="64" selected>64</option>
-                                <option value="128">128</option>
-                            </select>
-                        </div>
-                        <div class="option-row">
-                            <label>Temp:</label>
-                            <input type="range" id="tf-temperature" min="0.1" max="5.0" step="0.1" value="1.0">
-                            <span id="tf-temp-value" class="stepper-value">1.0</span>
-                        </div>
-                        <div class="option-row">
-                            <label class="checkbox-inline tf-pe-label">
-                                <input type="checkbox" id="tf-use-pe" checked> Positional Enc.
-                            </label>
-                        </div>
-                        <div class="tf-actions-row">
-                            <button id="tf-btn-reset" class="btn btn-sm btn-danger">
-                                <i class="fa fa-undo"></i> Reset
-                            </button>
-                        </div>
-                    </div>
-                '}
+                {id: 'sizes', icon: 'fa-cubes', label: 'Sizes', content: '<div id="tf-sizes"></div>'},
+                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '<div id="tf-math"></div>'}
             ]
         ) }}
     </div>

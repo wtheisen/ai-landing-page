@@ -66,6 +66,7 @@ test('reading a head: next token, previous token, the first token, aligned', asy
     // BERT layer 2 head 0 (the default) looks at the next token
     const data = load(m.dataFile('bert', 'cat'));
     assert.equal(m.derive(m.normalizeState({}), data).pattern.kind, 'next');
+    assert.equal(m.describe(m.normalizeState({}), { pattern: { label: 'x' } }), 'BERT · layer 2 · head 0 · x');
 });
 
 test('parameter counts: BERT base 110 M, GPT-2 small 124 M, MarianMT 75 M', async () => {
@@ -86,7 +87,7 @@ test('derive: loading without data; the query row sums to 1; temperature flatten
     assert.equal(d.rows.length, 10);
     const hot = m.derive({ ...s, temp: 5 }, data);
     assert.ok(hot.entropy > d.entropy);
-    assert.ok(m.describe(s, d).includes('cross layer 3'));
+    assert.ok(m.describe(s, d).includes('cross-attention layer 3'));
 });
 
 test('normalize: arch-specific bounds and blocks', async () => {
@@ -94,5 +95,6 @@ test('normalize: arch-specific bounds and blocks', async () => {
     const s = m.normalizeState({ arch: 'original', layer: 11, head: 11, block: 'self', query: 99, temp: 9 });
     assert.deepEqual([s.layer, s.head, s.block, s.query, s.temp], [5, 7, 'enc', 6, 5]);
     const g = m.normalizeState({ arch: 'gpt2', block: 'cross', sentence: 'kitties', query: 99, temp: 0.04 });
-    assert.deepEqual([g.block, g.query, g.temp], ['self', 6, 0.1]);
+    assert.deepEqual([g.block, g.query, g.temp], ['dec', 6, 0.1]);
+    assert.equal(m.normalizeState({ arch: 'bert', block: 'cross' }).block, 'enc');
 });

@@ -20,8 +20,8 @@ export const SENTENCES = {
     king: { file: 2, label: 'King is to queen as man' },
 };
 export const SENTENCE_ORDER = ['cat', 'kitties', 'king'];
+/** Attention blocks: BERT's layers are encoder blocks, GPT-2's decoder blocks (masked, no cross-attention). */
 export const BLOCKS = {
-    self: { label: 'Self-attention' },
     enc: { label: 'Encoder self-attention' },
     dec: { label: 'Decoder masked self-attention' },
     cross: { label: 'Cross-attention' },
@@ -30,7 +30,7 @@ export const MIN_TEMP = 0.1, MAX_TEMP = 5;
 const HEAD_DIM = 64;
 
 export const dataFile = (arch, sentence) => `static/data/attention/${ARCHS[arch].file}-${SENTENCES[sentence].file}.json`;
-export const blocksOf = arch => (arch === 'original' ? ['enc', 'dec', 'cross'] : ['self']);
+export const blocksOf = arch => (arch === 'original' ? ['enc', 'dec', 'cross'] : arch === 'gpt2' ? ['dec'] : ['enc']);
 
 /** Token counts before the data loads: [queries, keys] for each block. */
 const COUNTS = {
@@ -171,7 +171,7 @@ export function parameters(arch) {
 // ---- state ----
 
 export const STATE_VERSION = 1;
-export const STATE_DEFAULTS = { arch: 'bert', sentence: 'cat', block: 'self', layer: 2, head: 0, query: 3, temp: 1 };
+export const STATE_DEFAULTS = { arch: 'bert', sentence: 'cat', block: 'enc', layer: 2, head: 0, query: 3, temp: 1 };
 
 /**
  * The old page's params: base.njk's URLStateManager saved its selects and inputs by id, rewriting the URL on every
@@ -223,6 +223,7 @@ export function derive(s, data = null) {
 
 export function describe(s, d) {
     if (d.loading) return 'loading…';
-    const where = `${ARCHS[s.arch].label} · ${s.arch === 'original' ? `${s.block} ` : ''}layer ${s.layer} · head ${s.head}`;
+    const part = { enc: 'encoder ', dec: 'decoder ', cross: 'cross-attention ' };
+    const where = `${ARCHS[s.arch].label} · ${s.arch === 'original' ? part[s.block] : ''}layer ${s.layer} · head ${s.head}`;
     return `${where} · ${d.pattern.label}`;
 }
