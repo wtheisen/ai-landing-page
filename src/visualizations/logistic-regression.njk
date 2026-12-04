@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "logistic-regression.html"
-extraScript: "static/js/logistic-regression.js"
+extraModule: "static/js/logistic-regression.js?v=runtime-1"
 tags: visualization
 cardTitle: "Logistic Regression"
 cardIcon: fa-percent
@@ -20,135 +20,56 @@ cardOrder: 18
 cardImage: static/img/vis_cards/logistic-regression.png
 ---
 
-{% from "components/legend.njk" import legend %}
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/metrics-panel.njk" import metricsPanel %}
-{% from "components/speed-control.njk" import speedControl %}
-{% from "components/stepper-control.njk" import stepperControl %}
 
-<link rel="stylesheet" href="static/css/logistic-regression.css">
+<link rel="stylesheet" href="static/css/logistic-regression.css?v=runtime-1">
 
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): tools, camera, plot, weights,
+   sigmoid, train, play (group: controls = train + play), progress, math. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
     <div class="col-md-7">
         <div class="panel panel-default">
             <div class="panel-heading">
                 <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-percent"></i> Classification Space</span>
-                    <div class="edit-toolbar active" id="edit-toolbar">
-                        <div class="btn-group edit-mode-buttons" role="group">
-                            <button type="button" class="btn btn-sm btn-default active" data-mode="inspect" title="Inspect points">Inspect</button>
-                            <button type="button" class="btn btn-sm btn-default" data-mode="add" title="Add points">
-                                <i class="fa fa-plus"></i> Add
-                            </button>
-                            <button type="button" class="btn btn-sm btn-default" data-mode="delete" title="Delete points">
-                                <i class="fa fa-minus"></i> Delete
-                            </button>
-                        </div>
-                        <div class="btn-group class-selector" role="group" id="class-selector">
-                            <button type="button" class="btn btn-sm btn-default active" data-class="0" title="Class 0">
-                                <span class="class-dot class-0"></span>
-                            </button>
-                            <button type="button" class="btn btn-sm btn-default" data-class="1" title="Class 1">
-                                <span class="class-dot class-1"></span>
-                            </button>
-                        </div>
-                        <button id="btn-clear-points" class="btn btn-sm btn-danger" title="Clear all points">
-                            <i class="fa fa-trash"></i> Clear
-                        </button>
-                    </div>
+                    <span class="panel-title-text"><i class="fa fa-percent"></i> Classification space</span>
+                    <div id="lr-tools" class="lr-tools"></div>
                 </div>
             </div>
-            <div class="logreg-geometry-toolbar">
-                <select id="geometry-view" class="form-control input-sm" aria-label="Geometry view"><option value="2d">2D boundary</option><option value="score">3D score</option><option value="probability" selected>3D probability</option></select>
-                <div class="btn-group btn-group-sm" role="group" aria-label="Camera view"><button class="btn btn-default active" data-camera="orbit" aria-pressed="true">Orbit</button><button class="btn btn-default" data-camera="side" aria-pressed="false">Side</button><button class="btn btn-default" data-camera="top" aria-pressed="false">Top-down</button></div>
-                <button id="fit-geometry" class="btn btn-default btn-sm">Fit view</button>
-                <button id="reset-camera" class="btn btn-default btn-sm">Reset view</button>
-            </div>
+            <div class="lr-toolbar"><div id="lr-camera" class="lr-camera"></div></div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper"><canvas id="logistic-canvas" width="560" height="400" tabindex="0" aria-label="Interactive classifier geometry. Use the point selector for keyboard inspection."></canvas></div>
+                <figure id="lr-plot" class="lr-plot">
+                    <canvas data-fig-canvas tabindex="0" aria-label="The classifier's geometry: the points, the boundary where p = 0.5, and in 3D the score or probability over the plane. Tap a point to follow it; pick it under Follow from the keyboard."></canvas>
+                    <figcaption><span class="lr-readout" role="status"></span> <span class="lr-hint"></span></figcaption>
+                    <div class="lr-legend" aria-hidden="true">
+                        <span><i class="lr-dot lr-c0"></i>Class 0</span><span><i class="lr-dot lr-c1"></i>Class 1</span>
+                        <span><i class="lr-dot lr-hollow"></i>Misclassified</span><span><i class="lr-line"></i>Boundary, p = 0.5</span>
+                        <span><i class="lr-ramp"></i>P(y = 1)</span><span><i class="lr-dot lr-sel"></i>Followed point</span>
+                    </div>
+                </figure>
             </div>
-            <div class="logreg-geometry-caption">
-                <div class="logreg-weight-controls">
-                    <div><label for="geometry-w1">w₁</label><input id="geometry-w1" type="number" min="-100" max="100" step="0.1" class="form-control input-sm"><input id="geometry-w1-slider" type="range" min="-20" max="20" step="0.1" aria-label="w₁ slider" data-url-ignore></div>
-                    <div><label for="geometry-w2">w₂</label><input id="geometry-w2" type="number" min="-100" max="100" step="0.1" class="form-control input-sm"><input id="geometry-w2-slider" type="range" min="-20" max="20" step="0.1" aria-label="w₂ slider" data-url-ignore></div>
-                    <div><label for="geometry-bias">w₀ (bias)</label><input id="geometry-bias" type="number" min="-100" max="100" step="0.1" class="form-control input-sm"><input id="geometry-bias-slider" type="range" min="-20" max="20" step="0.1" aria-label="w₀ (bias) slider" data-url-ignore></div>
-                </div>
-                <label class="checkbox-label"><input id="show-construction" type="checkbox" checked> Show selected point construction</label>
-                <p id="geometry-hint" class="note"></p>
-                <div class="logreg-point-row"><label for="selected-point">Inspect point</label><select id="selected-point" class="form-control input-sm"></select><span id="geometry-readout" role="status"></span></div>
-            </div>
-            <div class="panel-footer legend-footer">
-                {{ legend(
-                    items=[
-                        {class: 'class-0', label: 'Class 0'},
-                        {class: 'class-1', label: 'Class 1'},
-                        {class: 'boundary-line', label: 'p = 0.5', type: 'line'},
-                        {class: 'prob-gradient', label: 'P(y=1)', type: 'color'}
-                    ]
-                ) }}
+            <div class="panel-footer">
+                <div id="lr-weights"></div>
             </div>
         </div>
-
-        <!-- Sigmoid Panel -->
         <div class="panel panel-default">
             <div class="panel-heading">
                 <h3 class="panel-title"><i class="fa fa-line-chart"></i> Score → probability</h3>
             </div>
             <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="sigmoid-canvas" width="560" height="160" aria-label="Sigmoid curve with the selected point score and probability"></canvas>
-                </div>
+                <figure id="lr-sigmoid" class="lr-sigmoid">
+                    <canvas aria-label="The sigmoid curve, with the followed point's score and probability"></canvas>
+                    <figcaption>The gold marker is the followed point: its score z becomes its probability p. The curve never changes; as the weights change, the point moves along it.</figcaption>
+                </figure>
             </div>
         </div>
-
-        <p class="logreg-chart-note">The orange marker is the selected point: its score z becomes its probability p. The curve stays the same as the weights change; the point moves along it.</p>
-        <!-- Controls -->
         <div class="panel panel-default">
             <div class="panel-heading">
                 <h3 class="panel-title"><i class="fa fa-sliders"></i> Train the classifier</h3>
             </div>
-            <div class="panel-body compact-panel logreg-controls-panel">
-                <div class="logreg-options-col">
-                    <p class="note">Step updates all points once. Reset restores your starting weights and keeps the dataset. Editing weights starts a new run.</p>
-                    <div class="logreg-option-group">
-                        <div class="option-row">
-                            <label for="dataset-select">Dataset</label>
-                            <select id="dataset-select" class="form-control input-sm">
-                                <option value="custom">Custom (click to add)</option>
-                                <option value="linear" selected>Linearly Separable</option>
-                                <option value="overlap">Overlapping</option>
-                                <option value="moons">Moons</option>
-                                <option value="xor">XOR</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="logreg-option-group">
-                        <div class="option-row">
-                            <label for="lr-slider">Learning rate</label>
-                            <input type="range" id="lr-slider" min="0.01" max="2" step="0.01" value="0.5">
-                            <span id="lr-value" class="range-value">0.50</span>
-                        </div>
-                        <div class="option-row">
-                            <label for="iter-value">Iteration limit</label>
-                            {{ stepperControl(id='iter', value='200', title='', inputWidth='48px') }}
-                        </div>
-                    </div>
-                    <div class="logreg-option-group">
-                        <label class="checkbox-label"><input type="checkbox" id="show-probability" checked> Show probability shading / surface</label>
-                        <label class="checkbox-label"><input type="checkbox" id="show-boundary" checked> Show boundary</label>
-                    </div>
-                </div>
-                <div class="logreg-playback-col">
-                    <div class="btn-toolbar" role="toolbar">
-                        <button id="btn-train" class="btn btn-sm btn-success" title="Train"><i class="fa fa-play"></i> Train</button>
-                        <button id="btn-step" class="btn btn-sm btn-info" title="Step"><i class="fa fa-step-forward"></i> Step</button>
-                        <button id="btn-reset" class="btn btn-sm btn-danger" title="Reset"><i class="fa fa-refresh"></i> Reset</button>
-                    </div>
-                    {{ speedControl(value='7') }}
-                    <p class="note">Speed changes playback timing, not the learning rate.</p>
-                    <div class="playback-status"><span id="playback-step">Ready</span></div>
-                </div>
+            <div class="panel-body compact-panel lr-train-body">
+                <div id="lr-train"></div>
+                <div id="lr-play"></div>
             </div>
         </div>
     </div>
@@ -159,8 +80,8 @@ cardImage: static/img/vis_cards/logistic-regression.png
                 {id: 'math', icon: 'fa-superscript', label: 'Math', active: true, content: '
                     <div class="logreg-teaching">
                         <h4>Follow one prediction</h4>
-                        <p class="note">Select any point in the scene. These calculations follow its inputs and the current weights.</p>
-                        <div id="logreg-live-math"></div>
+                        <p class="note">Tap a point on the plot, or pick it under Follow. These calculations use its inputs and the current weights.</p>
+                        <div id="lr-math"></div>
                         <details><summary>Symbols and decision boundary</summary>
                             <p>x₁ and x₂ are inputs; y is the true class, either 0 or 1. w₁ and w₂ are weights; w₀ is the bias. p is the predicted probability of class 1.</p>
                             <div class="logreg-equation">z = w₀ + w₁x₁ + w₂x₂<br>p = σ(z) = 1 / (1 + e<sup>−z</sup>)</div>
@@ -181,7 +102,7 @@ cardImage: static/img/vis_cards/logistic-regression.png
                     <h4>What training minimizes</h4>
                     <div class="logreg-equation">L = (1/n) Σᵢ ℓᵢ<br>ℓᵢ = −yᵢ ln(pᵢ) − (1 − yᵢ) ln(1 − pᵢ)</div>
                     <p>Loss measures probability quality. Accuracy only counts which side of 0.5 each prediction falls on. Loss can improve while accuracy stays unchanged.</p>
-                    <p>Train runs batch updates until the iteration limit. Pause stops the run; Step performs one batch update.</p></div>
+                    <p>Train runs batch updates until the step limit; Pause stops it, and Step does one. Reset goes back to the starting weights. Changing a weight or the learning rate starts a new run from the weights shown.</p></div>
                 '},
                 {id: 'about', icon: 'fa-info-circle', label: 'Explore', content: '
                     <div class="logreg-teaching"><h4>Three experiments</h4>
@@ -190,34 +111,19 @@ cardImage: static/img/vis_cards/logistic-regression.png
                         <li><strong>When classes overlap.</strong><p>Choose Overlapping and train. Compare loss with accuracy: a confidently wrong prediction costs more than an uncertain one.</p></li>
                         <li><strong>A limit of a linear classifier.</strong><p>Choose XOR or Moons. Training can move and rotate a straight boundary, but cannot bend it. A curved probability surface does not create a curved decision boundary.</p></li>
                     </ol>
-                    <details><summary>Using the scene</summary><p>Select a point to connect the geometry, sigmoid chart, and Math tab. Switch to 2D to add or delete points. Hollow points are misclassified.</p><p>Drag to rotate, Shift-drag to pan, and scroll to zoom. Side and Top-down keep their elevation fixed. Edit weights directly to explore a different starting classifier.</p></details></div>
+                    <details><summary>Using the scene</summary><p>Tap a point to follow it in the plot, the sigmoid chart and the Math tab. Switch to 2D to add or delete points. Hollow points are misclassified.</p><p>Drag to turn the view, Shift-drag to pan, and scroll to zoom. Side and Top-down keep their elevation fixed. In 3D score, drag the coloured handles to change the weights.</p></details></div>
                 '}
             ]
         ) }}
-
-        {{ metricsPanel(
-            title='Training Metrics',
-            icon='fa-bar-chart',
-            metrics=[
-                {icon: 'fa-database', label: 'Points', id: 'metric-points', default: '0'},
-                {icon: 'fa-repeat', label: 'Iteration', id: 'metric-iteration', default: '-'},
-                {icon: 'fa-exclamation-triangle', label: 'Log-Loss', id: 'metric-loss', default: '-'},
-                {icon: 'fa-check-circle', label: 'Accuracy', id: 'metric-accuracy', default: '-'},
-                {icon: 'fa-sliders', label: 'Weights', id: 'metric-weights', default: '-'},
-                {icon: 'fa-dot-circle-o', label: 'Bias', id: 'metric-bias', default: '-'},
-                {icon: 'fa-info-circle', label: 'Status', id: 'metric-status', default: 'Add points to begin'}
-            ]
-        ) }}
-
-        <div class="logreg-training-summary"><h4>Latest batch update</h4><div id="logreg-last-update">Press Step to see how the weights change.</div><p class="note">Accuracy counts correct classes at p = 0.5. Log-loss measures the quality of the probabilities; lower is better.</p></div>
-        <!-- Loss Curve -->
-        <div class="panel panel-default" id="loss-curve-panel" style="display:none;">
+        <div class="panel panel-default">
             <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-line-chart"></i> Average loss over training</h3>
+                <h3 class="panel-title"><i class="fa fa-bar-chart"></i> Training progress</h3>
             </div>
-            <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="loss-curve-canvas" width="300" height="160"></canvas>
+            <div class="panel-body compact-panel">
+                <div id="lr-progress">
+                    <div class="lr-metrics"></div>
+                    <div class="lr-update"></div>
+                    <figure class="lr-loss" hidden><canvas aria-label="Average loss after each step"></canvas><figcaption>Average log loss after each step. Accuracy only counts the side of 0.5; loss also measures how confident each prediction is.</figcaption></figure>
                 </div>
             </div>
         </div>
