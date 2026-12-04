@@ -419,3 +419,28 @@ that renormalized the whole row (a typed 0.9 could show as 0.69).
   settings + play), `sequence`, `metrics` (probabilities and the A and B matrices), `trellis` (Viterbi).
 - Changed from the old page: a link or mirror shows the same sequence; HMM mode tags the current state with what it
   emits; P(observations) by the forward algorithm sits beside the joint and Viterbi probabilities.
+
+## Minimax (rebuilt 2026-12-04)
+
+Rebuilt rather than moved in page mode. The old page drew pre-computed tic-tac-toe trees (`static/data/tictactoe-*.bin.gz`,
+through a worker and Sigma.js from a CDN). It had no state functions, and most of its controls did nothing: the
+Alpha-Beta checkbox, Move Order, the heuristic weights and the cutoff counts were never wired, and Nim only showed an alert.
+
+- `static/js/minimax-model.js` (tests: `tests/minimax-model.test.cjs`, `tests/minimax-saved-states.test.cjs`): both
+  games behind one interface, the old heuristic, and `search`, a live depth-limited minimax with optional alpha-beta.
+  It records the root and every child of an open node: value, α and β on entry, what the search proved (`lo`, `hi`:
+  exact, ≥, ≤ or a range), cuts, and the moves never searched. The search stops past 2,000,000 nodes (shown as "too
+  large"). It reproduces the old trees' numbers: a finished game scores ±(win + 10 − ply), ties keep the first move,
+  and the empty board to depth 9 is 549,946 nodes.
+- Nim: whoever takes the last object wins. MAX is the player to move at the root. The heuristic is 0 (no guess).
+- State v1: `game`, `position` (a preset, or `custom` with `board`, set by "Search from here"), `piles`, `depth`
+  (1 to the moves left), `alphabeta`, `order` / `nimOrder`, `orderSeed`, the weights `win, two, one, center, corner`,
+  `open` (the expanded nodes by path: moves joined with `.`, a Nim move is `pile-take`) and `sel`. Hover is ui.
+- Old links: `position-preset`, `use-alphabeta`, `move-ordering`, `nim-preset` and the `h-*` weights. `tree-zoom-slider`
+  is dropped; the depth was a span, never saved. The chapters do not link the page.
+- Parts: `badge`, `tree` (figure: tap a node to open it, again to close it), `settings`, `actions` (Follow the best
+  line, Search from here, Collapse; Nim's piles) (group `controls` = settings + actions), `node`, `metrics`, `heuristic`.
+- Changed from the old page: alpha-beta, move order, the weights and Nim work. Pruned moves are drawn dashed, with
+  the cut marked; Search compares the node count against plain minimax. The tree is drawn on a canvas, with no CDN.
+- The runtime's `clampByControls` now leaves a stepper's `max(state)` function to the page's normalize (before, it
+  would have produced NaN).
