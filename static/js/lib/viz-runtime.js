@@ -1,0 +1,273 @@
+/**
+ * viz-runtime: the shared runtime for visualizer pages (see VIZ_RUNTIME.md).
+ *
+ *   const viz = defineViz({
+ *     id: 'knn', version: 1,
+ *     state: {...},            // shared state: URLs, eai-state / eai-set-state / eai-changed, mirroring
+ *     ui: {...},               // local UI state (tool mode, playing, hover): never leaves the page
+ *     normalize(state) {...},  // optional: clamp / repair a state (controls clamp their own keys first)
+ *     derive(state) {...},     // pure model output, recomputed when the state changes
+ *     views: { plot: { el, figure: true, render(el, state, derived, viz) }, controls: { el, controls: [...] } },
+ *     legacy: { 'old-url-param': 'stateKey' },
+ *   });
+ *   viz.set({ k: 5 }); viz.setUI({ mode: 'add' }); viz.get(); viz.on('change', fn); await viz.ready;
+ *
+ * URLs: ?state=<b64 JSON> (the old EAIFigure encoding), ?embed=1|viz|fig as before, and
+ * ?embed=part&parts=plot,controls[&layout=row] to show named parts alone.
+ * Messages (from the parent frame, or the page itself when top-level): eai-get-state, eai-set-state,
+ * eai-snapshot {part?}. Posted: eai-ready {v: 2, parts, state}, eai-state, eai-snapshot, and eai-changed {state}
+ * after a local change (never after a remote one, so two mirrored copies cannot loop).
+ */
+import { renderControls } from './viz-controls.js';
+
+// ---- pure helpers (tested in tests/viz-runtime.test.cjs) ----
+
+export function encodeState(o) {
+    return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function decodeState(t) {
+    try { return JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(t).replace(/-/g, '+').replace(/_/g, '/'))))); }
+    catch (e) { return null; }
+}
+
+/** Read a query string: embed mode, the parts asked for, their layout, ?state= and the other params. */
+export function parseQuery(search) {
+    const p = new URLSearchParams(search || '');
+    const embed = p.get('embed');
+    const parts = (p.get('parts') || '').split(',').map(s => s.trim()).filter(Boolean);
+    const params = {};
+    p.forEach((v, k) => { if (!['embed', 'parts', 'layout', 'state', 'dpr', 'theme'].includes(k)) params[k] = v; });
+    return { embed, parts, layout: p.get('layout') === 'row' ? 'row' : 'stack', state: p.has('state') ? decodeState(p.get('state')) : null, params };
+}
+
+/** Turn an old URLStateManager param value into the type of the default it replaces. */
+function coerce(v, like) {
+    if (typeof like === 'boolean') return v === '1' || v === 'true' || v === 'on';
+    if (typeof like === 'number') { const n = Number(v); return Number.isFinite(n) ? n : like; }
+    return v;
+}
+
+/** Start from the defaults, then old-style params through the legacy map, then ?state= (which wins). */
+export function initialState(defaults, query, legacy = {}) {
+    const s = { ...defaults };
+    for (const [param, key] of Object.entries(legacy)) {
+        if (query.params[param] !== undefined && key in defaults) s[key] = coerce(query.params[param], defaults[key]);
+    }
+    if (query.state && typeof query.state === 'object') {
+        for (const k of Object.keys(defaults)) if (k in query.state) s[k] = query.state[k];
+    }
+    return s;
+}
+
+/** Clamp and validate the keys that controls own: a stepper stays an integer in range, a select stays one of its options. */
+export function clampByControls(state, controls) {
+    const s = { ...state };
+    for (const c of controls) {
+        if (!c.key || !(c.key in s)) continue;
+        const v = s[c.key];
+        if (c.type === 'stepper' || c.type === 'slider') {
+            let n = Number(v);
+            if (!Number.isFinite(n)) n = c.default ?? c.min ?? 0;
+            if (c.min !== undefined) n = Math.max(c.min, n);
+            if (c.max !== undefined) n = Math.min(c.max, n);
+            if (c.type === 'stepper') n = Math.round(n);
+            s[c.key] = n;
+        } else if ((c.type === 'select' || c.type === 'segmented') && c.options) {
+            if (!c.options.some(o => o.value === v)) s[c.key] = c.options[0].value;
+        } else if (c.type === 'toggle') {
+            s[c.key] = !!v;
+        }
+    }
+    return s;
+}
+
+export function flatControls(views) {
+    const out = [];
+    const walk = list => list.forEach(c => Array.isArray(c) ? walk(c) : out.push(c));
+    Object.values(views).forEach(v => v.controls && walk(v.controls));
+    return out;
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// ---- canvas helper for views ----
+
+/** Size a canvas's backing store to its CSS box at the device pixel ratio; returns a context in CSS pixels. */
+export function fitCanvas(canvas) {
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, width: r.width, height: r.height };
+}
+
+// ---- the runtime ----
+
+export function defineViz(spec) {
+    const F = window.EAIFigure || { mode: null, post: (m) => window.parent.postMessage(m, '*') };
+    F.managed = true;                                       // base.njk's timers and listener step aside
+    const query = parseQuery(location.search);
+    if (F.pendingState) F.pendingState();                   // base.njk decoded ?state= too; it's ours now
+    const views = spec.views || {};
+    const controls = flatControls(views);
+    const uiKeys = new Set(Object.keys(spec.ui || {}));
+    const normalize = s => { const c = clampByControls(s, controls.filter(c => !uiKeys.has(c.key))); return spec.normalize ? spec.normalize(c) : c; };
+
+    let state = normalize(initialState(spec.state, query, spec.legacy));
+    let ui = { ...(spec.ui || {}) };
+    let derived = null, derivedFor = null, frame = 0, changedFrame = 0, urlTimer = 0, ready = false;
+    const queue = [], listeners = { change: [] };
+    const els = {}, controlSets = {};
+
+    const viz = {
+        id: spec.id,
+        get: () => JSON.parse(JSON.stringify(state)),
+        get state() { return state; },
+        get ui() { return ui; },
+        derived() { if (derivedFor !== state) { derived = spec.derive ? spec.derive(state) : null; derivedFor = state; } return derived; },
+        set(patch, opts = {}) {
+            const next = normalize({ ...state, ...(typeof patch === 'function' ? patch(state) : patch) });
+            if (same(next, state)) return;
+            state = next;
+            const source = opts.source || 'local';
+            schedule();
+            writeURL();
+            if (source === 'local') sendChanged();
+            listeners.change.forEach(fn => fn(state, source));
+        },
+        setUI(patch) { const next = { ...ui, ...patch }; if (same(next, ui)) return; ui = next; schedule(); },
+        on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return () => { listeners[ev] = listeners[ev].filter(f => f !== fn); }; },
+        render: () => schedule(),
+        url() { return location.origin + location.pathname + '?state=' + encodeState({ v: spec.version || 1, ...state }); },
+        parts: Object.keys(views),
+        embed: query.embed,
+    };
+
+    // parts: ?embed=part&parts=a,b moves those views into one container and hides everything else
+    function mountParts() {
+        for (const [name, v] of Object.entries(views)) {
+            const el = typeof v.el === 'string' ? document.querySelector(v.el) : v.el;
+            if (!el) { console.warn('[viz-runtime] no element for part', name); continue; }
+            el.setAttribute('data-viz-part', name);
+            els[name] = el;
+            if (v.controls) controlSets[name] = renderControls(el, v.controls, viz);
+        }
+        if (query.embed === 'part') {
+            document.documentElement.setAttribute('data-embed', 'part');
+            const want = (query.parts.length ? query.parts : [Object.keys(views).find(n => views[n].figure) || Object.keys(views)[0]]).filter(n => els[n]);
+            const box = document.createElement('div');
+            box.className = 'viz-parts';
+            box.setAttribute('data-layout', query.layout);
+            want.forEach(n => { const w = document.createElement('div'); w.className = 'viz-part-slot'; w.setAttribute('data-slot', n); w.appendChild(els[n]); box.appendChild(w); });
+            (document.getElementById('main-content') || document.body).appendChild(box);
+        }
+    }
+
+    function shown(name) { const el = els[name]; return el && el.getClientRects().length > 0; }
+
+    function renderNow() {
+        frame = 0;
+        const d = viz.derived();
+        for (const [name, v] of Object.entries(views)) {
+            if (!els[name]) continue;
+            if (controlSets[name]) controlSets[name].sync(state, ui, d);
+            if (v.render && shown(name)) v.render(els[name], state, d, viz);
+        }
+    }
+    function schedule() { if (!frame) frame = requestAnimationFrame(renderNow); }
+
+    // ?state= is kept current; other params (embed, parts, theme, dpr) are kept as they are
+    function writeURL() {
+        clearTimeout(urlTimer);
+        urlTimer = setTimeout(() => {
+            const p = new URLSearchParams(location.search);
+            Object.keys(spec.legacy || {}).forEach(k => p.delete(k));
+            p.set('state', encodeState({ v: spec.version || 1, ...state }));
+            history.replaceState(history.state, '', location.pathname + '?' + p.toString() + location.hash);
+        }, 250);
+    }
+
+    // eai-changed: at most one per frame, the last state wins
+    function sendChanged() {
+        if (window.parent === window || changedFrame) return;
+        changedFrame = requestAnimationFrame(() => { changedFrame = 0; post({ type: 'eai-changed', state: viz.get() }); });
+    }
+
+    function post(msg, to, origin) {
+        msg.page = location.pathname.split('/').pop();
+        (to || window.parent).postMessage(msg, origin && origin !== 'null' ? origin : '*');
+    }
+
+    // a snapshot of a part: its canvases and SVGs drawn at their places, at the backing-store resolution
+    async function snapshot(partName) {
+        const name = partName || Object.keys(views).find(n => views[n].figure) || Object.keys(views)[0];
+        const v = views[name], el = els[name];
+        if (!el) return { png: null, width: 0, height: 0 };
+        if (v.snapshot) return v.snapshot(el, state, viz.derived());
+        renderNow();
+        const box = el.getBoundingClientRect();
+        const layers = [...el.querySelectorAll('canvas, svg')].filter(n => !(n.ownerSVGElement) && n.getClientRects().length);
+        if (!layers.length) return { png: null, width: box.width, height: box.height };
+        const first = layers.find(n => n.tagName === 'CANVAS');
+        const k = first ? first.width / (first.getBoundingClientRect().width || 1) : (window.devicePixelRatio || 1);
+        const out = document.createElement('canvas');
+        out.width = Math.round(box.width * k); out.height = Math.round(box.height * k);
+        const ctx = out.getContext('2d');
+        for (const n of layers) {
+            const b = n.getBoundingClientRect(), x = (b.left - box.left) * k, y = (b.top - box.top) * k;
+            if (n.tagName === 'CANVAS') { ctx.drawImage(n, x, y, b.width * k, b.height * k); continue; }
+            const copy = n.cloneNode(true), src = n.querySelectorAll('*'), dst = copy.querySelectorAll('*');
+            for (let i = 0; i < src.length; i++) {
+                const cs = getComputedStyle(src[i]);
+                ['stroke', 'stroke-width', 'stroke-dasharray', 'fill', 'opacity', 'font-size', 'font-family', 'font-weight'].forEach(p => dst[i].style.setProperty(p, cs.getPropertyValue(p)));
+            }
+            copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); copy.setAttribute('width', b.width); copy.setAttribute('height', b.height);
+            await new Promise(done => {
+                const img = new Image();
+                img.onload = () => { ctx.drawImage(img, x, y, b.width * k, b.height * k); done(); };
+                img.onerror = done;
+                img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+            });
+        }
+        let png = null;
+        try { png = out.toDataURL('image/png'); } catch (e) { /* tainted */ }
+        return { png, width: box.width, height: box.height };
+    }
+
+    window.addEventListener('message', async (e) => {
+        if (e.source !== window.parent && e.source !== window) return;      // only our frame host, or ourselves top-level
+        const d = e.data;
+        if (!d || typeof d !== 'object' || d.page !== undefined) return;    // our own posts carry page
+        if (d.type === 'eai-get-state') post({ type: 'eai-state', url: viz.url(), full: true, state: viz.get() }, e.source, e.origin);
+        else if (d.type === 'eai-set-state' && d.state && typeof d.state === 'object') {
+            if (ready) viz.set(d.state, { source: 'remote' }); else queue.push(d.state);
+        } else if (d.type === 'eai-snapshot') {
+            await viz.ready;
+            post({ type: 'eai-snapshot', ...(await snapshot(d.part)) }, e.source, e.origin);
+        }
+    });
+
+    // EAIFigure.url() and older callers still work through register
+    if (F.register) F.register(() => viz.get(), s => viz.set(s, { source: 'remote' }));
+
+    viz.ready = (async () => {
+        if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
+        mountParts();
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        renderNow();
+        ready = true;
+        while (queue.length) viz.set(queue.shift(), { source: 'remote' });
+        if (window.ResizeObserver) {
+            const ro = new ResizeObserver(() => schedule());
+            Object.values(els).forEach(el => ro.observe(el));
+        }
+        new MutationObserver(() => schedule()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        if (F.mode || query.embed) post({ type: 'eai-ready', v: 2, parts: Object.keys(els), state: viz.get() });
+        return viz;
+    })();
+
+    window.viz = viz;   // for the console and tests
+    return viz;
+}
