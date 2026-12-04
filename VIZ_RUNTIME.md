@@ -606,6 +606,23 @@ selects only regenerated random matrices.
 - Parts: `badge`, `unroll` (figure; click a step, click the arrow between cells or a context bar to cut), `cell`
   (inside the picked step), `text`, `steps`, `settings` (group `controls` = text + steps + settings), `math` (Math tab).
 
+## BPE (rebuilt 2026-12-04)
+
+Rebuilt: a fixed 720 × 700 canvas of four zones; a metrics panel outside the info tabs; the "vocabulary" listed only the
+tokens present in the corpus, not the base symbols plus one per merge; nothing showed what the learned rules do to a
+new word, which is what a tokenizer is for.
+
+- `static/js/bpe-model.js` (tests: `tests/bpe-model.test.cjs`, `tests/bpe-saved-states.test.cjs`): `parseWords` (spaces
+  or commas, `word×3` repeats, at most 40 words of 16 characters), `wordTypes`, `countPairs` (weighted by word count,
+  in first-seen order), `bestPair` (ties: first seen, as the old page), `applyMerge`, `train` (the corpus before
+  every merge, so any step can be shown), `vocabulary`, `encode` (replay the first k rules, with a trace).
+- State v1: `corpus ('default' | 'hello' | 'classic' | 'custom'), words (the custom text), max (1–30 merges), step
+  (merges made, clamped to those there are), probe (the word to tokenize)`.
+- Old params (base.njk's URLStateManager, rewritten on every load): `corpus` (default, hello, custom). The custom words
+  and the merge count were never saved; an old custom link opens the default words to edit.
+- Parts: `badge`, `corpus` (figure; click a word to tokenize it), `play`, `pairs`, `rules`, `encode`, `words`,
+  `settings` (group `controls` = play + words + settings), `vocab` (Vocabulary tab), `math` (Math tab).
+
 ## Cross-entropy (rebuilt 2026-12-04)
 
 Rebuilt: 1,300 lines saving only the epoch slider; the mode, the sample and the dragged bars were never saved.
