@@ -288,7 +288,7 @@ b-out pre { margin: 0; padding: 4pt 7pt; font-family: var(--font-mono); font-siz
 .print-only { display: none; }
 .web-only { }
 
-/* ---------- print: one 6x9 sheet per page ---------- */
+/* ---------- print: one 6x9 sheet per page (the Reading's; the Workbook's sheets are letter, as the export sets) ---------- */
 @page { size: 6in 9in; margin: 0; }
 @media print {
   body { background: #fff; }
@@ -323,6 +323,7 @@ b-out .label { display: flex; flex-wrap: wrap; align-items: center; column-gap: 
 .run-bar .run-status { color: var(--ink-muted); font-size: 7.5pt; }
 .run-bar .colab-tag { font: 700 7.5pt var(--font-mono); color: #B06000; border: 1px dashed #E37400; border-radius: 3px; padding: 0 4pt; }   /* Colab-only code (2026-11-15) */
 .run-bar button[data-a="colab"] { color: #B06000; border-color: #E37400; }
+.run-bar button[data-a="molab"] { color: #1C6E5A; border-color: #2A9D7F; }   /* the marimo copy in molab (2026-12-04) */
 .run-editor { display: block; width: 100%; box-sizing: border-box; font-family: var(--font-mono); font-size: 9.4pt; line-height: 1.4; padding: 5pt 7pt; border: 1px solid var(--blue-text); border-radius: 4px; resize: vertical; tab-size: 4; }
 .view b-out pre { max-height: 14em; overflow: auto; }
 b-out pre.run-err { color: var(--red-text); }
@@ -338,7 +339,7 @@ b-answers { display: flex; }
 
 /* ---------- drawings: an <svg class="draw"> block in the text flow, or one page-sized overlay per page ---------- */
 svg.draw { display: block; width: 100%; height: auto; align-self: center; overflow: visible; }
-/* a drawing given a size (in pt) never runs wider than its column: a drawing sized on a slide fits the 6 × 9 Workbook (2026-10-29) */
+/* a drawing given a size (in pt) never runs wider than its column: a drawing sized on a slide fits the Reading's 6 × 9 page (2026-10-29) */
 svg.draw:not(.overlay):not([style*="absolute"]) { max-width: 100%; }
 svg.draw[data-align="left"]:not(.overlay) { align-self: flex-start; margin-left: 0 !important; margin-right: auto !important; }   /* Eric 2026-11-01: drawings align like figures */
 svg.draw[data-align="right"]:not(.overlay) { align-self: flex-end; margin-left: auto !important; margin-right: 0 !important; }
@@ -841,7 +842,7 @@ div.wbox > b-eq.wstart { position: absolute; top: 0; left: 0; border: 0; backgro
 b-out[wrap] pre, .book[data-view] b-out[wrap] pre { white-space: pre-wrap !important; overflow-x: hidden !important; overflow-wrap: break-word; }
 b-out[wrap] .otk { white-space: pre; overflow-wrap: normal; }
 
-/* Saved plots under an Output (b-out figs, 2026-11-10) on a 6 × 9 Workbook page: no taller than 120pt, so a plot
+/* Saved plots under an Output (b-out figs, 2026-11-10) on a Workbook page (then 6 × 9): no taller than 120pt, so a plot
    saved for a slide doesn't push the page over (rnn p-043pd: 647 of 622 at full column width) */
 .book[data-view="workbook"] b-out > .run-figs img { max-height: 120pt; width: auto; }
 
@@ -849,6 +850,17 @@ b-out[wrap] .otk { white-space: pre; overflow-wrap: normal; }
 svg.draw[data-ed-al]:not(.ed-sel) > :not(defs):not(marker) { visibility: hidden; }
 .page:has(> svg.draw.ed-sel[data-ed-al]) > svg.al-clone { display: none; }
 svg.al-clone { z-index: 1; }
+
+/* definition cards (2026-12-05, list #7: Book.addCards, termsInstall): the cards' HTML waits hidden; a tap shows a copy */
+.card-defs { display: none !important; }
+.term-card.card-shown { font: 15px/1.4 Arial, Helvetica, sans-serif; color: #222; }
+.term-card.card-shown > * { margin: 0 0 8px; }
+.term-card.card-shown > :last-child { margin-bottom: 0; }
+.term-card.card-shown h2 { font-size: 18px; color: var(--navy, #002B5B); }
+.term-card.card-shown img, .term-card.card-shown svg { max-width: 100%; height: auto; }
+.page.glossary .gl-card > * { margin: 0 0 6pt; }
+.page.glossary .gl-card + .gl-card { margin-top: 10pt; }
+@media print { .term-card, .card-defs { display: none !important; } }
 </style>
 </head>
 <body>
@@ -16345,9 +16357,271 @@ L 369.276456 12
   <p data-b="x7luv"><code>support_</code> holds the positions of the support vectors (the games with <b-m tex="α_i &gt; 0"><span class="c red sym" data-at="0,3" data-k="α_i">α<sub>i</sub></span> &gt; 0</b-m>), so the linear SVM keeps <span class="num">49</span> of its <span class="num">103</span> training games and the RBF keeps <span class="num">55</span>. Our labels can stay <span class="num">0</span> and <span class="num">1</span>, sklearn turns them into <span class="num">−1</span> and <span class="num">+1</span> itself. Notice that we still divide the yards by <span class="num">100</span>. The RBF kernel works with distances, so <b class="warn">the units of each feature change the answer</b>, the same reason we rescaled features before LASSO.</p>
   
 <div class="foot" data-rt=""><span>Support Vector Machines · Kernels</span><span>24</span></div></section>
+<div class="card-defs" aria-hidden="true"><div class="card-def" data-card="pd-read-csv"><h2 data-b="udail">pd.read_csv</h2>
+  <p data-b="5a9ub">Reads a CSV file (a path or a URL) into a <b class="def">DataFrame</b>: one row per line, one column per field.</p>
+  <b-code lang="python" files="https://ai.williamtheisen.com/static/data/ai2ai/nd_football.csv" data-b="hfjt9"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div><div class="src"><div class="ln"><span class="kw">import</span> pandas <span class="kw">as</span> pd</div><div class="ln"></div><div class="ln">games = pd.read_csv(<span class="st">"nd_football.csv"</span>)</div><div class="ln"><span class="bi">print</span>(games.shape)</div><div class="ln">cols = [<span class="st">"opponent"</span>, <span class="st">"nd_points"</span>, <span class="st">"opponent_points"</span>]</div><div class="ln"><span class="bi">print</span>(games[cols].head(<span class="nu">3</span>))</div></div></b-code>
+  <b-out data-b="futq6"><div class="label">Output</div><pre>(<span class="nu nn">141</span>, <span class="nu nn">45</span>)
+                  opponent  nd_points  opponent_points
+<span class="nu nn">0</span>          Navy Midshipmen         <span class="nu nn">50</span>               <span class="nu nn">10</span>
+<span class="nu nn">1</span>      Purdue Boilermakers         <span class="nu nn">20</span>               <span class="nu nn">17</span>
+<span class="nu nn">2</span>  Michigan State Spartans         <span class="nu nn">20</span>                <span class="nu nn">3</span></pre></b-out>
+  <p data-b="gc9rs">The first line becomes the column names. Always look at what you got: <span class="mono">df.shape</span>, <span class="mono">df.head()</span> and <span class="mono">df.columns</span>.</p></div><div class="card-def" data-card="tools"><h2 data-b="npmyj">Tools</h2>
+  <p data-b="ub4vo"><b class="ex">Tools</b>: functions the <b class="def">harness</b> lets the model use, like searching the schedule, checking today's date or running code.</p>
+  <svg class="draw" viewBox="0 0 560 250" role="img" aria-label="" data-b="g18pl">
+    <defs>
+      <marker id="ah000000-bkgoi" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#000000"></path>
+      </marker>
+    </defs>
+    <rect x="70.0" y="10.0" width="420.0" height="230.0" rx="16.0" fill="#FFFFFF" stroke="#002B5B" stroke-width="1.8" stroke-dasharray="7 4"></rect>
+    <text x="280.0" y="30.0" font-size="12.0" fill="#002B5B" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">harness</text>
+    <g id="harness-around-bkgoi-s1">
+      <rect x="225.0" y="100.0" width="110.0" height="56.0" rx="6.0" fill="#D9D2E9" stroke="#8E7CC3" stroke-width="1.3"></rect>
+      <text x="280.0" y="126.0" font-size="13.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">model</text>
+      <text x="280.0" y="138.5" font-size="8.5" fill="#333333" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">next token</text>
+    </g>
+    <g id="harness-around-bkgoi-s2">
+      <rect x="85.0" y="44.0" width="110.0" height="44.0" rx="6.0" fill="#CCCCCC" stroke="#666666" stroke-width="1.3"></rect>
+      <text x="140.0" y="64.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">system prompt</text>
+      <text x="140.0" y="75.5" font-size="7.5" fill="#333333" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">who it is, what it can't see</text>
+    </g>
+    <g id="harness-around-bkgoi-s3">
+      <rect x="225.0" y="44.0" width="110.0" height="44.0" rx="6.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.3"></rect>
+      <text x="280.0" y="64.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">tools</text>
+      <text x="280.0" y="75.5" font-size="7.5" fill="#333333" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">search, today, run code</text>
+    </g>
+    <g id="harness-around-bkgoi-s4">
+      <rect x="365.0" y="44.0" width="110.0" height="44.0" rx="6.0" fill="#D9EAD3" stroke="#93C47D" stroke-width="1.3"></rect>
+      <text x="420.0" y="64.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">retriever (RAG)</text>
+      <text x="420.0" y="75.5" font-size="7.5" fill="#333333" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">Friday</text>
+    </g>
+    <g id="harness-around-bkgoi-s5">
+      <rect x="85.0" y="106.0" width="110.0" height="44.0" rx="6.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.3"></rect>
+      <text x="140.0" y="126.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">agent loop</text>
+      <text x="140.0" y="137.5" font-size="7.5" fill="#333333" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">run calls, call again</text>
+    </g>
+    <g id="harness-around-bkgoi-s6">
+      <rect x="365.0" y="106.0" width="110.0" height="44.0" rx="6.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.3"></rect>
+      <text x="420.0" y="126.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">context</text>
+      <text x="420.0" y="137.5" font-size="7.5" fill="#333333" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">notes, compaction</text>
+    </g>
+    <g id="harness-around-bkgoi-s7">
+      <rect x="85.0" y="170.0" width="110.0" height="44.0" rx="6.0" fill="#F4CCCC" stroke="#E06666" stroke-width="1.3"></rect>
+      <text x="140.0" y="190.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">permissions</text>
+      <text x="140.0" y="201.5" font-size="7.5" fill="#333333" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">ask first, sandbox</text>
+    </g>
+    <g id="harness-around-bkgoi-s8">
+      <rect x="225.0" y="170.0" width="110.0" height="44.0" rx="6.0" fill="#CCCCCC" stroke="#666666" stroke-width="1.3"></rect>
+      <text x="280.0" y="190.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">subagents</text>
+      <text x="280.0" y="201.5" font-size="7.5" fill="#333333" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">fresh context</text>
+    </g>
+    <g id="harness-around-bkgoi-s9">
+      <rect x="365.0" y="170.0" width="110.0" height="44.0" rx="6.0" fill="#D9EAD3" stroke="#93C47D" stroke-width="1.3"></rect>
+      <text x="420.0" y="190.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">checks</text>
+      <text x="420.0" y="201.5" font-size="7.5" fill="#333333" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">tests, linters</text>
+    </g>
+    <g id="harness-around-bkgoi-s10">
+      <rect x="4.0" y="106.0" width="54.0" height="44.0" rx="6.0" fill="#F4CCCC" stroke="#E06666" stroke-width="1.3"></rect>
+      <text x="31.0" y="131.8" font-size="11.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">you</text>
+    </g>
+    <g id="harness-around-bkgoi-s11">
+      <rect x="502.0" y="106.0" width="54.0" height="44.0" rx="6.0" fill="#D9EAD3" stroke="#93C47D" stroke-width="1.3"></rect>
+      <text x="529.0" y="131.5" font-size="10.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">answer</text>
+    </g>
+    <line x1="59.0" y1="128.0" x2="69.0" y2="128.0" stroke="#000000" stroke-width="1.3" marker-end="url(#ah000000-bkgoi)" data-a="harness-around-bkgoi-s10" data-a-at="r:0.500:1"></line>
+    <line x1="491.0" y1="128.0" x2="501.0" y2="128.0" stroke="#000000" stroke-width="1.3" marker-end="url(#ah000000-bkgoi)" data-b="harness-around-bkgoi-s11" data-b-at="l:0.500:1"></line>
+  </svg>
+  <p data-b="gtyr2"><b class="take">The model asks for one, the harness runs it</b>.</p></div></div>
+
+
+
 
 </main>
 <script>(function(){function z(){var W=Math.min(window.innerWidth,document.documentElement.clientWidth||1e9,screen.width||1e9);var w=Math.min(1,(W-32)/576);document.documentElement.style.setProperty('--zoom',w)}z();window.addEventListener('resize',z)})();document.addEventListener('click',function(e){[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){if(!d.contains(e.target))d.open=false})});document.addEventListener('keydown',function(e){if(e.key==='Escape')[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){d.open=false})});[].forEach.call(document.querySelectorAll('.navbar .toc a'),function(a){a.addEventListener('click',function(){a.closest('details').open=false})});addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='eai-embed-height'||!(d.height>100))return;[].forEach.call(document.querySelectorAll('b-embed iframe'),function(f){if(f.contentWindow===e.source)f.style.height=Math.min(d.height,2400)+'px'})});(function(){var fs=[].slice.call(document.querySelectorAll('iframe[data-frame]'));if(!fs.length)return;var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.src=e.target.getAttribute('data-frame');io.unobserve(e.target)}})},{rootMargin:'600px'});fs.forEach(function(f){io.observe(f)})})();function eaiLiveFig(fig){var u=fig.getAttribute('viz');if(fig._viz||!u||!/^https?:\/\//.test(u))return;fig._viz=1;fig.classList.add('viz');var io=new IntersectionObserver(function(es){if(!es.some(function(e){return e.isIntersecting}))return;io.disconnect();var f=document.createElement('iframe');f.className='vizf';f.title=fig.getAttribute('alt')||'Interactive figure';f.setAttribute('scrolling','no');f.src=u+(u.indexOf('?')<0?'?':'&')+'embed=fig&theme=light';var a=document.createElement('a');a.className='vizl';a.href=u;a.target='_blank';a.rel='noopener';a.textContent='Live · open the full tool ↗';addEventListener('message',function on(e){if(e.source!==f.contentWindow||!e.data||e.data.type!=='eai-ready')return;removeEventListener('message',on);fig.classList.add('viz-on')});fig.appendChild(f);fig.appendChild(a)},{rootMargin:'300px'});io.observe(fig)};[].forEach.call(document.querySelectorAll('b-fig[viz]'),eaiLiveFig);
+(function (defs, root, others, cards) {
+  // cards (2026-12-05, list #7: tools/agent/cards.py): {imports, cards: [{id, title, terms, calls}]}, each card's
+  // HTML in the page already (div.card-defs > [data-card], Book.addCards): a term's or a library call's tap shows it
+  defs = defs || {}; others = others || {}; cards = cards || { imports: {}, cards: [] };
+  var cardOf = {};   // a term key ("a|b") -> its card
+  (cards.cards || []).forEach(function (c) { if (c.terms && c.terms.length) cardOf[c.terms.join('|')] = c; });
+  var keys = Object.keys(cardOf).concat(Object.keys(defs).filter(function (t) { return !(t in cardOf); }), Object.keys(others).filter(function (t) { return !(t in defs) && !(t in cardOf); }));
+  if (!keys.length && !(cards.cards || []).length) return;
+  function re(t) {
+    var alts = t.split('|').map(function (a) { return a.trim(); }).filter(Boolean).map(function (a) {
+      var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'); };
+      if (/y$/.test(a)) return esc(a.slice(0, -1)) + '(?:y|ies|ys)';
+      return esc(a) + (/[A-Za-z]$/.test(a) ? '(?:s|es)?' : '');
+    });
+    if (!alts.length) return null;
+    var exact = t.split('|').some(function (a) { return /[A-Z].*[A-Z]|^\s*[A-Z]{2,}|\d/.test(a); });
+    try { return new RegExp('(?<![\\w-])(?:' + alts.join('|') + ')(?![\\w-])', exact ? 'g' : 'gi'); } catch (e) { return null; }
+  }
+  var regs = keys.sort(function (a, b) { return b.length - a.length; }).map(function (t) { return [t, re(t)]; }).filter(function (x) { return x[1]; });
+  // a call in code: the dotted name under the tap, through the chapter's imports (as cards.py names)
+  function callCard(text, at) {
+    var r = /(\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)/g, m;
+    while ((m = r.exec(text))) {
+      if (at < m.index || at > m.index + m[0].length) continue;
+      var raw = m[0], prev = text.charAt(m.index - 1);
+      if (/[\w]/.test(prev)) return null;
+      var parts = raw.replace(/^\./, '').split('.'), full;
+      if (raw.charAt(0) !== '.' && prev !== '.' && cards.imports[parts[0]]) full = [cards.imports[parts[0]]].concat(parts.slice(1)).join('.');
+      else if (parts.length > 1 || raw.charAt(0) === '.' || prev === '.') full = '.' + parts[parts.length - 1];
+      if (!full) return null;
+      var hit = (cards.cards || []).filter(function (c) { return (c.calls || []).indexOf(full) >= 0; });
+      return hit.length === 1 || (hit.length && full.charAt(0) !== '.') ? hit[0] : null;
+    }
+    return null;
+  }
+  var card = null;
+  function close() { if (card) { card.remove(); card = null; } }
+  function caret(x, y) {
+    if (document.caretPositionFromPoint) { var c = document.caretPositionFromPoint(x, y); return c && { node: c.offsetNode, at: c.offset }; }
+    if (document.caretRangeFromPoint) { var r = document.caretRangeFromPoint(x, y); return r && { node: r.startContainer, at: r.startOffset }; }
+    return null;
+  }
+  function title(t) { t = t.split('|')[0].trim(); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function place(e) {
+    document.body.appendChild(card);
+    var bw = card.offsetWidth, x = Math.max(4, Math.min(e.pageX - bw / 2, document.documentElement.scrollWidth - bw - 4));
+    card.style.left = x + 'px'; card.style.top = (e.pageY + 14) + 'px';
+    e.stopPropagation();
+  }
+  function showCard(c, e) {
+    var src = document.querySelector('.card-defs [data-card="' + c.id + '"]'); if (!src) return false;
+    card = document.createElement('div');
+    card.className = 'term-card card-shown web-only'; card.setAttribute('role', 'note'); card.setAttribute('aria-label', c.title);
+    card.style.cssText = 'position:absolute;z-index:50;width:min(460px,calc(100vw - 16px));max-height:70vh;overflow:auto;padding:10px 14px;background:#fff;border:1.5px solid #DCB439;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.22);text-align:left';
+    card.innerHTML = src.innerHTML;
+    place(e);
+    return true;
+  }
+  function textAt(block, c) {   // the block's text and the caret's offset in it
+    var w = document.createTreeWalker(block, NodeFilter.SHOW_TEXT), n, off = 0, at = -1, text = '';
+    while ((n = w.nextNode())) { if (n === c.node) at = off + c.at; text += n.data; off += n.data.length; }
+    return at < 0 ? null : { text: text, at: at };
+  }
+  (root || document).addEventListener('click', function (e) {
+    var had = !!card; close();
+    var t = e.target;
+    if (!t.closest) return;
+    var code = t.closest('b-code');
+    if (code && (cards.cards || []).length) {   // a library call's card (a tap elsewhere in the cell does as before)
+      var cc = caret(e.clientX, e.clientY); if (!cc || !cc.node || cc.node.nodeType !== 3 || !code.contains(cc.node)) return;
+      var ct = textAt(code, cc); if (!ct) return;
+      var hit = callCard(ct.text, ct.at);
+      if (hit && showCard(hit, e)) e.preventDefault();
+      return;
+    }
+    if (t.closest('a, button, summary, input, textarea, b-code, b-out, u.fill, [data-fill], .eqfill, .eq, svg, .navbar, [contenteditable="true"], .term-card')) return;
+    var block = t.closest('p, li, td, th, h1, h2, h3, h4, figcaption, dd, dt'); if (!block) return;
+    var c = caret(e.clientX, e.clientY); if (!c || !c.node || c.node.nodeType !== 3 || !block.contains(c.node)) return;
+    var tx = textAt(block, c); if (!tx) return;
+    var text = tx.text, at = tx.at;
+    for (var i = 0; i < regs.length; i++) {
+      var r = regs[i][1], m; r.lastIndex = 0;
+      while ((m = r.exec(text))) {
+        if (at >= m.index && at <= m.index + m[0].length && (at < m.index + m[0].length || at > m.index)) {
+          var k = regs[i][0];
+          if (cardOf[k] && showCard(cardOf[k], e)) return;
+          card = document.createElement('div');
+          card.className = 'term-card web-only';
+          card.setAttribute('role', 'note');
+          card.style.cssText = 'position:absolute;z-index:50;max-width:340px;padding:8px 12px;background:#FFFBEE;border:1px solid #DCB439;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);font:15px/1.35 -apple-system,Helvetica,Arial,sans-serif;color:#222;text-align:left';
+          var o = k in defs ? null : others[k];
+          if (!o && !(k in defs)) { card = null; return; }
+          var h = document.createElement('b'); h.style.color = '#002B5B'; h.textContent = title(k);
+          card.appendChild(h); card.appendChild(document.createElement('br')); card.appendChild(document.createTextNode(o ? o.text : defs[k]));
+          if (o) {
+            var from = document.createElement(o.href ? 'a' : 'i'); from.textContent = (o.chapter ? 'Chapter ' + o.chapter + ' · ' : '') + o.title;
+            if (o.href) from.href = o.href;
+            from.style.cssText = 'display:block;margin-top:4px;font-style:italic;font-size:13px;color:#666';
+            card.appendChild(from);
+          }
+          place(e);
+          return;
+        }
+        if (!m[0].length) r.lastIndex++;
+      }
+    }
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  document.addEventListener('click', function (e) { if (card && !card.contains(e.target) && root && !root.contains(e.target)) close(); }, true);   // (a click off the chapter too)
+
+  // A dotted line under what has a card (2026-12-05, list #7, as Bill's Editor draws it: BookCore TermTap.cardLines):
+  // a carded call in code, a carded term's mention in a mark ({def}, {name}, {ex}…; not plain text or a heading), in
+  // the words' own colour; never printed. A mouse resting on one shows its card; moving off takes it away.
+  var cardRegs = regs.filter(function (x) { return cardOf[x[0]]; });
+  if (!(cards.cards || []).length) return;
+  if (!document.getElementById('has-card-style')) {
+    var st = document.createElement('style'); st.id = 'has-card-style';
+    st.textContent = '.has-card{text-decoration:underline dotted;text-decoration-thickness:.09em;text-underline-offset:.22em;cursor:pointer}@media print{.has-card{text-decoration:none}}html[data-exporting] .has-card{text-decoration:none}';
+    document.head.appendChild(st);
+  }
+  function wrap(el, ranges) {   // each range of el's text in span.has-card (split across the text nodes it covers)
+    if (!ranges.length) return;
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, off = 0, nodes = [];
+    while ((n = w.nextNode())) { nodes.push([n, off]); off += n.data.length; }
+    nodes.reverse().forEach(function (x) {
+      var node = x[0], start = x[1], end = start + node.data.length;
+      ranges.slice().reverse().forEach(function (r) {
+        var a = Math.max(r[0], start), b = Math.min(r[1], end);
+        if (a >= b) return;
+        var mid = node.splitText(a - start); mid.splitText(b - a);
+        var sp = document.createElement('span'); sp.className = 'has-card';
+        mid.parentNode.insertBefore(sp, mid); sp.appendChild(mid);
+      });
+    });
+  }
+  var MARKS = 'b.def, b.name, b.ex, b.take, b.warn, b.gray, b.purple, b.orange, span.card';   // (span.card: words linked to their card, not coloured)
+  function lines(scope) {
+    scope.querySelectorAll(MARKS).forEach(function (el) {
+      if (el.dataset.cl || el.closest('h1, h2, h3, h4, h5, .term-card, .card-defs, .glossary, b-code, .has-card') || el.querySelector(MARKS)) return;
+      el.dataset.cl = '1';
+      var text = el.textContent, rs = [];
+      cardRegs.forEach(function (x) {
+        var r = x[1], m; r.lastIndex = 0;
+        while ((m = r.exec(text))) {
+          var a = m.index, b = a + m[0].length;
+          if (b > a && !rs.some(function (q) { return a < q[1] && q[0] < b; })) rs.push([a, b]);
+          if (!m[0].length) r.lastIndex++;
+        }
+      });
+      wrap(el, rs.sort(function (p, q) { return p[0] - q[0]; }));
+    });
+    scope.querySelectorAll('b-code').forEach(function (el) {
+      if (el.dataset.cl || el.closest('.term-card, .card-defs, .glossary')) return;
+      el.dataset.cl = '1';
+      var text = el.textContent, r = /(\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)/g, m, rs = [];
+      while ((m = r.exec(text))) if (callCard(text, m.index + 1)) rs.push([m.index, m.index + m[0].length]);
+      wrap(el, rs);
+    });
+  }
+  var scope = root || document.body, busy = false, again = null;
+  function run() { busy = true; try { lines(scope); } finally { busy = false; } }
+  run();
+  if (window.MutationObserver) new MutationObserver(function () {   // pages drawn again (a view switched, an edit)
+    if (busy) return;
+    clearTimeout(again); again = setTimeout(run, 120);
+  }).observe(scope, { childList: true, subtree: true });
+  var hover = null, hoverCard = null;
+  scope.addEventListener('mouseover', function (e) {
+    var el = e.target.closest && e.target.closest('.has-card'); if (!el || card) return;
+    clearTimeout(hover);
+    hover = setTimeout(function () {
+      if (card) return;
+      var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window }));
+      hoverCard = card;
+    }, 450);
+  });
+  scope.addEventListener('mouseout', function (e) {
+    var el = e.target.closest && e.target.closest('.has-card'); if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+    clearTimeout(hover);
+    if (card && card === hoverCard && !(e.relatedTarget && card.contains(e.relatedTarget))) close();
+    hoverCard = null;
+  });
+})({}, null, {}, {"imports":{"pd":"pandas","SVC":"sklearn.svm.SVC"},"cards":[{"id":"pd-read-csv","title":"pd.read_csv","terms":[],"calls":["pandas.read_csv"]},{"id":"tools","title":"Tools","terms":["tools"],"calls":[]}]});
 // "Try it: drag the points" — a linear soft-margin SVM (SMO) re-solved while you drag.
 // Same data, colours and marks as the street figure: +1 blue circles, -1 gold triangles,
 // boundary and street purple, support vectors (alpha > 0) ringed red.
@@ -16476,15 +16750,16 @@ var EAI_CC = null;
 var EAI_TOKDEF = null;
 var EAI_TOK = {};
 var EAI_WEB = "ai2ai/svm";
-function eaiColab(bid, web, solutions, w) {
+function eaiColab(bid, web, solutions, w, molab) {
   var SITE = 'https://ai.williamtheisen.com/', GH = 'https://colab.research.google.com/github/wtheisen/ai-landing-page/blob/main/';
   web = String(web || '').replace(/^\/+|\/+$/g, '');
   var cache = eaiColab.cache = eaiColab.cache || {}, book = web.split('/')[0];
   cache[book] = cache[book] || fetch(SITE + book + '/notebooks.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { cache[book] = null; return {}; });
   return cache[book].then(function (m) {
     var hit = null; Object.keys(m || {}).forEach(function (k) { var e = m[k]; if (e && e.web === web && e.files) hit = e; });
-    var f = hit && (hit.files.filter(function (x) { return x.role === (solutions ? 'solutions' : 'student'); })[0] || hit.files[0]);
-    var url = f ? GH + f.path + (bid ? '#scrollTo=' + bid : '') : null;
+    var list = hit && (molab ? hit.marimo : hit.files) || [];
+    var f = list.filter(function (x) { return x.role === (solutions ? 'solutions' : 'student'); })[0] || list[0];
+    var url = !f ? null : molab ? f.url || 'https://molab.marimo.io/github/wtheisen/ai-landing-page/blob/main/' + f.path : GH + f.path + (bid ? '#scrollTo=' + bid : '');
     if (w) { if (url) w.location.href = url; else w.close(); }
     return url;
   });
@@ -16668,16 +16943,19 @@ function eaiRunCode() {
     var out = block.nextElementSibling && block.nextElementSibling.tagName === 'B-OUT' ? block.nextElementSibling : null;
     if (!out) { out = document.createElement('b-out'); out.className = 'run-new'; out.innerHTML = '<div class="label">Output</div><pre></pre>'; block.after(out); }
     var bar = document.createElement('span'); bar.className = 'run-bar run-colab web-only';
-    bar.innerHTML = '<span class="run-status"></span><span class="colab-tag" title="Needs a GPU, packages or a model the browser can\'t run">Colab only</span><button type="button" data-a="colab">Open in Colab ↗</button>';
+    bar.innerHTML = '<span class="run-status"></span><span class="colab-tag" title="Needs a GPU, packages or a model the browser can\'t run">Colab only</span><button type="button" data-a="colab">Open in Colab ↗</button><button type="button" data-a="molab" hidden>Open in molab ↗</button>';
     out.querySelector('.label').appendChild(bar);
     var web = window.EAI_WEB || (window.Book && Book.meta && (Book.meta.web || (Book.chapter ? 'ai2ai/' + Book.chapter : ''))) || '';
     var sol = eaiColab.teacher(), status = bar.querySelector('.run-status');
     eaiColab(null, web, sol);   // the manifest, fetched ahead of the tap
     bar.querySelector('[data-a=colab]').title = sol ? 'The Solutions notebook in Colab, at this cell' : 'This chapter\'s notebook in Colab, at this cell';
+    var mb = bar.querySelector('[data-a=molab]');   // the marimo copy (molab, GPU), once the site has one
+    mb.title = sol ? 'The Solutions notebook in molab (marimo)' : 'This chapter\'s notebook in molab (marimo)';
+    eaiColab(null, web, sol, null, true).then(function (u) { if (u) mb.hidden = false; });
     bar.addEventListener('click', function (e) {
-      if (!e.target.closest || !e.target.closest('[data-a=colab]')) return;
+      var btn = e.target.closest && e.target.closest('[data-a=colab],[data-a=molab]'); if (!btn) return;
       var w = window.open('about:blank', '_blank');
-      eaiColab(block.getAttribute('data-b'), web, sol, w).then(function (u) {
+      eaiColab(block.getAttribute('data-b'), web, sol, w, btn.getAttribute('data-a') === 'molab').then(function (u) {
         status.textContent = u ? '' : (sol ? 'No notebook yet: Make notebook on the editor home' : 'The notebook isn\'t out yet');
         if (u && !w) location.href = u;   // no new window allowed (the iPad app): go there
       });
