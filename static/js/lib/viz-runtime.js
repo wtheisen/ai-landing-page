@@ -13,7 +13,9 @@
  *   viz.set({ k: 5 }); viz.setUI({ mode: 'add' }); viz.get(); viz.on('change', fn); await viz.ready;
  *
  * URLs: ?state=<b64 JSON> (the old EAIFigure encoding), ?embed=1|viz|fig as before, and
- * ?embed=part&parts=plot,controls[&layout=row] to show named parts alone.
+ * ?embed=part&parts=plot,controls[&layout=row] to show named parts alone. In ?embed=fig the figure fills the frame,
+ * its plot as large as it fits, and the other parts it shows (&parts=, by default "caption": the figure's caption and
+ * legend) in one column below it or beside it (&side=right|left, &sw= that column's share of the width in percent).
  * Messages (from the parent frame, or the page itself when top-level): eai-get-state, eai-set-state,
  * eai-snapshot {part?}. Posted: eai-ready {v: 2, parts, state}, eai-state, eai-snapshot, and eai-changed {state}
  * after a local change (never after a remote one, so two mirrored copies cannot loop).
@@ -46,8 +48,10 @@ export function parseQuery(search) {
     const embed = p.get('embed');
     const parts = (p.get('parts') || '').split(',').map(s => s.trim()).filter(Boolean);
     const params = {};
-    p.forEach((v, k) => { if (!['embed', 'parts', 'layout', 'state', 'dpr', 'theme', 'readonly'].includes(k)) params[k] = v; });
-    return { embed, parts, layout: p.get('layout') === 'row' ? 'row' : 'stack', readonly: p.get('readonly') === '1',
+    p.forEach((v, k) => { if (!['embed', 'parts', 'layout', 'state', 'dpr', 'theme', 'readonly', 'side', 'sw'].includes(k)) params[k] = v; });
+    const side = ['left', 'right'].includes(p.get('side')) ? p.get('side') : 'below';
+    const sw = Math.min(60, Math.max(15, Number(p.get('sw')) || 30));
+    return { embed, parts, layout: p.get('layout') === 'row' ? 'row' : 'stack', readonly: p.get('readonly') === '1', side, sw,
              state: p.has('state') ? decodeState(p.get('state')) : null, params };
 }
 
@@ -278,6 +282,66 @@ export function defineViz(spec) {
                 fit();
             }
         }
+        if (query.embed === 'fig' || F.mode === 'fig') fitFigure();
+    }
+
+    // ?embed=fig: the figure fills the frame. Its canvas (or the box it sits in) is the plot, sized to the canvas's own
+    // aspect-ratio when it has one (any shape when it is auto), as large as fits beside or above the other parts asked
+    // for (&parts=; "caption" is the figure's caption and legend, the default), which go in one column below the plot
+    // or, with &side=left|right, at that side, &sw percent of the width.
+    function fitFigure() {
+        const name = figureName(), el = name && els[name], cv = el && el.querySelector('canvas');
+        if (!cv) return;
+        const plot = [...el.children].find(c => c === cv || c.contains(cv));
+        if (!plot) return;
+        const asked = query.parts.length ? expandParts(query.parts, [...Object.keys(els), 'caption'], spec.groups) : [name, 'caption'];
+        const side = query.side, showPlot = asked.includes(name);
+        document.documentElement.setAttribute('data-side', showPlot ? side : 'alone');
+        // the figure alone: what the page shows beside it (its tools, buttons, other plots) is left out
+        for (let n = el; n.parentElement && n !== document.body; n = n.parentElement)
+            for (const c of n.parentElement.children) if (c !== n && !['SCRIPT', 'STYLE', 'LINK'].includes(c.tagName)) c.setAttribute('data-viz-off', '');
+        const ar = getComputedStyle(cv).aspectRatio, m = /(\d*\.?\d+)\s*\/\s*(\d*\.?\d+)/.exec(ar);
+        const ratio = m && !/auto/.test(ar) ? m[1] / m[2] : 0;   // (read before the plot's own size takes over)
+        plot.setAttribute('data-viz-plot', '');
+        if (!showPlot) plot.setAttribute('data-viz-off', '');
+        // the column: the asked parts in their order, the caption and legend standing for "caption"
+        const caption = [...el.children].filter(c => c !== plot), col = document.createElement('div');
+        col.setAttribute('data-viz-side', '');
+        for (const n of asked) {
+            if (n === 'caption') caption.forEach(c => col.appendChild(c));
+            else if (n !== name) { els[n].removeAttribute('data-viz-off'); col.appendChild(els[n]); }
+        }
+        caption.filter(c => c.parentElement === el).forEach(c => c.setAttribute('data-viz-off', ''));
+        if (col.children.length) el.appendChild(col);
+        const fit = () => {
+            const W = window.innerWidth, H = window.innerHeight, beside = side !== 'below' && col.children.length;
+            const colW = !showPlot ? W : beside ? Math.round(W * query.sw / 100) : 0;
+            el.style.setProperty('--viz-side-w', colW + 'px');
+            if (!showPlot) return;
+            // as large as the frame, then smaller by whatever runs past its foot (the column below it, wrapping at the
+            // plot's width, or a column beside it taller than the plot), until nothing does
+            let w = beside ? W - colW - 16 : W, h = H;
+            for (let i = 0; i < 6; i++) {
+                let pw = w, ph = h;
+                if (ratio) { if (pw / ph > ratio) pw = ph * ratio; else ph = pw / ratio; }
+                pw = Math.max(1, Math.floor(pw)); ph = Math.max(1, Math.floor(ph));
+                el.style.setProperty('--viz-plot-w', pw + 'px');
+                el.style.setProperty('--viz-plot-h', ph + 'px');
+                const over = Math.ceil(document.documentElement.scrollHeight - H);
+                if (over <= 0 || ph <= 40) break;
+                h = Math.max(40, ph - over);
+            }
+        };
+        fit();
+        addEventListener('resize', fit);
+        if (window.ResizeObserver) new ResizeObserver(fit).observe(document.documentElement);
+    }
+    function figureName() { return Object.keys(views).find(n => views[n].figure); }
+    /** The parts a figure-mode embed may show: the views, and "caption" when the figure has one. */
+    function partNames() {
+        const name = figureName(), el = name && els[name];
+        const cap = el && [...el.children].some(c => !c.querySelector('canvas') && c.tagName !== 'CANVAS');
+        return [...Object.keys(els), ...(cap ? ['caption'] : [])];
     }
 
     function shown(name) { const el = els[name]; return el && el.getClientRects().length > 0; }
@@ -406,7 +470,7 @@ export function defineViz(spec) {
             Object.values(els).forEach(el => ro.observe(el));
         }
         if (!page) new MutationObserver(() => schedule()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-        if (F.mode || query.embed) post({ type: 'eai-ready', v: 2, parts: Object.keys(els), state: viz.get() });
+        if (F.mode || query.embed) post({ type: 'eai-ready', v: 2, parts: partNames(), figure: figureName() || null, state: viz.get() });
         return viz;
     })();
 

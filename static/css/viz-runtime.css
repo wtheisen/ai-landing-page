@@ -47,6 +47,22 @@
 /* …but never under half the frame: when the other parts are taller than the frame, the page scrolls instead */
 [data-embed="part"] [data-viz-figure] canvas { max-height: max(50vh, calc(100vh - var(--viz-rest, 0px))); }
 
+/* ?embed=fig: the figure fills the frame (viz-runtime fitFigure sets the plot's size). The other parts shown (the
+   caption and legend by default) make one column below the plot, lined up with it, or beside it (&side=left|right),
+   in the book's type. */
+[data-embed="fig"] [data-viz-off] { display: none !important; }
+[data-embed="fig"] [data-viz-figure] { display: flex; flex-direction: column; align-items: center; margin: 0;
+    font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
+[data-embed="fig"] [data-viz-plot], [data-embed="fig"] [data-viz-plot] canvas { flex: none; width: var(--viz-plot-w) !important; height: var(--viz-plot-h) !important;
+    max-width: none !important; max-height: none !important; aspect-ratio: auto !important; }
+[data-embed="fig"] [data-viz-side] { flex: none; width: var(--viz-plot-w); display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+[data-embed="fig"] [data-viz-side] > [data-viz-part] { display: block !important; margin: 0; }
+[data-embed="fig"] [data-viz-side] figcaption { font-size: 16px; line-height: 1.3; padding: 0.4em 0.1em 0.15em; }
+[data-embed="fig"][data-side="right"] [data-viz-figure], [data-embed="fig"][data-side="left"] [data-viz-figure] { flex-direction: row; justify-content: center; gap: 16px; }
+[data-embed="fig"][data-side="left"] [data-viz-figure] { flex-direction: row-reverse; }
+[data-embed="fig"][data-side="right"] [data-viz-side], [data-embed="fig"][data-side="left"] [data-viz-side],
+[data-embed="fig"][data-side="alone"] [data-viz-side] { width: var(--viz-side-w); }
+
 /* ?readonly=1: a mirrored copy. Inputs are inert but drawn at full strength, so a projector shows them clearly. */
 [data-readonly] [data-viz-part], [data-readonly] [data-viz-part] * { cursor: default !important; }
 [data-readonly] .vc .btn[disabled], [data-readonly] .vc select[disabled], [data-readonly] .vc input[disabled] { opacity: 1; }
