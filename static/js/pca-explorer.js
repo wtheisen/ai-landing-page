@@ -23,10 +23,14 @@ function frame(w, h) {
     return { S, ox, oy, px: (x, y) => [ox + x * S, oy + (1 - y) * S], data: (X, Y) => [(X - ox) / S, 1 - (Y - oy) / S] };
 }
 
-/** Where an axis's arrow ends: 2 standard deviations of the scores along it, from the mean (never too short to grab). */
+/** Where an axis's arrow ends: 2 standard deviations of the scores along it, from the mean (never too short to grab),
+ *  but short of the plot's edge, so its handle stays whole and in reach. */
 function axisEnd(s, d, k) {
-    const a = k === 1 ? s.t1 : s.t2, len = Math.max(0.06, 2 * Math.sqrt(Math.max(0, k === 1 ? d.v1 : d.v2))), m = d.st.mean;
-    return [m[0] + Math.cos(a) * len, m[1] + Math.sin(a) * len];
+    const a = k === 1 ? s.t1 : s.t2, m = d.st.mean, c = Math.cos(a), sn = Math.sin(a), lo = 0.05, hi = 0.95;
+    const room = (dir, at) => (dir > 1e-9 ? (hi - at) / dir : dir < -1e-9 ? (lo - at) / dir : Infinity);
+    const edge = Math.max(0, Math.min(room(c, m[0]), room(sn, m[1])));
+    const len = Math.min(Math.max(0.06, 2 * Math.sqrt(Math.max(0, k === 1 ? d.v1 : d.v2))), edge);
+    return [m[0] + c * len, m[1] + sn * len];
 }
 
 function line(ctx, f, p, q) {
@@ -62,9 +66,7 @@ function renderPlot(el, s, d, viz) {
         ctx.strokeStyle = col('axis'); ctx.lineWidth = 1;
         line(ctx, f, [m[0] - far, m[1]], [m[0] + far, m[1]]);
         line(ctx, f, [m[0], m[1] - far], [m[0], m[1] + far]);
-        ctx.fillStyle = col('muted'); ctx.textAlign = 'right';
-        const xl = f.px(1, m[1]), yl = f.px(m[0], 1);
-        ctx.fillText('x₁', xl[0] - 6, xl[1] - 6); ctx.textAlign = 'left'; ctx.fillText('x₂', yl[0] + 6, yl[1] + 16);
+        // (their names, x₁ and x₂, are written with the axes' labels below, clear of the handles)
 
         // the covariance ellipse: 2 standard deviations along each eigenvector
         if (s.ellipse) {
@@ -119,18 +121,46 @@ function renderPlot(el, s, d, viz) {
     // your axes as arrows from the mean, each as long as 2 standard deviations of the scores along it, with a handle
     if (st) {
         const m = st.mean;
-        [[2, COLORS.pc2, s.t2], [1, COLORS.pc1, s.t1]].forEach(([k, c, a]) => {
-            const end = axisEnd(s, d, k), hot = drag === 'axis' + k;
+        const axes = [[2, COLORS.pc2, s.t2], [1, COLORS.pc1, s.t1]].map(([k, c, a]) => {
+            const end = axisEnd(s, d, k), hot = drag === 'axis' + k, [hx, hy] = f.px(end[0], end[1]), r = (hot ? 11 : 8) * unit + 3;
+            return { k, c, a, end, hx, hy, r };
+        });
+        axes.forEach(({ c, k, end, hx, hy, r }) => {
             arrow(ctx, f, m, end, col(c), Math.max(2, (k === 1 ? 3.2 : 2.4) * unit), 14 * unit + 4);
-            const [hx, hy] = f.px(end[0], end[1]);
-            ctx.beginPath(); ctx.arc(hx, hy, (hot ? 11 : 8) * unit + 3, 0, 2 * Math.PI);
+            ctx.beginPath(); ctx.arc(hx, hy, r, 0, 2 * Math.PI);
             ctx.fillStyle = col(c, 0.25); ctx.fill(); ctx.strokeStyle = col(c); ctx.lineWidth = 2; ctx.stroke();
-            // the label beyond the tip, along the arrow, kept inside the square
+        });
+        // the names and labels, each at the first free place: inside the square (slid in if it pokes out), clear of
+        // both handles, both arrows and what was written before it. A label tries beyond its tip, then either side,
+        // then back along the arrow, then straight left, right, below and above (a handle in a corner). x₁ and x₂ go first, by their axes' ends, on
+        // whichever side is free.
+        const taken = axes.map(h => [h.hx - h.r, h.hy - h.r, h.hx + h.r, h.hy + h.r]);
+        const [mx0, my0] = f.px(m[0], m[1]), shafts = axes.map(h => [mx0, my0, h.hx, h.hy]);
+        const crosses = (q, [x0, y0, x1, y1]) => { for (let t = 0; t <= 1; t += 0.05) { const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+            if (x > q[0] && x < q[2] && y > q[1] && y < q[3]) return true; } return false; };
+        const inside = q => { const dx = Math.max(f.ox + 4 - q[0], Math.min(0, f.ox + f.S - 4 - q[2])), dy = Math.max(f.oy + 4 - q[1], Math.min(0, f.oy + f.S - 4 - q[3]));
+            return [q[0] + dx, q[1] + dy, q[2] + dx, q[3] + dy]; };
+        const free = q => taken.every(t => q[2] <= t[0] || t[2] <= q[0] || q[3] <= t[1] || t[3] <= q[1]) && !shafts.some(sh => crosses(q, sh));
+        const th = Math.max(11, 13 * unit) + 2;
+        const place = (text, tries, color) => {
+            const qs = tries.map(inside), q = qs.find(free) || qs[0];
+            taken.push(q);
+            ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(text, (q[0] + q[2]) / 2, (q[1] + q[3]) / 2); ctx.textBaseline = 'alphabetic';
+        };
+        const box = (x, y, w) => [x - w / 2, y - th / 2, x + w / 2, y + th / 2];
+        ctx.font = `${Math.max(11, 13 * unit)}px ${getComputedStyle(document.body).fontFamily}`;
+        const nw = ctx.measureText('x₁').width + 2, [xr, xy] = f.px(1, m[1]), [yx, yt] = f.px(m[0], 1);
+        place('x₁', [box(xr - 6 - nw / 2, xy - th / 2 - 2, nw), box(xr - 6 - nw / 2, xy + th / 2 + 2, nw),
+                     box(xr - 40 - nw / 2, xy - th / 2 - 2, nw), box(xr - 40 - nw / 2, xy + th / 2 + 2, nw)], col('muted'));
+        place('x₂', [box(yx + 6 + nw / 2, yt + th / 2 + 2, nw), box(yx - 6 - nw / 2, yt + th / 2 + 2, nw),
+                     box(yx + 6 + nw / 2, yt + 40, nw), box(yx - 6 - nw / 2, yt + 40, nw)], col('muted'));
+        ctx.font = `600 ${Math.max(11, 13 * unit)}px ${getComputedStyle(document.body).fontFamily}`;
+        axes.slice().reverse().forEach(({ k, c, a, hx, hy, r }) => {   // (PC1 first: it gets the better place)
             const two = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2), label = `PC${k} (${two(Math.cos(a))}, ${two(Math.sin(a))})`;
-            const w = ctx.measureText(label).width, gap = 14 * unit + 8, cx = Math.cos(a), cy = -Math.sin(a);
-            const lx = Math.max(f.ox + 4 + w / 2, Math.min(hx + cx * (gap + w / 2 * Math.abs(cx)), f.ox + f.S - w / 2 - 4));
-            const ly = Math.max(f.oy + 10, Math.min(hy + cy * (gap + 4), f.oy + f.S - 10));
-            ctx.fillStyle = col(c); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, lx, ly); ctx.textBaseline = 'alphabetic';
+            const w = ctx.measureText(label).width, cx = Math.cos(a), cy = -Math.sin(a);
+            const at = ([dx, dy]) => { const o = r + 6 + Math.abs(dx) * w / 2 + Math.abs(dy) * th / 2; return box(hx + dx * o, hy + dy * o, w); };
+            place(label, [[cx, cy], [-cy, cx], [cy, -cx], [-cx, -cy], [-1, 0], [1, 0], [0, 1], [0, -1]].map(at), col(c));
         });
         const [mx, my] = f.px(m[0], m[1]);
         ctx.strokeStyle = col(COLORS.mean); ctx.lineWidth = 2;
