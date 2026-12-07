@@ -95,6 +95,9 @@ test('normalize: locked axes stay at right angles, angles wrap, points are repai
     const c = normalizeState({ ...STATE_DEFAULTS, dataset: 'custom', points: [[2, -1], 'x', [0.5], [0.25, 0.75, 9]] });
     assert.deepEqual(c.points, [[1, 0], [0.25, 0.75]]);
     assert.equal(normalizeState({ ...STATE_DEFAULTS, dataset: 'ring?', points: [[0.1, 0.1]] }).points, null);
-    assert.equal(normalizeState({ ...STATE_DEFAULTS, t1: 'abc', show: 'all' }).t1, 0);
+    // no usable angle: the axes open on the eigenvectors, PC1 then PC2 at right angles
+    const { stats, pointsOf, nearestPC } = await load(), o = normalizeState({ ...STATE_DEFAULTS, t1: 'abc', show: 'all' }), st = stats(pointsOf(o));
+    near(o.t1, nearestPC(st, 0, 0), 1e-4);
+    near(Math.abs(Math.cos(o.t1 - o.t2)), 0, 1e-4);
     assert.equal(normalizeState({ ...STATE_DEFAULTS, show: 'all' }).show, 'project');
 });

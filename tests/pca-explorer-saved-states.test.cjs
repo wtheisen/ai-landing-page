@@ -54,8 +54,10 @@ test('v0: the old params alone', async () => {
 
 test('bare page, embeds, damaged and future states, and the editor fixtures', async () => {
     const { encodeState } = await rt();
-    const { STATE_DEFAULTS } = await model();
-    for (const q of ['', '?embed=1', '?embed=viz', '?embed=fig', '?state=%%%', '?state=eyJrIjoxfQ']) assert.deepEqual(await loadFrom(q), { ...STATE_DEFAULTS });
+    const { STATE_DEFAULTS, normalizeState } = await model();
+    const bare = normalizeState({ ...STATE_DEFAULTS });   // the defaults, with the axes on the eigenvectors
+    assert.ok(Number.isFinite(bare.t1) && Number.isFinite(bare.t2) && bare.t1 !== 0);
+    for (const q of ['', '?embed=1', '?embed=viz', '?embed=fig', '?state=%%%', '?state=eyJrIjoxfQ']) assert.deepEqual(await loadFrom(q), bare);
     const f = await loadFrom('?state=' + encodeState({ v: 9, dataset: 'circular', t1: 1.25, extra: 1 }));
     assert.equal(f.dataset, 'circular');
     assert.equal(f.t1, 1.25);

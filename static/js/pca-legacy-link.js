@@ -22,7 +22,7 @@ export function explorerState(search) {
     const dataset = asked && asked !== 'custom' && DATASETS[asked] ? asked : STATE_DEFAULTS.dataset;
     const on = k => p.get(k) === '1' || p.get(k) === 'true';
     const st = stats(generate(dataset, STATE_DEFAULTS));
-    const t1 = st ? r4(nearestPC(st, 0, 0)) : STATE_DEFAULTS.t1;
+    const t1 = st ? r4(nearestPC(st, 0, 0)) : 0;
     return {
         v: STATE_VERSION, dataset, t1, t2: r4(wrap(t1 - Math.PI / 2)), lock: true,
         show: on('show-projections') ? 'project' : 'none', answer: true,

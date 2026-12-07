@@ -141,7 +141,7 @@ export const STATE_VERSION = 1;
 
 export const STATE_DEFAULTS = {
     dataset: 'correlated', seed: 1, noise1: 0.5, noise2: 0.5, points: null,
-    t1: 0, t2: r4(Math.PI / 2), lock: false,
+    t1: null, t2: null, lock: false,   // no angle given: the axes open on the eigenvectors (normalizeState)
     show: 'project', ellipse: true, answer: false,
 };
 
@@ -179,8 +179,9 @@ export function normalizeState(s) {
             .slice(0, MAX_POINTS).map(p => [r4(clamp(+p[0], 0, 1)), r4(clamp(+p[1], 0, 1))]);
     }
     const angle = (v, d) => (Number.isFinite(+v) && v !== null && v !== '' ? r4(wrap(+v)) : d);
-    out.t1 = angle(out.t1, STATE_DEFAULTS.t1);
-    out.t2 = out.lock ? r4(wrap(out.t1 - Math.PI / 2)) : angle(out.t2, STATE_DEFAULTS.t2);
+    const st = angle(out.t1, null) === null || angle(out.t2, null) === null ? stats(pointsOf(out)) : null;
+    out.t1 = angle(out.t1, st ? r4(nearestPC(st, 0, 0)) : 0);
+    out.t2 = out.lock ? r4(wrap(out.t1 - Math.PI / 2)) : angle(out.t2, st ? r4(nearestPC(st, 1, out.t1 + Math.PI / 2)) : r4(Math.PI / 2));
     if (!SHOW[out.show]) out.show = STATE_DEFAULTS.show;
     return out;
 }
