@@ -308,8 +308,9 @@ export function defineViz(spec) {
         const ratio = m && !/auto/.test(ar) ? m[1] / m[2] : 0;   // (read before the plot's own size takes over)
         plot.setAttribute('data-viz-plot', '');
         if (!showPlot) plot.setAttribute('data-viz-off', '');
-        // the column: the asked parts in their order, the caption and legend standing for "caption"
-        const caption = [...el.children].filter(c => c !== plot), col = document.createElement('div');
+        // the column: the asked parts in their order, the caption and legend standing for "caption" (a layer drawn over
+        // the plot, data-fig-overlay, stays with it)
+        const caption = [...el.children].filter(c => c !== plot && !c.hasAttribute('data-fig-overlay')), col = document.createElement('div');
         col.setAttribute('data-viz-side', '');
         for (const n of asked) {
             if (n === 'caption') caption.forEach(c => col.appendChild(c));

@@ -7,8 +7,8 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "regularization.html"
-extraScript: "static/js/regularization.js?v=runtime-1"
-extraModule: "static/js/regularization-page.js?v=runtime-1"
+extraScript: "static/js/regularization.js?v=runtime-6"
+extraModule: "static/js/regularization-page.js?v=runtime-2"
 tags: visualization
 cardTitle: "L1 & L2 Regularization"
 cardIcon: fa-shield
@@ -23,7 +23,7 @@ cardImage: static/img/vis_cards/regularization.png
 
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/regularization.css?v=inline-weight-controls-1">
+<link rel="stylesheet" href="static/css/regularization.css?v=runtime-7">
 <script src="static/js/regularization-scene.js?v=figure-snapshot-1"></script>
 <script src="static/js/regularized-regression.js?v=equivalent-formulations-1"></script>
 
@@ -32,7 +32,7 @@ cardImage: static/img/vis_cards/regularization.png
     <!-- Left Column -->
     <div class="col-md-7 reg-weight-column">
         <div class="panel panel-default">
-            <div class="panel-heading reg-weight-heading"><span class="reg-space-heading">Weight space</span><div id="reg-model-legend" class="reg-model-legend"><span id="reg-model-loss-key"><i></i>Loss <b>L(w)</b></span><span id="reg-model-penalty-key"><i></i>Penalty <b>λR(w)</b></span><span id="reg-model-budget-key"><i></i>Budget <b>R(w) ≤ t</b></span><span id="reg-model-total-key" hidden><i></i>Combined Objective <b>L(w) + λR(w)</b></span></div></div>
+            <div class="panel-heading reg-weight-heading"><span class="panel-title">Weight space</span><div id="reg-model-legend" class="reg-model-legend"><span id="reg-model-loss-key"><i></i>Loss <b>L(w)</b></span><span id="reg-model-penalty-key"><i></i>Penalty <b>λR(w)</b></span><span id="reg-model-budget-key"><i></i>Budget <b>R(w) ≤ t</b></span><span id="reg-model-total-key" hidden><i></i>Combined Objective <b>L(w) + λR(w)</b></span></div></div>
             <div class="panel-body">
                 <div class="reg-scene"><div class="reg-viewport-toolbar">                    <div class="btn-group btn-group-sm reg-view-toggle" role="group">
                         <button type="button" class="btn btn-default active" data-view="3d"><i class="fa fa-cube"></i> 3D</button>
@@ -55,21 +55,16 @@ cardImage: static/img/vis_cards/regularization.png
                 </div>
                 </div>
                 <div class="reg-experiment-controls reg-inline-controls"><div class="panel-body">
-                <div id="reg-budget-control" class="reg-primary-control"><div class="option-row"><label for="reg-budget-slider">Weight budget t</label><span class="reg-slider-value-box" id="reg-budget-badge">t = <span id="reg-budget-value">1.00</span></span><input id="reg-budget-slider" type="range" min="0" max="10" step="0.05" value="1"></div><p>Linked to λ: a larger budget t allows larger weights and less regularization. Both sliders describe the same optimum.</p></div>
+                <div id="reg-budget-control" class="reg-primary-control"><div class="option-row"><label for="reg-budget-slider">Weight budget t</label><span class="reg-slider-value-box" id="reg-budget-badge">t = <span id="reg-budget-value">1.00</span></span><input id="reg-budget-slider" type="range" min="0" max="10" step="0.05" value="1"></div></div>
                 <div id="reg-lambda-control" class="reg-primary-control">
                     <div class="option-row">
                             <label for="reg-lambda-slider">Regularization strength &lambda;</label>
                             <span class="reg-slider-value-box" id="reg-strength-badge">λ = <span id="reg-lambda-value">1.00</span></span>
                             <input type="range" id="reg-lambda-slider" min="0" max="3" step="0.05" value="1">
                         </div>
-                    <p>Increase &lambda; to pull the optimum toward zero.</p>
                 </div>
                 </div></div>
-                <p id="reg-budget-explanation" class="reg-plot-note" hidden>The equivalent budget t = R(w*) is calculated at the optimum for λ. The linked sliders show the matching constraint R(w) ≤ t.</p>
-                <p id="reg-pan-controls" class="reg-plot-note"><span id="reg-pan-help">Trackpad: click-drag to pan · Two-finger swipe to rotate · Pinch to zoom.</span></p>
-                <div id="reg-weight-controls" class="reg-height-controls"><span>Drag the blue bowl minimum to shift the data. Drag the weight marker to move the line. ★ always marks the optimum; amber marks your selected weights.</span></div>
 
-                <p class="reg-plot-note" id="reg-scale-note">Linear height preserves the curve shape. Use vertical stretch to emphasize the sides.</p>
             </div>
         </div>
 
@@ -96,6 +91,7 @@ cardImage: static/img/vis_cards/regularization.png
                         <strong>circle</strong>. Loss contours hit the circle at a smooth tangent point, shrinking weights
                         toward zero but rarely reaching it.
                     </p>
+                    <p><strong>Budget t and strength &lambda;</strong> are linked: a larger budget allows larger weights and means less regularization; a larger &lambda; pulls the optimum toward zero. Both sliders describe the same optimum.</p>
                     <p><strong>What identifies the optimum?</strong> In the constraint view, find the lowest point on the red part of the loss surface above the allowed weights. The budget shown is equivalent to the current &lambda;. In the combined view, minimize the <em>sum</em> of loss and penalty. In 2D, the highlighted loss contour touches the equivalent constraint boundary at the optimum.</p>
                     <h4><i class="fa fa-mouse-pointer"></i> How to Use</h4>
                     <ul class="norm-interaction-list">
@@ -152,6 +148,12 @@ cardImage: static/img/vis_cards/regularization.png
                 '},
                 {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '
                     <div class="reg-controls-panel">
+                        <h4>Reading the plot</h4>
+                <p id="reg-budget-explanation" class="reg-plot-note" hidden>The equivalent budget t = R(w*) is calculated at the optimum for λ. The linked sliders show the matching constraint R(w) ≤ t.</p>
+                <p id="reg-pan-controls" class="reg-plot-note"><span id="reg-pan-help">Trackpad: click-drag to pan · Two-finger swipe to rotate · Pinch to zoom.</span></p>
+                <p id="reg-weight-controls" class="reg-plot-note">Drag the blue bowl minimum to shift the data. Drag the weight marker to move the line. ★ always marks the optimum; amber marks your selected weights.</p>
+
+                <p class="reg-plot-note" id="reg-scale-note">Linear height preserves the curve shape. Use vertical stretch to emphasize the sides.</p>
                         <h4>View settings</h4>
                         <div class="reg-height-controls"><label for="reg-input-device">Input device</label><select id="reg-input-device" class="form-control input-sm"><option value="trackpad" selected>Trackpad</option><option value="mouse">Mouse</option></select></div>
                 <div id="reg-camera-controls" class="reg-camera-controls" role="group" aria-label="Camera zoom">

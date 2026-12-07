@@ -936,15 +936,25 @@
     }
 
     // ========== Canvas Setup ==========
-    function setupCanvas(canvas, aspectRatio) {
+    // On the site page the weight-space panel fits the window (one screen): the scene gets the height the panel's
+    // heading and controls leave. In a slide the runtime sizes it.
+    function sceneRoom() {
+        if (document.documentElement.hasAttribute('data-embed')) return Infinity;
+        var box = canvas3d.parentElement.getBoundingClientRect(), panel = canvas3d.closest('.panel').getBoundingClientRect();
+        return Math.max(320, window.innerHeight - (box.top + window.scrollY) - (panel.bottom - box.bottom) - 16);
+    }
+
+    function setupCanvas(canvas, aspectRatio, maxH) {
         var dpr = window.devicePixelRatio || 1;
         var parentStyle = getComputedStyle(canvas.parentElement);
         var parentW = canvas.parentElement.clientWidth - parseFloat(parentStyle.paddingLeft) - parseFloat(parentStyle.paddingRight);
-        var h = parentW * (aspectRatio || 0.75);
+        var h = Math.min(parentW * (aspectRatio || 0.75), maxH || Infinity);
         canvas.style.width = parentW + 'px';
         canvas.style.height = h + 'px';
-        canvas.width = parentW * dpr;
-        canvas.height = h * dpr;
+        // the box as drawn: in a slide the runtime's stylesheet sets the canvas's size, not the lines above
+        var box = canvas.getBoundingClientRect();
+        canvas.width = Math.round(box.width * dpr);
+        canvas.height = Math.round(box.height * dpr);
     }
 
     function updatePenaltySwatch() {
@@ -992,7 +1002,6 @@
         document.getElementById('reg-data-panel').hidden=!state.regression;
         document.getElementById('reg-weight-controls').hidden=!state.regression;
         document.getElementById('reg-pan-controls').hidden=state.viewMode!=='3d';
-        document.querySelector('#reg-lambda-control p').textContent=state.regression&&!state.penalizeIntercept?'Increase λ to shrink the slope toward zero.':'Increase λ to pull the optimum toward zero.';
         ['reg-ecc-slider','reg-cx-slider','reg-cy-slider','reg-rot-slider'].forEach(function(id){document.getElementById(id).disabled=state.regression;});
         document.getElementById('reg-fit-explanation').textContent=budgetMode?'Model: y = b + mx. Choose the line with the lowest mean squared error whose weight cost fits the budget. With both coefficients constrained, L2 gives a cylinder and L1 a diamond prism; excluding the intercept gives an unbounded band.':'Model: y = b + mx. The landscape uses these points’ mean squared error. Penalizing both coefficients produces a bowl or pyramid; penalizing only the slope produces a trough.';
         if(state.regression) drawRegression();
@@ -1009,10 +1018,10 @@
         document.getElementById('reg-budget-explanation').hidden = !state.showConstraint || state.viewMode !== '3d';
         var togglesDiv = document.getElementById('reg-surface-toggles');
         if (state.viewMode === '3d') {
-            canvas3d.parentElement.style.display = 'block';
+            canvas3d.parentElement.style.display = '';   // the stylesheet's (the runtime makes it a flex box in a slide)
             canvasContour.style.display = 'none';
             if (togglesDiv) togglesDiv.style.display = budgetMode?'none':'flex';
-            setupCanvas(canvas3d, state.regression ? 0.65 : 0.9);
+            setupCanvas(canvas3d, state.regression ? 0.65 : 0.9, sceneRoom());
             updatePenaltySwatch();
             draw3d();
         } else {
@@ -1096,14 +1105,16 @@
             var w=dataCanvas.width/dpr,h=dataCanvas.height/dpr;
             var px=(e.clientX-rect.left-dataCanvas.clientLeft)*w/dataCanvas.clientWidth;
             var py=(e.clientY-rect.top-dataCanvas.clientTop)*h/dataCanvas.clientHeight;
-            return {px:px,py:py,w:w,h:h,x:dataBounds.x0+(px-38)/(w-54)*(dataBounds.x1-dataBounds.x0),y:dataBounds.y1-(py-16)/(h-46)*(dataBounds.y1-dataBounds.y0)};
+            var f=dataFrame(w,h);
+            return {px:px,py:py,w:w,h:h,f:f,inside:px>=f.L&&px<=f.R&&py>=f.T&&py<=f.B,
+                x:dataBounds.x0+(px-f.L)/(f.R-f.L)*(dataBounds.x1-dataBounds.x0),y:dataBounds.y1-(py-f.T)/(f.B-f.T)*(dataBounds.y1-dataBounds.y0)};
         }
         dataCanvas.addEventListener('pointerdown',function(e) {
             suppressDataClick=false;
             if(!dataBounds||e.button!==0)return;
             var p=dataPointer(e),weights=currentWeights();
-            if(p.px<38||p.px>p.w-16||p.py<16||p.py>p.h-30)return;
-            var scaleY=(p.h-46)/(dataBounds.y1-dataBounds.y0),scaleX=(p.w-54)/(dataBounds.x1-dataBounds.x0);
+            if(!p.inside)return;
+            var scaleY=(p.f.B-p.f.T)/(dataBounds.y1-dataBounds.y0),scaleX=(p.f.R-p.f.L)/(dataBounds.x1-dataBounds.x0);
             var distance=Math.abs(p.y-weights.w1-weights.w2*p.x)*scaleY/Math.hypot(1,weights.w2*scaleY/scaleX);
             if(distance>9)return;
             lineDrag={id:e.pointerId,start:p,b:weights.w1,m:weights.w2,rotate:e.shiftKey};
@@ -1130,23 +1141,19 @@
         document.getElementById('reg-data-canvas').addEventListener('click',function(e){
             if(suppressDataClick){suppressDataClick=false;return;}
             if(!dataBounds)return;
-            var rect=this.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
-            var w=this.width/dpr,h=this.height/dpr;
-            // Match the canvas content coordinates, excluding its CSS border.
-            var px=(e.clientX-rect.left-this.clientLeft)*w/this.clientWidth;
-            var py=(e.clientY-rect.top-this.clientTop)*h/this.clientHeight;
-            var x=dataBounds.x0+(px-38)/(w-54)*(dataBounds.x1-dataBounds.x0);
-            var y=dataBounds.y1-(py-16)/(h-46)*(dataBounds.y1-dataBounds.y0);
-            if(px<38||px>w-16||py<16||py>h-30)return;
+            var p=dataPointer(e),x=p.x,y=p.y,f=p.f;
+            if(!p.inside)return;
             if(e.shiftKey) {
                 if(regressionPoints.length<=2)return;
                 var nearest=-1,distance=14;
-                regressionPoints.forEach(function(p,index){var d=Math.hypot((p.x-x)/(dataBounds.x1-dataBounds.x0)*(w-54),(p.y-y)/(dataBounds.y1-dataBounds.y0)*(h-46));if(d<distance){distance=d;nearest=index;}});
+                regressionPoints.forEach(function(p,index){var d=Math.hypot((p.x-x)/(dataBounds.x1-dataBounds.x0)*(f.R-f.L),(p.y-y)/(dataBounds.y1-dataBounds.y0)*(f.B-f.T));if(d<distance){distance=d;nearest=index;}});
                 if(nearest<0)return;regressionPoints.splice(nearest,1);
             } else {if(regressionPoints.length>=500)return;regressionPoints.push({x:x,y:y});}
             refreshRegression();redraw();
         });
     }
+    /** The data plot's axes box inside a w × h canvas (room for the tick labels at slide size). */
+    function dataFrame(w,h){return {L:44,T:30,R:w-34,B:h-30};}
     function drawRegression() {
         var canvas=document.getElementById('reg-data-canvas');setupCanvas(canvas,.48);
         if(!canvas.parentElement.clientWidth)return;
@@ -1162,26 +1169,29 @@
             dataBounds={x0:minX-dx,x1:maxX+dx,y0:minY-dy,y1:maxY+dy};
         }
         var x0=dataBounds.x0,x1=dataBounds.x1,y0=dataBounds.y0,y1=dataBounds.y1;
-        function X(x){return 38+(x-x0)/(x1-x0)*(w-54);}
-        function Y(y){return 16+(y1-y)/(y1-y0)*(h-46);}
-        ctx.font='10px sans-serif';ctx.fillStyle=c.textMuted;ctx.strokeStyle=c.gridLine;ctx.lineWidth=1;
+        // the slide sizes (FigureStyle.SIZE, static/js/lib/figure-style.js; a classic script cannot import it): small text 15, line 3, dot 6
+        var font=getComputedStyle(document.documentElement).getPropertyValue('--book-font').trim()||'Arial, sans-serif';
+        var f=dataFrame(w,h),L=f.L,T=f.T,R=f.R,B=f.B;
+        function X(x){return L+(x-x0)/(x1-x0)*(R-L);}
+        function Y(y){return T+(y1-y)/(y1-y0)*(B-T);}
+        ctx.font='15px '+font;ctx.fillStyle=c.textMuted;ctx.strokeStyle=c.gridLine;ctx.lineWidth=1;
         for(var i=0;i<=4;i++) {
             var x=x0+(x1-x0)*i/4,y=y0+(y1-y0)*i/4;
-            ctx.beginPath();ctx.moveTo(X(x),16);ctx.lineTo(X(x),h-30);ctx.stroke();
-            ctx.beginPath();ctx.moveTo(38,Y(y));ctx.lineTo(w-16,Y(y));ctx.stroke();
-            ctx.textAlign='center';ctx.fillText(x.toFixed(1),X(x),h-15);
-            ctx.textAlign='right';ctx.fillText(y.toFixed(1),32,Y(y)+3);
+            ctx.beginPath();ctx.moveTo(X(x),T);ctx.lineTo(X(x),B);ctx.stroke();
+            ctx.beginPath();ctx.moveTo(L,Y(y));ctx.lineTo(R,Y(y));ctx.stroke();
+            ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(x.toFixed(1),X(x),B+6);
+            ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(y.toFixed(1),L-6,Y(y));
         }
-        ctx.save();ctx.beginPath();ctx.rect(38,16,w-54,h-46);ctx.clip();
+        ctx.save();ctx.beginPath();ctx.rect(L,T,R-L,B-T);ctx.clip();
         var weights=currentWeights(),fit=[weights.w1,weights.w2];
         ctx.strokeStyle=c.gridLine;
         regressionPoints.forEach(function(p){ctx.beginPath();ctx.moveTo(X(p.x),Y(p.y));ctx.lineTo(X(p.x),Y(fit[0]+fit[1]*p.x));ctx.stroke();});
-        function drawFit(coeffs,color,dash){ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(X(x0),Y(coeffs[0]+coeffs[1]*x0));ctx.lineTo(X(x1),Y(coeffs[0]+coeffs[1]*x1));ctx.stroke();ctx.setLineDash([]);}
+        function drawFit(coeffs,color,dash){ctx.strokeStyle=color;ctx.lineWidth=3;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(X(x0),Y(coeffs[0]+coeffs[1]*x0));ctx.lineTo(X(x1),Y(coeffs[0]+coeffs[1]*x1));ctx.stroke();ctx.setLineDash([]);}
         drawFit(regressionModel.ordinary,c.modelLoss,[5,4]);
         drawFit([state.optimum.w1,state.optimum.w2],state.regType==='none'?c.modelLoss:c.modelTotal,selectedWeights?[3,4]:[]);
         if(selectedWeights)drawFit(fit,getComputedStyle(document.documentElement).getPropertyValue('--reg-selected-color').trim(),[]);
-        regressionPoints.forEach(function(p){ctx.fillStyle=c.text;ctx.beginPath();ctx.arc(X(p.x),Y(p.y),3.5,0,2*Math.PI);ctx.fill();});ctx.restore();
-        ctx.textAlign='right';ctx.fillStyle=c.textMuted;ctx.fillText('x',w-3,h-15);ctx.fillText('y',30,12);
+        regressionPoints.forEach(function(p){ctx.fillStyle=c.text;ctx.beginPath();ctx.arc(X(p.x),Y(p.y),6,0,2*Math.PI);ctx.fill();});ctx.restore();
+        ctx.font='italic 15px '+font;ctx.fillStyle=c.textMuted;ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillText('x',R+17,B);ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText('y',L,T-11);
     }
 
     // ========== Event Wiring ==========
