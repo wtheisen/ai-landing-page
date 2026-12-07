@@ -4,66 +4,70 @@
 .pce-tools .viz-controls { flex-direction: row; }
 .pce-tools .vc-row { gap: 0.4em; }
 
+/* The slide look (static/js/lib/figure-style.js SIZE): white, no frames or grey panels, text at 18px (labels)
+   and 15px (small), the same on the site and in a slide's live figure. */
 .pce-plot { margin: 0; }
 .pce-plot canvas {
     display: block;
     width: 100%;
     aspect-ratio: 1 / 1;
     max-height: 78vh;
-    background: var(--book-sunken);
+    background: var(--book-canvas);
 }
-.pce-caption {
-    font-size: clamp(0.85em, 1.1vw, 0.95em);
-    color: var(--book-ink-soft);
-    padding: 0.35em 0.6em 0.1em;
-    min-height: 1.6em;
-}
-.pce-legend { display: flex; flex-wrap: wrap; gap: 0.2em 0.9em; padding: 0.15em 0.6em 0.4em; font-size: 0.8em; color: var(--book-muted); }
-.pce-key { display: inline-flex; align-items: center; gap: 0.3em; }
-.pce-dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; background: var(--book-blue); }
-.pce-proj-dot { background: var(--book-gold-strong); width: 0.5em; height: 0.5em; }
-.pce-line { display: inline-block; width: 1.4em; border-top: 3px solid; }
+.pce-caption { font-family: var(--book-font); font-size: 18px; line-height: 1.3; color: var(--book-ink); padding: 0.35em 0 0.1em; min-height: 1.6em; }
+.pce-legend { display: flex; flex-wrap: wrap; gap: 0.2em 1em; padding: 0.15em 0 0.4em; font-family: var(--book-font); font-size: 15px; color: var(--book-ink-soft); }
+.pce-key { display: inline-flex; align-items: center; gap: 0.35em; }
+.pce-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--book-blue); }
+.pce-proj-dot { background: var(--book-gold); }
+.pce-line { display: inline-block; width: 1.6em; border-top: 3px solid; }
 .pce-line.pce-pc1 { border-color: var(--book-purple); }
 .pce-line.pce-pc2 { border-color: var(--book-purple-light); border-top-width: 2px; }
-.pce-line.pce-proj { border-color: var(--book-gold-strong); border-top-width: 1.5px; }
-.pce-line.pce-true { border-top: 2px dotted var(--book-ink-soft); }
-.pce-ellipse { display: inline-block; width: 1.4em; height: 0.8em; border-radius: 50%; border: 1.5px dashed rgba(var(--book-red-rgb), 0.6); }
+.pce-line.pce-true { border-top: 2.5px dotted var(--book-ink-soft); }
+.pce-ellipse { display: inline-block; width: 1.6em; height: 0.8em; border-radius: 50%; border: 1.5px dashed var(--book-red); }
 
-/* variance bars */
-.pce-var-meters { display: flex; flex-direction: column; gap: 0.5em; }
-.pce-var-row { display: flex; align-items: center; gap: 0.6em; }
-.pce-var-label { font-family: var(--viz-mono-font); font-size: 0.85em; font-weight: 600; min-width: 3em; text-align: right; color: var(--book-muted); }
-.pce-var-track { flex: 1; height: 1.1em; background: var(--book-sunken); border: 1px solid var(--book-grid); border-radius: 2px; position: relative; }
-.pce-var-bar { height: 100%; border-radius: 1px; opacity: 0.75; }
-.pce-var-optimal { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--book-ink); }
-.pce-var-value { font-family: var(--viz-mono-font); font-size: 0.85em; min-width: 4.5em; text-align: right; }
+/* on the site the caption and legend sit inside the panel; in a slide's figure they line up with the plot */
+html:not([data-embed]) .pce-caption, html:not([data-embed]) .pce-legend { padding-left: 0.8em; padding-right: 0.8em; }
+
+/* variance bars: a bar on a thin grey line, the best possible as a black mark */
+.pce-side, #pce-variance, #pce-loss, #pce-cov, #pce-eigen, #pce-yours { font-family: var(--book-font); font-size: 18px; color: var(--book-ink); }
+.pce-var-meters { display: flex; flex-direction: column; gap: 0.45em; }
+.pce-var-row { display: flex; align-items: center; gap: 0.5em; }
+.pce-var-label { font-weight: 700; min-width: 2.6em; color: var(--book-ink-soft); }
+.pce-var-track { flex: 1; height: 0.9em; border-bottom: 1.5px solid var(--book-axis); position: relative; }
+.pce-var-bar { height: 100%; }
+.pce-var-optimal { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: var(--book-ink); }
+.pce-var-value { font-family: var(--book-mono); font-weight: 700; font-size: 0.85em; min-width: 4.6em; text-align: right; color: var(--book-ink-soft); }
 .pce-var-label.pce-pc1 { color: var(--book-purple); }
 .pce-var-label.pce-pc2 { color: var(--book-purple-light); }
+.pce-var-label.pce-lost { color: var(--book-gold-text); }
 .pce-pc1-bar { background: var(--book-purple); }
 .pce-pc2-bar { background: var(--book-purple-light); }
 .pce-cov-bar { background: var(--book-red); }
-.pce-lost-bar { background: var(--book-gold-strong); }
-.pce-note, .pce-empty { font-size: 0.8em; color: var(--book-muted); margin: 0.6em 0 0; }
-.pce-var-mse { font-size: 0.85em; color: var(--book-ink-soft); }
-.pce-var-mse strong { color: var(--book-ink); font-variant-numeric: tabular-nums; }
+.pce-lost-bar { background: var(--book-gold); }
+.pce-note, .pce-empty { font-size: 15px; color: var(--book-ink-soft); margin: 0.5em 0 0; }
+.pce-var-mse { font-size: 15px; color: var(--book-ink-soft); }
+#pce-loss { margin-top: 0.5em; }
+.pce-var-mse strong { color: var(--book-ink); font-family: var(--book-mono); }
 
-/* math */
-.pce-side h4 { font-size: 0.95em; margin: 0.9em 0 0.4em; }
-.pce-side h4:first-child { margin-top: 0.2em; }
-.pce-matrix-wrapper { display: flex; align-items: center; justify-content: center; gap: 0.6em; }
-.pce-matrix-eq { font-weight: 600; }
-.pce-matrix, .pce-table { border-collapse: collapse; font-family: var(--viz-mono-font); font-size: 0.8em; }
-.pce-matrix th { padding: 0 0.6em 0.2em; color: var(--book-muted); font-weight: 600; text-align: center; }
-.pce-matrix td { padding: 0.3em 0.8em; border: 1px solid var(--book-grid); text-align: center; }
-.pce-cov-diag { font-weight: 600; background: var(--book-sunken); }
-.pce-matrix-note { text-align: center; font-size: 0.78em; color: var(--book-muted); margin-top: 0.3em; }
+/* math: navy headings like the slides', numbers in the book's mono */
+.pce-side h4, [data-viz-side] h4 { font-size: 18px; font-weight: 700; color: var(--book-navy); margin: 0 0 0.3em; }
+#pce-eigen, #pce-yours { margin-top: 0.8em; }
+.pce-matrix-wrapper { display: flex; align-items: center; justify-content: center; gap: 0.5em; }
+.pce-matrix-eq { font-weight: 700; font-style: italic; }
+.pce-matrix, .pce-table { border-collapse: collapse; font-family: var(--book-mono); font-size: 15px; }
+.pce-matrix th { padding: 0 0.6em 0.2em; color: var(--book-muted); font-family: var(--book-font); font-style: italic; font-weight: 400; text-align: center; }
+.pce-matrix td { padding: 0.25em 0.7em; text-align: center; border-left: 1.5px solid var(--book-ink-soft); border-right: 1.5px solid var(--book-ink-soft); }
+.pce-matrix td + td { border-left: 0; }
+.pce-matrix td:first-of-type { border-right: 0; }
+.pce-cov-diag { font-weight: 700; }
+.pce-matrix-note { text-align: center; font-size: 15px; color: var(--book-ink-soft); margin-top: 0.3em; }
 .pce-table { width: 100%; }
-.pce-table th { font-weight: 600; color: var(--book-muted); padding: 0.2em 0.5em; border-bottom: 1px solid var(--book-grid); text-align: right; }
-.pce-table td { padding: 0.3em 0.5em; border-bottom: 1px solid var(--book-grid); text-align: right; }
+.pce-table th { font-family: var(--book-font); font-weight: 700; color: var(--book-ink-soft); padding: 0.2em 0.4em; border-bottom: 1.5px solid var(--book-axis); text-align: right; }
+.pce-table td { padding: 0.25em 0.4em; text-align: right; }
 .pce-table th:first-child, .pce-table td:first-child { text-align: left; }
-.pce-table td.pce-pc1 { color: var(--book-purple); font-weight: 700; }
-.pce-table td.pce-pc2 { color: var(--book-purple-light); font-weight: 700; }
-.pce-formula { font-family: var(--viz-mono-font); font-size: 0.78em; color: var(--book-ink-soft); text-align: center; margin-top: 0.6em; }
+.pce-table td.pce-pc1 { color: var(--book-purple); font-family: var(--book-font); font-weight: 700; }
+.pce-table td.pce-pc2 { color: var(--book-purple-light); font-family: var(--book-font); font-weight: 700; }
+.pce-formula { font-family: var(--book-mono); font-size: 15px; color: var(--book-ink-soft); text-align: center; margin-top: 0.6em; }
 
 /* spread */
-.pce-spread canvas { display: block; width: 100%; height: 11em; }
+.pce-spread canvas { display: block; width: 100%; height: 13em; }
