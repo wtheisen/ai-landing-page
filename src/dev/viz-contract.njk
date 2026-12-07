@@ -1,0 +1,150 @@
+---
+permalink: "dev/viz-contract.html"
+eleventyExcludeFromCollections: true
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Runtime check: the live-figure protocol</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 12px; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #bbb; padding: 3px 8px; text-align: left; vertical-align: top; }
+  .ok { color: #176b2c; } .bad { color: #b00020; font-weight: 600; }
+  iframe { width: 384px; height: 400px; border: 1px solid #999; }
+</style>
+</head>
+<body>
+<!-- Frames every runtime visualizer (front matter extraModule) as Bill's Editor frames a live figure, and checks it
+     speaks the protocol the editor relies on (ai2ai-book docs/live-visualizers.md "Protocol", VIZ_RUNTIME.md "Messages"):
+     1. ready: at ?embed=fig&theme=light it posts eai-ready {v: 2, parts, state} to its parent, marked with page;
+     2. change: a local change (viz.set, as a control makes one) posts eai-changed with the whole, versioned state;
+     3. no echo: eai-set-state from the parent is applied and never sent back as eai-changed;
+     4. foreign: eai-set-state from a window that isn't its parent is ignored;
+     5. read-only: with &readonly=1 it marks <html data-readonly> and its parts take no input (inert).
+     The local change is found by trying the state's fields in turn: a boolean flipped, a number moved by one, a string set to another option of a select showing it.
+     Not linked from the site. ?page=knn runs one page. window.vizContractResult holds the outcome. -->
+<p id="sum">Running…</p>
+<table><thead><tr><th>#</th><th>page</th><th>ready</th><th>change</th><th>no echo</th><th>foreign</th><th>read-only</th><th>note</th></tr></thead><tbody id="rows"></tbody></table>
+<iframe id="f" title="Visualizer under test"></iframe>
+<iframe id="other" title="Another window" src="about:blank" style="display:none"></iframe>
+<script type="module">
+const PAGES = [{% for item in collections.visualization %}{% if item.data.extraModule %}{{ item.url | replace("/", "") | replace(".html", "") | dump | safe }}, {% endif %}{% endfor %}];
+const only = new URLSearchParams(location.search).get('page');
+const f = document.getElementById('f'), other = document.getElementById('other'), rows = document.getElementById('rows');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const near = (a, b) => {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a));
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => near(x, b[i]));
+  if (obj(a) && obj(b)) return Object.keys(a).every(k => near(a[k], b[k])) && Object.keys(b).every(k => k in a);
+  return a === b;
+};
+
+// every message the frame under test posts us
+let seen = [];
+addEventListener('message', e => { if (e.source === f.contentWindow && obj(e.data)) seen.push(e.data); });
+/** The next message of this type from the frame (one already seen since the last clear counts), or null. */
+async function next(type, ms) {
+  const t = performance.now();
+  for (;;) {
+    const m = seen.find(x => x.type === type);
+    if (m) return m;
+    if (performance.now() - t > ms) return null;
+    await sleep(20);
+  }
+}
+async function load(url) {
+  seen = [];
+  f.src = url;
+  return next('eai-ready', 20000);
+}
+async function getState() {
+  seen = seen.filter(m => m.type !== 'eai-state');
+  f.contentWindow.postMessage({ type: 'eai-get-state' }, location.origin);
+  const m = await next('eai-state', 2000);
+  return m && m.state;
+}
+
+const results = [];
+let n = 0;
+for (const page of PAGES) {
+  if (only && page !== only) continue;
+  const r = { page, i: ++n, notes: [] };
+  results.push(r);
+  try {
+    // 1. ready
+    const ready = await load(`../${page}.html?embed=fig&theme=light`);
+    r.ready = !!ready && ready.v === 2 && obj(ready.state) && Array.isArray(ready.parts) && !!ready.page;
+    if (!ready) r.notes.push('no eai-ready in 20 s');
+    else if (!r.ready) r.notes.push('eai-ready ' + JSON.stringify({ v: ready.v, parts: ready.parts, page: ready.page, state: obj(ready.state) }));
+    const viz = f.contentWindow.viz;
+    if (ready && viz) {
+      // 2. a local change
+      const s0 = viz.get();
+      let key = null, changed = null;
+      // a string: another option of a select showing it
+      const options = v => [...f.contentWindow.document.querySelectorAll('select')].filter(s => s.value === v)
+        .flatMap(s => [...s.options].map(o => o.value).filter(x => x !== v)).slice(0, 2);
+      for (const [k, v] of Object.entries(s0)) {
+        if (k === 'v') continue;
+        const tries = typeof v === 'boolean' ? [!v] : typeof v === 'number' ? [v + 1, v - 1] : typeof v === 'string' ? options(v) : [];
+        for (const val of tries) {
+          seen = [];
+          viz.set({ [k]: val });
+          changed = await next('eai-changed', 400);
+          if (changed) { key = k; break; }
+        }
+        if (key) break;
+      }
+      r.key = key;
+      r.change = !!changed && obj(changed.state) && 'v' in changed.state && !near(changed.state, s0) && !!changed.page;
+      if (!changed) r.notes.push('no local change found (no boolean, number or select-backed field that moves)');
+      else if (!r.change) r.notes.push('eai-changed ' + JSON.stringify(changed).slice(0, 200));
+      if (key) {
+        // 3. the parent's state applied, and not echoed (a page settles for up to 700 ms after a load)
+        await sleep(300);
+        seen = [];
+        f.contentWindow.postMessage({ type: 'eai-set-state', state: s0 }, location.origin);
+        await sleep(1000);
+        const echoes = seen.filter(m => m.type === 'eai-changed').length;
+        const back = await getState();
+        r.noEcho = echoes === 0 && !!back && near(back[key], s0[key]);
+        if (echoes) r.notes.push(`${echoes} eai-changed after eai-set-state`);
+        if (!back) r.notes.push('no eai-state');
+        else if (!near(back[key], s0[key])) r.notes.push(`eai-set-state not applied: ${key} ${JSON.stringify(back[key])}, sent ${JSON.stringify(s0[key])}`);
+        // 4. a window that isn't its parent is ignored
+        const moved = { ...s0, [key]: changed.state[key] };
+        other.contentWindow.eval(`parent.document.getElementById('f').contentWindow.postMessage({ type: 'eai-set-state', state: ${JSON.stringify(moved)} }, '*')`);
+        await sleep(500);
+        const after = await getState();
+        r.foreign = !!after && near(after[key], s0[key]);
+        if (!r.foreign) r.notes.push('obeyed eai-set-state from another window');
+      }
+    } else if (ready) r.notes.push('no window.viz');
+    // 5. read-only
+    const ro = await load(`../${page}.html?embed=fig&theme=light&readonly=1`);
+    const d = f.contentWindow.document;
+    const parts = [...d.querySelectorAll('[data-viz-part]')];
+    const live = parts.filter(p => !p.closest('[inert]'));
+    r.readonly = !!ro && d.documentElement.hasAttribute('data-readonly') && parts.length > 0 && live.length === 0;
+    if (!ro) r.notes.push('read-only: no eai-ready');
+    else if (!d.documentElement.hasAttribute('data-readonly')) r.notes.push('read-only: no data-readonly');
+    else if (!parts.length) r.notes.push('read-only: no [data-viz-part]');
+    else if (live.length) r.notes.push('read-only: parts take input: ' + live.map(p => p.getAttribute('data-viz-part')).join(', '));
+  } catch (e) {
+    r.notes.push('error: ' + e.message);
+  }
+  r.pass = !!(r.ready && r.change && r.noEcho && r.foreign && r.readonly);
+  const c = x => `<td class="${x ? 'ok' : 'bad'}">${x ? 'yes' : 'no'}</td>`;
+  rows.insertAdjacentHTML('beforeend', `<tr><td>${r.i}</td><td>${page}</td>${c(r.ready)}<td class="${r.change ? 'ok' : 'bad'}">${r.change ? r.key : 'no'}</td>${c(r.noEcho)}${c(r.foreign)}${c(r.readonly)}<td>${r.notes.join('; ')}</td></tr>`);
+}
+const bad = results.filter(r => !r.pass);
+document.getElementById('sum').innerHTML = `<b class="${bad.length ? 'bad' : 'ok'}">${results.length - bad.length} of ${results.length} pass</b>` +
+  (bad.length ? ' (failing: ' + bad.map(r => r.page).join(', ') + ')' : '');
+f.src = 'about:blank';
+window.vizContractResult = { total: results.length, failed: bad.length, results };
+</script>
+</body>
+</html>

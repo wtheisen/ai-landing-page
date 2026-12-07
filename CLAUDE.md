@@ -519,6 +519,8 @@ Read `VIZ_RUNTIME.md` first; `static/js/knn.js` + `static/js/knn-model.js` are t
   chapters and freeze them in the test.
 - `?readonly=1` makes a mirror (the projector copy): inputs are inert but drawn at full strength.
 - Check in the browser: the full page, each part alone, `?state=` round trip, and `/dev/viz-sync.html?page={name}&mirror=1&ro=1`.
+- Bill's Editor's live figures rely on the message protocol (VIZ_RUNTIME.md "Messages"); its own tests use a stand-in, so
+  check the real pages here: `/dev/viz-contract.html` (or `?page={name}`) must pass for every runtime page.
 - Page mode (an older page moved without a rebuild): see VIZ_RUNTIME.md, "Page mode". Add its chapters' saved
   states to `static/js/dev/saved-states.js` and run `/dev/saved-states.html`.
 

@@ -102,6 +102,12 @@ top-level. I chose a source check over an origin allowlist because the book app'
 or `file:`. Any window that frames us can already drive us; what this blocks is popups, sibling frames and other
 tabs.
 
+**Contract check** (2026-12-07): `/dev/viz-contract.html` frames every page with `extraModule` as Bill's Editor frames a
+live figure and checks the part of this the editor relies on: `eai-ready {v: 2, parts, state}` at `?embed=fig`, a local
+change posts `eai-changed` with the whole state, `eai-set-state` from the parent is applied and not echoed, one from
+another window is ignored, and `&readonly=1` marks `data-readonly` with every part inert. The editor's own tests
+(ai2ai-book `LivePartTests`) run against a stand-in that speaks the same, so this page is where the real ones are held to it.
+
 ### Old pages beside new ones
 
 The runtime calls `EAIFigure.register(get, set)` and sets `EAIFigure.managed = true`. base.njk's 400 ms path and its
