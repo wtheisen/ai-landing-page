@@ -55,11 +55,19 @@ h3 { font-size: 18pt; line-height: 1.15; color: var(--navy); margin-bottom: -6pt
 .cover { padding: 36pt 24pt 40pt; justify-content: space-between; }
 .cover > b-fig { width: 100%; margin-top: 10pt; }
 .cover-text { display: flex; flex-direction: column; gap: 10pt; }
-.cover .kicker { font-size: 13pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; color: var(--navy); }
-.cover h1 { font-size: 42pt; line-height: 1.02; color: var(--navy); margin: 0; }
-.cover .rule { width: 72pt; height: 5pt; background: var(--gold); border-radius: 1pt; }
-.cover .byline { font-size: 11pt; line-height: 1.45; color: var(--ink-muted); }
-.cover .foot { display: none; }
+:is(.cover, .divider) .kicker { font-size: 13pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; color: var(--navy); }
+/* a Reading page that starts a section: its number and name in the margin above its title (no room taken) (book.js sections, SlideLayout) */
+.sec-label { display: none; }
+.book[data-view="reading"] .page > .sec-label { display: block; position: absolute; top: 5pt; left: 24pt; right: 24pt; font-size: 9pt; line-height: 1.22; font-weight: 700; color: var(--gold); }
+/* the slides' kicker: "Lecture" for "Chapter" (book.js lectureKickers), its own text hidden */
+.kick-lec { display: none; }
+.book[data-view="slides"] .cover .kicker:has(> .kick-lec) { font-size: 0; letter-spacing: 0; }
+.book[data-view="slides"] .cover .kicker > .kick-lec { display: inline; font-size: 13pt; letter-spacing: 2pt; }
+.book[data-view="slides"] .cover.text .kicker > .kick-lec { font-size: 12pt; letter-spacing: 0; }
+:is(.cover, .divider) h1 { font-size: 42pt; line-height: 1.02; color: var(--navy); margin: 0; }
+:is(.cover, .divider) .rule { width: 72pt; height: 5pt; background: var(--gold); border-radius: 1pt; }
+:is(.cover, .divider) .byline { font-size: 11pt; line-height: 1.45; color: var(--ink-muted); }
+:is(.cover, .divider) .foot { display: none; }
 
 /* ---------- emphasis roles (bold + colour, no underline) ---------- */
 b.def { color: var(--yellow-text); }
@@ -191,6 +199,8 @@ b-toc a span:last-child { font-variant-numeric: tabular-nums; color: var(--navy)
 .tbl tr:has(+ tr.toks) td { border-bottom: none; padding-bottom: 1pt; }
 .tbl tr.toks td { padding-top: 0; } .tbl tr.toks p.tiles { margin: 0; }
 .tbl.num td:not(:first-child), .tbl.num th:not(:first-child) { text-align: right; }
+/* rule=: a gold line under a row (SlideLayout.table: between a CNN's convolution layers and its classifier) */
+table tr.rule > :is(td, th) { border-bottom: 3pt solid var(--gold) !important; }
 
 /* figures */
 figure { margin: 0; }
@@ -288,7 +298,7 @@ b-out pre { margin: 0; padding: 4pt 7pt; font-family: var(--font-mono); font-siz
 .print-only { display: none; }
 .web-only { }
 
-/* ---------- print: one 6x9 sheet per page ---------- */
+/* ---------- print: one 6x9 sheet per page (the Reading's; the Workbook's sheets are letter, as the export sets) ---------- */
 @page { size: 6in 9in; margin: 0; }
 @media print {
   body { background: #fff; }
@@ -323,6 +333,7 @@ b-out .label { display: flex; flex-wrap: wrap; align-items: center; column-gap: 
 .run-bar .run-status { color: var(--ink-muted); font-size: 7.5pt; }
 .run-bar .colab-tag { font: 700 7.5pt var(--font-mono); color: #B06000; border: 1px dashed #E37400; border-radius: 3px; padding: 0 4pt; }   /* Colab-only code (2026-11-15) */
 .run-bar button[data-a="colab"] { color: #B06000; border-color: #E37400; }
+.run-bar button[data-a="molab"] { color: #1C6E5A; border-color: #2A9D7F; }   /* the marimo copy in molab (2026-12-04) */
 .run-editor { display: block; width: 100%; box-sizing: border-box; font-family: var(--font-mono); font-size: 9.4pt; line-height: 1.4; padding: 5pt 7pt; border: 1px solid var(--blue-text); border-radius: 4px; resize: vertical; tab-size: 4; }
 .view b-out pre { max-height: 14em; overflow: auto; }
 b-out pre.run-err { color: var(--red-text); }
@@ -338,7 +349,7 @@ b-answers { display: flex; }
 
 /* ---------- drawings: an <svg class="draw"> block in the text flow, or one page-sized overlay per page ---------- */
 svg.draw { display: block; width: 100%; height: auto; align-self: center; overflow: visible; }
-/* a drawing given a size (in pt) never runs wider than its column: a drawing sized on a slide fits the 6 × 9 Workbook (2026-10-29) */
+/* a drawing given a size (in pt) never runs wider than its column: a drawing sized on a slide fits the Reading's 6 × 9 page (2026-10-29) */
 svg.draw:not(.overlay):not([style*="absolute"]) { max-width: 100%; }
 svg.draw[data-align="left"]:not(.overlay) { align-self: flex-start; margin-left: 0 !important; margin-right: auto !important; }   /* Eric 2026-11-01: drawings align like figures */
 svg.draw[data-align="right"]:not(.overlay) { align-self: flex-end; margin-left: auto !important; margin-right: 0 !important; }
@@ -751,6 +762,14 @@ b-out.run-new .run-bar .run-status { font-size: 7.5pt; }
 /* out="below" on a b-code puts its output under it on a slide too, across the full width (Eric, 2026-11-01) */
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"]:has(+ b-out:not(.run-new)) { grid-column: 1 / -1 !important; border-radius: 4px 4px 0 0; }
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"] + b-out:not(.run-new) { grid-column: 1 / -1 !important; margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; }
+/* a title slide between parts (class divider): its picture at the top, the cover's text at the bottom, as the cover's
+   (SlideLayout.coverLayout); a section's kicker reads "Section 2" (span.kick-sec, data-rt) for the file's words */
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider { display: flex; flex-direction: column; justify-content: flex-start; padding: 46pt 24pt 40pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider > .cover-text { flex: none; margin-top: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider > b-fig { align-self: center; min-height: 0; flex: 0 1 auto; }
+.kick-sec { display: none; }
+.book:is([data-view="slides"], [data-view="workbook"]) .divider .kicker:has(> .kick-sec) { font-size: 0; letter-spacing: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .divider .kicker > .kick-sec { display: inline; font-size: 13pt; letter-spacing: 2pt; }
 /* cw="N" on a b-code sets how much of the slide's width (N%, 20-80 in steps of 5) the code takes beside its output.
    A slide with one switches to a 20-track grid: every block still spans it all, each code/output pair splits it (no cw = 65%). */
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; }
@@ -841,7 +860,7 @@ div.wbox > b-eq.wstart { position: absolute; top: 0; left: 0; border: 0; backgro
 b-out[wrap] pre, .book[data-view] b-out[wrap] pre { white-space: pre-wrap !important; overflow-x: hidden !important; overflow-wrap: break-word; }
 b-out[wrap] .otk { white-space: pre; overflow-wrap: normal; }
 
-/* Saved plots under an Output (b-out figs, 2026-11-10) on a 6 × 9 Workbook page: no taller than 120pt, so a plot
+/* Saved plots under an Output (b-out figs, 2026-11-10) on a Workbook page (then 6 × 9): no taller than 120pt, so a plot
    saved for a slide doesn't push the page over (rnn p-043pd: 647 of 622 at full column width) */
 .book[data-view="workbook"] b-out > .run-figs img { max-height: 120pt; width: auto; }
 
@@ -849,6 +868,17 @@ b-out[wrap] .otk { white-space: pre; overflow-wrap: normal; }
 svg.draw[data-ed-al]:not(.ed-sel) > :not(defs):not(marker) { visibility: hidden; }
 .page:has(> svg.draw.ed-sel[data-ed-al]) > svg.al-clone { display: none; }
 svg.al-clone { z-index: 1; }
+
+/* definition cards (2026-12-05, list #7: Book.addCards, termsInstall): the cards' HTML waits hidden; a tap shows a copy */
+.card-defs { display: none !important; }
+.term-card.card-shown { font: 15px/1.4 Arial, Helvetica, sans-serif; color: #222; }
+.term-card.card-shown > * { margin: 0 0 8px; }
+.term-card.card-shown > :last-child { margin-bottom: 0; }
+.term-card.card-shown h2 { font-size: 18px; color: var(--navy, #002B5B); }
+.term-card.card-shown img, .term-card.card-shown svg { max-width: 100%; height: auto; }
+.page.glossary .gl-card > * { margin: 0 0 6pt; }
+.page.glossary .gl-card + .gl-card { margin-top: 10pt; }
+@media print { .term-card, .card-defs { display: none !important; } }
 </style>
 </head>
 <body>
@@ -925,7 +955,7 @@ svg.al-clone { z-index: 1; }
   </svg>
   
   <div class="cover-text" data-b="j04cr">
-    <div class="kicker">Unit 02 · Chapter 2</div>
+    <div class="kicker">Unit 02 · Chapter 2<span class="kick-lec" data-rt="">Unit 02 · Lecture 2</span></div>
     <h1>Feed-Forward Networks</h1>
     <div class="rule"></div>
     <div class="byline">CSE 30124 · Introduction to Artificial Intelligence<br>William Theisen · University of Notre Dame</div>
@@ -1000,7 +1030,7 @@ svg.al-clone { z-index: 1; }
 
 
 
-<section class="page" id="nonlinear" data-view="reading" data-topic="deep-learning nonlinearity" data-part="From Lines to Networks" style="">
+<section class="page" id="nonlinear" data-view="reading" data-topic="deep-learning nonlinearity" data-part="From Lines to Networks" style=""><div class="sec-label" data-rt="">Section 1: From Lines to Networks</div>
   <h2 data-b="dea8z">Linear Decision Boundaries</h2>
   <p data-b="jvfbq">In Model Evaluation we asked "Did we win?" and a <b class="name">logistic regression</b> answered with a straight line through the two teams' yards, getting <span class="num">83.7%</span> of unseen games right. Let's ask a different question about the same games: "Was it close?" Call a game a <b class="def">one-score game</b> if it was decided by <span class="num">8</span> points or fewer (a touchdown and a two-point conversion), which <span class="num">55</span> of our <span class="num">141</span> games were.</p>
   <b-fig src="fig/close-games.svg" alt="Every game by Notre Dame's points and the opponent's points: one-score games as green dots in a strip along the diagonal, the rest as red crosses on both sides of it, and a dashed black line where the fitted logistic regression says 50%, labelled 67.4% right" style="width: 100%; --ar: 2.259;" data-b="o22kz"><svg xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 384 170" xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:c2pa="http://c2pa.org/manifest">
@@ -1442,7 +1472,7 @@ z
 </b-fig>
   <p data-b="lhwr2">The close games sit in a strip along the diagonal, with blowouts on both sides. Logistic regression gets only <span class="num">67.4%</span> of the games right, and it isn't the fit's fault. The best any straight line can do is <span class="num">88.7%</span>, by cutting off one side of the strip and leaving the other side's blowouts in with the close games. <b class="warn">It's the XOR problem again, this time with our data.</b></p>
   <p data-b="ov6gk">(Asking this of the final score is a little silly, since we could just subtract. It's here for the shape.)</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · From Lines to Networks</span><span>02</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 1: From Lines to Networks</span><span>02</span></div></section>
 
 <section class="page" id="p-tdse4" data-view="reading" data-topic="neuron" style="--gap: 22pt;">
   <h2 data-b="pcoou">Multi-Layer Perceptrons</h2>
@@ -1899,7 +1929,7 @@ z
 </svg>
 </b-fig>
   <p data-b="y7nxh">Stacking perceptrons like this, so some take the outputs of others as their inputs, gives a <b class="def">multi-layer perceptron (MLP)</b>. Frank Rosenblatt described networks like this in the <span class="num">1960s</span>, though in his only the last layer could learn and the earlier ones were fixed, a problem we'll come back to at the end of the chapter.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · From Lines to Networks</span><span>03</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 1: From Lines to Networks</span><span>03</span></div></section>
 
 <section class="page" id="neuron" data-view="reading" data-topic="neuron" style="--gap: 22pt;">
   <h2 data-b="mqchn">The Artificial Neuron</h2>
@@ -1996,7 +2026,7 @@ z
   </svg>
   
   <p data-b="wg3bm">It takes a weighted sum of its inputs plus a bias, <b-m tex="z = ω_1x_1 + ω_2x_2 + b"><span class="c purple sym" data-at="0,1" data-k="z">z</span> = <span class="c wblue sym" data-at="4,7" data-k="ω">ω<sub>1</sub></span><span class="c red sym" data-at="7,10" data-k="x">x<sub>1</sub></span> + <span class="c wblue sym" data-at="13,16" data-k="ω">ω<sub>2</sub></span><span class="c red sym" data-at="16,19" data-k="x">x<sub>2</sub></span> + <span class="c gray sym" data-at="22,23" data-k="b">b</span></b-m>, called the <b class="def">pre-activation</b>, then passes <b-m tex="z"><span class="c purple sym" data-at="0,1" data-k="z">z</span></b-m> through an <b class="def">activation function</b> (here the sigmoid, <b-m tex="σ"><span class="c gold sym" data-at="0,1" data-k="σ">σ</span></b-m>) to get its output. The weights and bias are its <b class="def">learnable parameters</b>.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · From Lines to Networks</span><span>04</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 1: From Lines to Networks</span><span>04</span></div></section>
 
 <section class="page" id="neuron-line" data-view="reading" data-topic="neuron" style="--gap: 22pt;">
   <h2 data-b="v2vmz">One Neuron, One Line</h2>
@@ -2637,7 +2667,7 @@ z
 </svg>
 </b-fig>
   <p data-b="yml9j">A <span class="num">9</span>-point win would only get <span class="num">0.73</span>, soft for a hard cutoff, so our network multiplies the weights by <span class="num">10</span> and sets the bias to <span class="num">−85</span>. The switch then sits at <span class="num">8.5</span>, and <b class="take">every real score lands within <span class="num">0.007</span> of <span class="num">0</span> or <span class="num">1</span></b>.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · From Lines to Networks</span><span>05</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 1: From Lines to Networks</span><span>05</span></div></section>
 
 <section class="page" id="real-neurons" data-view="reading" data-topic="neuron biology" style="--gap: 22pt;">
   <h2 data-b="cd0lr">Real Neurons</h2>
@@ -2758,9 +2788,9 @@ z
     </g>
   </svg>
   <p data-b="v40mh">Pictured above is each part with the piece of our neuron it turned into: the inputs <b-m tex="x"><span class="c red sym" data-at="0,1" data-k="x">x</span></b-m>, the weights <b-m tex="ω"><span class="c wblue sym" data-at="0,1" data-k="ω">ω</span></b-m>, the pre-activation <b-m tex="z"><span class="c purple sym" data-at="0,1" data-k="z">z</span></b-m>, the activation function and the output. That's about where the resemblance ends. We have around <span class="num">86</span> billion neurons, and our football network has <span class="num">3</span>.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · From Lines to Networks</span><span>06</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 1: From Lines to Networks</span><span>06</span></div></section>
 
-<section class="page" id="p-4ta9q" data-view="reading" data-topic="architecture deep-learning ffn" data-part="Feed-Forward Networks">
+<section class="page" id="p-4ta9q" data-view="reading" data-topic="architecture deep-learning ffn" data-part="Feed-Forward Networks"><div class="sec-label" data-rt="">Section 2: Feed-Forward Networks</div>
   <h2 data-b="spycq">Feed-Forward Networks</h2>
   <p data-b="lvsgd">Three of these neurons, arranged like our MLP, make a <b class="def">feed-forward neural network (FFN)</b>. Each column of neurons is a <b class="def">layer</b>.</p>
   <svg class="draw" viewBox="0 0 384 214" role="img" aria-label="Three grey panels from left to right: the input layer holding x1 (ND points) and x2 (opponent points), the features with no neurons; the hidden layer holding h1 and h2, with biases b1 and b2 feeding up into them; the output layer holding ŷ with bias b3. Blue weight tiles ω1 to ω4 sit on the lines from every input to every hidden neuron, ω5 and ω6 on the lines from the hidden neurons to the output, and an arrow underneath says data flows forward, left to right" style="width: 82%" data-b="hmj3o">
@@ -2857,7 +2887,7 @@ z
   </svg>
   <p data-b="qszyp">The <b class="ex">input layer</b> is just the feature vector, the two teams' points, and has no neurons. The <b class="ex">hidden layer</b> holds <b-m tex="h_1"><span class="c gold sym" data-at="0,3" data-k="h">h<sub>1</sub></span></b-m> and <b-m tex="h_2"><span class="c gold sym" data-at="0,3" data-k="h">h<sub>2</sub></span></b-m>, called hidden because their values never appear in the data, we only ever see the inputs and the label. The <b class="ex">output layer</b> holds <b-m tex="ŷ"><span class="c gold sym" data-at="0,1" data-k="ŷ">ŷ</span></b-m>, the network's answer. Data only flows forward, with no loops, hence the name.</p>
   <p data-b="yghk9">A layer where every neuron takes every output of the layer before is a <b class="def">fully connected layer</b> (also called a dense or linear layer). The number of layers is a network's <b class="def">depth</b> and the number of neurons in a layer its <b class="def">width</b>, and <b class="name">deep learning</b> is the study of networks with many layers. Ours, with <span class="num">9</span> learnable parameters, is about as shallow as they come.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Feed-Forward Networks</span><span>07</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 2: Feed-Forward Networks</span><span>07</span></div></section>
 
 <section class="page" id="p-2ceby" data-view="reading" data-topic="forward-pass neuron" style="--gap: 22pt;">
   <h2 data-b="ufcot">The Forward Pass</h2>
@@ -2880,7 +2910,7 @@ z
       <tr><td>2012 Alabama (title game)</td><td>14–42</td><td>0</td><td>1</td><td>0.12</td><td>no</td></tr>
     </tbody>
   </table>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Feed-Forward Networks</span><span>08</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 2: Feed-Forward Networks</span><span>08</span></div></section>
 
 <section class="page" id="decision-regions" data-view="reading" data-topic="forward-pass" style="--gap: 22pt;">
   <h2 data-b="b9zcn">Decision Regions</h2>
@@ -5053,9 +5083,9 @@ z
 </svg>
 </b-fig>
   <p data-b="ku0so">On all <span class="num">141</span> games it gets every one right (<span class="num">100%</span>), where no straight line can do better than <span class="num">88.7%</span>. There's nothing here to overfit, the rule is exact, so it would do just as well on games it has never seen.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Feed-Forward Networks</span><span>09</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 2: Feed-Forward Networks</span><span>09</span></div></section>
 
-<section class="page" id="hidden-features" data-view="reading" data-topic="architecture nonlinearity" data-part="Why Networks Work" style="">
+<section class="page" id="hidden-features" data-view="reading" data-topic="architecture nonlinearity" data-part="Why Networks Work" style=""><div class="sec-label" data-rt="">Section 3: Why Networks Work</div>
   <h2 data-b="a56zj">Hidden Features</h2>
   <p data-b="ambes">So why can three neurons do what no line could? Look at what the hidden layer hands on. Every game comes out of it as a pair of numbers, <b-m tex="(h_1, h_2)">(<span class="c gold sym" data-at="1,4" data-k="h">h<sub>1</sub></span>, <span class="c gold sym" data-at="6,9" data-k="h">h<sub>2</sub></span>)</b-m>, and since each is within <span class="num">0.007</span> of <span class="num">0</span> or <span class="num">1</span>, every game lands on a corner:</p>
   <b-fig src="fig/hidden-features.svg" alt="Right: every game by the two teams' points, the close games in a strip along the diagonal, and an arrow labelled hidden layer to the left panel. Left: the same games at their hidden-layer outputs h1 and h2: 55 close games clustered at (0, 0), 70 big wins at (1, 0) and 16 big losses at (0, 1), with a dashed line h1 + h2 = 0.5 separating the close games from the rest" style="width: 84%; --ar: 2.327;" data-b="ynpwj"><svg xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 384 165" xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:c2pa="http://c2pa.org/manifest">
@@ -5764,7 +5794,7 @@ z
   
   <p data-b="pok73">On the right the close games sit in a strip no line can cut out. After the hidden layer, on the left, the same <span class="num">55</span> games all sit at <b-m tex="(0, 0)">(0, 0)</b-m>, the <span class="num">70</span> big wins at <b-m tex="(1, 0)">(1, 0)</b-m> and the <span class="num">16</span> big losses at <b-m tex="(0, 1)">(0, 1)</b-m>, and the output neuron's line, <b-m tex="h_1 + h_2 = 0.5"><span class="c gold sym" data-at="0,3" data-k="h">h<sub>1</sub></span> + <span class="c gold sym" data-at="6,9" data-k="h">h<sub>2</sub></span> = 0.5</b-m>, separates them perfectly. The output neuron is just a logistic regression, <b class="take">the hidden layer moved the games somewhere a line works</b>.</p>
   <p data-b="hfja9">This is the real power of a hidden layer. In Linear Regression we added features like <b-m tex="x^2"><span class="c red sym" data-at="0,3" data-k="x">x<sup>2</sup></span></b-m> by hand and had to guess which would help. A hidden layer computes its own features from the inputs (here "won big" and "lost big"), and the next layer only has to draw a line through them.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>10</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>10</span></div></section>
 
 <section class="page" id="nonlinearity" data-view="reading" data-topic="nonlinearity" style="--gap: 22pt;">
   <h2 data-b="udgiy">Non-Linearity</h2>
@@ -6338,7 +6368,7 @@ L 372.48 140
 </svg>
 </b-fig>
   
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>11</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>11</span></div></section>
 
 <section class="page" id="collapse" data-view="reading" data-topic="nonlinearity" style="--gap: 22pt;">
   <h2 data-b="y9gmg">Linear Layers Collapse</h2>
@@ -6348,7 +6378,7 @@ L 372.48 140
   <div class="eq-ml" data-rt="" style="zoom: 0.825;"><div class="eqml" role="math"><div class="eqml-n">[2.3]</div><div class="eqml-e"><div class="eqml-note">two layers with no activation are one layer</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mrow class="sym sym-CC0000 sa-4-5"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#CC0000;">𝐗</mi></mrow></mrow><msup><mrow class="sym sym-1155CC sa-6-14"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mn>𝟏</mn></msub></mrow></mrow><mrow><mi mathvariant="normal">T</mi><mspace></mspace></mrow></msup><mo>+</mo><mrow class="sym sym-666666 sa-19-22"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mn>𝟏</mn></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="true">)</mo></mrow><msup><mrow class="sym sym-1155CC sa-24-32"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mn>𝟐</mn></msub></mrow></mrow><mrow><mi mathvariant="normal">T</mi><mspace></mspace></mrow></msup><mo>+</mo><mrow class="sym sym-666666 sa-37-40"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mn>𝟐</mn></msub></mrow></mrow><mo>=</mo><mrow class="sym sym-CC0000 sa-43-44"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#CC0000;">𝐗</mi></mrow></mrow><msup><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mrow class="sym sym-1155CC sa-49-57"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mn>𝟐</mn></msub></mrow></mrow><mrow class="sym sym-1155CC sa-58-66"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mn>𝟏</mn></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="true">)</mo></mrow><mrow><mi mathvariant="normal">T</mi><mspace></mspace></mrow></msup><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mrow class="sym sym-666666 sa-76-79"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mn>𝟏</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-80-88"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mn>𝟐</mn></msub></mrow></mrow><mrow><mi mathvariant="normal">T</mi><mspace></mspace></mrow></msup><mo>+</mo><mrow class="sym sym-666666 sa-93-96"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mn>𝟐</mn></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="true">)</mo></mrow></mrow></math></div></div></div></b-eq>
   <p data-b="wtg16">However many layers we stack, without activation functions they collapse into a single layer with weights <b-m tex="Ω_2 Ω_1"><span class="c wblue sym" data-at="0,3" data-k="Ω"><span class="Om">ω</span><sub>2</sub></span> <span class="c wblue sym" data-at="4,7" data-k="Ω"><span class="Om">ω</span><sub>1</sub></span></b-m>, which can only draw the one straight line a logistic regression could. (Ours collapses to <b-m tex="Ω_2 Ω_1 = [0, 0]"><span class="c wblue sym" data-at="0,3" data-k="Ω"><span class="Om">ω</span><sub>2</sub></span> <span class="c wblue sym" data-at="4,7" data-k="Ω"><span class="Om">ω</span><sub>1</sub></span> = [0, 0]</b-m>, no line at all.)</p>
   <p data-b="ycmad">So the activation function's real job is to <b class="take">introduce non-linearity</b>. Without the bend, the "new features" are just the old ones stretched and rotated, and a line through them is still a line through the original points.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>12</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>12</span></div></section>
 
 <section class="page" id="shapes" data-view="reading" data-topic="architecture" style="">
   <h2 data-b="nek2g">More Neurons, More Shapes</h2>
@@ -7233,7 +7263,7 @@ z
 </b-fig>
   <p data-b="s81ov">Two more hidden neurons, <b-m tex="h_3 = σ(275 − 10x_1)"><span class="c gold sym" data-at="0,3" data-k="h">h<sub>3</sub></span> = <span class="c gold sym" data-at="6,7" data-k="σ">σ</span>(275 − 10<span class="c red sym" data-at="16,19" data-k="x">x<sub>1</sub></span>)</b-m> for "Notre Dame scored under <span class="num">28</span>" and <b-m tex="h_4 = σ(275 − 10x_2)"><span class="c gold sym" data-at="0,3" data-k="h">h<sub>4</sub></span> = <span class="c gold sym" data-at="6,7" data-k="σ">σ</span>(275 − 10<span class="c red sym" data-at="16,19" data-k="x">x<sub>2</sub></span>)</b-m> for the opponent, cap the strip. The output neuron is the same idea as before, <b-m tex="σ(2 − 4h_1 − 4h_2 − 4h_3 − 4h_4)"><span class="c gold sym" data-at="0,1" data-k="σ">σ</span>(2 − 4<span class="c gold sym" data-at="7,10" data-k="h">h<sub>1</sub></span> − 4<span class="c gold sym" data-at="14,17" data-k="h">h<sub>2</sub></span> − 4<span class="c gold sym" data-at="21,24" data-k="h">h<sub>3</sub></span> − 4<span class="c gold sym" data-at="28,31" data-k="h">h<sub>4</sub></span>)</b-m>. It says yes only when none of the four fire, and it gets all <span class="num">141</span> games right.</p>
   <p data-b="ujs7y"><b class="take">Every hidden neuron adds an edge</b>, and an output neuron that wants all of them quiet (an AND) carves out the region they surround. One that fires when any of them does (an OR) would glue regions together instead.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>13</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>13</span></div></section>
 
 <section class="page" id="uat" data-view="reading" data-topic="capacity" style="">
   <h2 data-b="evvrl">Universal Approximation</h2>
@@ -8408,7 +8438,7 @@ L 380.16 154.88
   
   <p data-b="huc5q">All three get there given enough capacity. <b class="take">A fine enough staircase can follow any smooth curve</b> (or, with two inputs, any shape we could draw).</p>
   <p data-b="iuinu">Unfortunately the theorem only says the right weights exist, not how many neurons it takes or how to find them. In practice several smaller layers do far more than one enormous one, the "deep" in deep learning.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>14</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>14</span></div></section>
 
 <section class="page" id="layers-in-the-brain" data-view="reading" data-topic="capacity biology" style="--gap: 13.1pt;">
   <h2 data-b="ke1r7">Layers in the Brain</h2>
@@ -8484,7 +8514,7 @@ L 380.16 154.88
     <text x="318.0" y="222.0" font-size="7.0" fill="#666666" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">as a network</text>
   </svg>
   <p data-b="i4ppy">Those six layers are really <b class="take">closer to one layer of our network</b> than six, since a signal goes in at the bottom, gets processed, and comes out once. Douglas and Martin (<span class="num">1989</span>) went further and proposed that columns all over the cortex run the same basic circuit, a bit like a network built by stacking the same kind of layer over and over. So where does the brain's depth come from?</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>15</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>15</span></div></section>
 
 <section class="page" id="depth-in-the-brain" data-view="reading" data-topic="capacity biology" style="--gap: 22pt;">
   <h2 data-b="j02a3">Depth in the Brain</h2>
@@ -8582,14 +8612,14 @@ L 380.16 154.88
     <text x="192.0" y="166.0" font-size="6.6" fill="#666666" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">early layers: small, simple features  →  later layers: big, complex ones</text>
   </svg>
   <p data-b="qjsac">This is Hidden Features again, just with more layers. Each area computes its own features from the one before, so the next only has to do something fairly simple with them. Felleman and Van Essen (<span class="num">1991</span>) counted <span class="num">32</span> visual areas in the monkey brain, arranged in about <span class="num">10</span> levels, which makes it a pretty deep network.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>16</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>16</span></div></section>
 
 <section class="page" id="networks-as-models-of-vision" data-view="reading" data-topic="capacity biology" style="--gap: 22pt;">
   <h2 data-b="fpei3">Networks as Models of Vision</h2>
   <p data-b="g75ef">Neurons are slow (each one takes milliseconds to pass a signal on), which limits how many steps the brain can take. Thorpe, Fize and Marlot (<span class="num">1996</span>) flashed photos for just <span class="num">20</span> ms and asked people whether each one had an animal in it. Their brain signals for "animal" and "no animal" had already split apart about <span class="num">150</span> ms after the photo appeared, only enough time for the signal to go up the hierarchy about once. <b class="take">A first look at a scene seems to be mostly a forward pass</b>, with no time for loops or second guesses.</p>
   <p data-b="zdmg7">The similarity goes further than the wiring. Yamins et al. (<span class="num">2014</span>) trained networks to recognize objects in photos, then compared them with recordings from neurons in monkeys looking at the same photos. The networks' middle layers predicted the responses of neurons in V4, their top layers predicted IT, and <b class="take">the networks that were better at recognizing objects matched the brain better</b>.</p>
   <p data-b="znn9w">The networks were never shown any brain data. They just learned to do the same job, and ended up with hidden features a lot like the brain's.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>17</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>17</span></div></section>
 
 <section class="page" id="what-networks-leave-out" data-view="reading" data-topic="capacity biology" style="--gap: 22pt;">
   <h2 data-b="j4z4i">What Networks Leave Out</h2>
@@ -8694,14 +8724,14 @@ L 380.16 154.88
     <line x1="352.0" y1="98.0" x2="352.0" y2="124.0" stroke="#DDDDDD" stroke-width="0.8" stroke-dasharray="2 2"></line>
     <text x="192.0" y="166.0" font-size="6.6" fill="#666666" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">early layers: small, simple features  →  later layers: big, complex ones</text>
   </svg>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>18</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>18</span></div></section>
 
 <section class="page" id="dendrites" data-view="reading" data-topic="capacity biology" style="--gap: 22pt;">
   <h2 data-b="zbe95">Dendrites</h2>
   <p data-b="zu036">Unfortunately a single real neuron isn't simple either. Its dendrites branch, and <b class="take">each branch does its own non-linear sum</b> before the cell body adds them up, so the neuron is less like one of our neurons and more like a small network of them.</p>
   <p data-b="ebqy6">Poirazi, Brannon and Mel (<span class="num">2003</span>) found that a model pyramidal neuron behaves like a <b class="warn">two-layer network</b>, every branch acting as a hidden neuron. Beniaguev, Segev and London (<span class="num">2021</span>) trained networks to copy a detailed model of one cortical neuron spike for spike, and it took one <span class="num">7</span> layers deep.</p>
   <p data-b="mf3s9">Real neurons also send all-or-nothing spikes whose timing matters, and they learn in ways nobody has fully worked out (more on that when we train networks). So <b class="take">an FFN is a model of the brain's first, fast sweep</b>, and a rough one.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>19</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>19</span></div></section>
 
 <section class="page" id="p-5wpnr" data-view="reading" data-topic="ffn forward-pass" style="">
   <h2 data-b="s1gns">Layers as Matrices</h2>
@@ -8774,9 +8804,9 @@ L 380.16 154.88
     <polyline points="34.0,62.0 34.0,82.0 144.0,82.0 144.0,98.0" fill="none" stroke="#DCB439" stroke-width="1.1" marker-end="url(#ahDCB439-wwk4q)"></polyline>
   </svg>
   <p data-b="v1oj4">Pictured above is our whole network this way, with all <span class="num">141</span> games in <b-m tex="X"><span class="c red sym" data-at="0,1" data-k="X">X</span></b-m>. <b-m tex="Ω_1"><span class="c wblue sym" data-at="0,3" data-k="Ω"><span class="Om">ω</span><sub>1</sub></span></b-m> is <span class="num">2 × 2</span> (two neurons, two inputs), so <b-m tex="X Ω_1\T"><span class="c red sym" data-at="0,1" data-k="X">X</span> <span class="c wblue sym" data-at="2,5" data-k="Ω"><span class="Om">ω</span><sub>1</sub></span><sup>T</sup></b-m> is <span class="num">141 × 2</span>, a row per game and a column per hidden neuron. The output layer has one neuron with two inputs, so <b-m tex="Ω_2"><span class="c wblue sym" data-at="0,3" data-k="Ω"><span class="Om">ω</span><sub>2</sub></span></b-m> is <span class="num">1 × 2</span> and its transpose <span class="num">2 × 1</span>, which turns the hidden layer's <span class="num">141 × 2</span> into <span class="num">141 × 1</span>, one <b-m tex="ŷ"><span class="c gold sym" data-at="0,1" data-k="ŷ">ŷ</span></b-m> per game. <b class="take">Getting the shapes to line up is most of the work</b> of writing a network down.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Why Networks Work</span><span>20</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 3: Why Networks Work</span><span>20</span></div></section>
 
-<section class="page" id="sigmoid-tanh" data-view="reading" data-topic="sigmoid-tanh nonlinearity" data-part="Activation Functions" style="">
+<section class="page" id="sigmoid-tanh" data-view="reading" data-topic="sigmoid-tanh nonlinearity" data-part="Activation Functions" style=""><div class="sec-label" data-rt="">Section 4: Activation Functions</div>
   <h2 data-b="owu5x">Activation Functions</h2>
   <p data-b="y0w0f">Any non-linear function will do as the bend, the universal approximation theorem only needs one. Three are common, the <b class="def">sigmoid</b>, the <b class="def">hyperbolic tangent</b> (<b class="name">tanh</b>) and the <b class="def">Rectified Linear Unit</b> (<b class="name">ReLU</b>):</p>
   <b-eq data-b="isuy0" class=""><a id="eq-relu" data-rt=""></a><a id="eq-tanh" data-rt=""></a><a id="eq-sigmoid" data-rt=""></a>
@@ -9275,7 +9305,7 @@ L 380.16 16.8
 </svg>
 </b-fig>
   <p data-b="bgqtu">The sigmoid is still the usual activation on the output of a binary classifier, since its output reads as a probability. Tanh is a sigmoid stretched to run from <span class="num">−1</span> to <span class="num">1</span>, centered on <span class="num">0</span>, long the standard for hidden layers. Both are <b class="take">soft steps</b>, which is why stacking them made a staircase on the last few pages. ReLU is a different shape altogether, <span class="num">0</span> and then a straight ramp.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Activation Functions</span><span>21</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 4: Activation Functions</span><span>21</span></div></section>
 
 <section class="page" id="relu" data-view="reading" data-topic="relu" style="">
   <h2 data-b="fj9wj">ReLU</h2>
@@ -9707,7 +9737,7 @@ z
   
   <p data-b="rv0tn">The result is the seasons joined by straight lines, <b class="take">a curve made of straight pieces</b>, and with enough pieces that can be any curve. In Linear Regression a single straight line was all we had, here a network glues together as many as it needs. ReLU is also cheap (one comparison, no exponential) and, for reasons we'll see when we train networks, the most common activation in modern neural networks.</p>
   <p data-b="i83ck">Our close-game network works with ReLUs too. <b-m tex="h_1 = relu(x_1 − x_2 − 8)"><span class="c gold sym" data-at="0,3" data-k="h">h<sub>1</sub></span> = relu(<span class="c red sym" data-at="11,14" data-k="x">x<sub>1</sub></span> − <span class="c red sym" data-at="17,20" data-k="x">x<sub>2</sub></span> − 8)</b-m> is how many points past <span class="num">8</span> Notre Dame won by (and <span class="num">0</span> otherwise), <b-m tex="h_2 = relu(x_2 − x_1 − 8)"><span class="c gold sym" data-at="0,3" data-k="h">h<sub>2</sub></span> = relu(<span class="c red sym" data-at="11,14" data-k="x">x<sub>2</sub></span> − <span class="c red sym" data-at="17,20" data-k="x">x<sub>1</sub></span> − 8)</b-m> is the same for losses, and with the same output neuron, <b-m tex="σ(2 − 4h_1 − 4h_2)"><span class="c gold sym" data-at="0,1" data-k="σ">σ</span>(2 − 4<span class="c gold sym" data-at="7,10" data-k="h">h<sub>1</sub></span> − 4<span class="c gold sym" data-at="14,17" data-k="h">h<sub>2</sub></span>)</b-m>, it still gets all <span class="num">141</span> games right. Notice that it needs no steepness factor, since any blowout makes <b-m tex="h_1"><span class="c gold sym" data-at="0,3" data-k="h">h<sub>1</sub></span></b-m> or <b-m tex="h_2"><span class="c gold sym" data-at="0,3" data-k="h">h<sub>2</sub></span></b-m> at least <span class="num">1</span>.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Activation Functions</span><span>22</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 4: Activation Functions</span><span>22</span></div></section>
 
 <section class="page" id="firing-rates" data-view="reading" data-topic="relu biology" style="--gap: 15.8pt;">
   <h2 data-b="qy2i7">Firing Rates</h2>
@@ -10000,7 +10030,7 @@ L 70.6716 25.323779
 </b-fig>
   <p data-b="fo0ws">Pictured above is a standard model of this, the <b class="name">leaky integrate-and-fire</b> neuron, next to a ReLU. Near the threshold the two are pretty close, and neither looks anything like a sigmoid, which sits at <span class="num">0.5</span> when there's no input at all.</p>
   <p data-b="zv9aj">Glorot, Bordes and Bengio (<span class="num">2011</span>) made this argument for ReLU, along with one more: only about <span class="num">1</span>–<span class="num">4</span>% of the brain's neurons are active at once. <b class="take">A ReLU layer gets the same kind of sparseness for free</b>, since every neuron with a negative pre-activation outputs exactly <span class="num">0</span>.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Activation Functions</span><span>23</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 4: Activation Functions</span><span>23</span></div></section>
 
 <section class="page" id="p-95nbu" data-view="reading" data-topic="softmax">
   <h2 data-b="awjxd">Multi-Class Classification</h2>
@@ -10098,7 +10128,7 @@ L 70.6716 25.323779
     <text x="353.0" y="137.0" font-size="7.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">lost by 9+</text>
   </svg>
   <p data-b="wc9dx">The hidden layer is the same as before. Each output neuron scores one outcome, <b-m tex="z_1 = 2h_1"><span class="c purple sym" data-at="0,3" data-k="z">z<sub>1</sub></span> = 2<span class="c gold sym" data-at="7,10" data-k="h">h<sub>1</sub></span></b-m> for a win by more than <span class="num">8</span>, <b-m tex="z_2 = 2 − 2h_1 − 2h_2"><span class="c purple sym" data-at="0,3" data-k="z">z<sub>2</sub></span> = 2 − 2<span class="c gold sym" data-at="11,14" data-k="h">h<sub>1</sub></span> − 2<span class="c gold sym" data-at="18,21" data-k="h">h<sub>2</sub></span></b-m> for a one-score game and <b-m tex="z_3 = 2h_2"><span class="c purple sym" data-at="0,3" data-k="z">z<sub>3</sub></span> = 2<span class="c gold sym" data-at="7,10" data-k="h">h<sub>2</sub></span></b-m> for a loss by more than <span class="num">8</span>. Whichever outcome actually happened gets a score of <span class="num">2</span> and the other two get <span class="num">0</span>.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Activation Functions</span><span>24</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 4: Activation Functions</span><span>24</span></div></section>
 
 <section class="page" id="softmax" data-view="reading" data-topic="softmax" style="--gap: 22pt;">
   <h2 data-b="myc73">Softmax</h2>
@@ -10108,7 +10138,7 @@ L 70.6716 25.323779
   <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n">[2.8]</div><div class="eqml-e"><div class="eqml-note">softmax</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mtext>softmax</mtext><msub><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-674EA7 sa-15-16"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝐳</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mi mathvariant="normal">i</mi></msub><mo>=</mo><mfrac><msup><mi mathvariant="normal">e</mi><mrow class="sym sym-674EA7 sa-31-34 tml-sml-pad"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi scriptlevel="2">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝐳</mi><mi scriptlevel="2">𝐢</mi></msub></mrow></mrow></msup><mrow><msubsup><mo movablelimits="false">∑</mo><mrow><mi mathvariant="normal">j</mi><mo>=</mo><mn>1</mn></mrow><mi mathvariant="normal">K</mi></msubsup><msup><mi mathvariant="normal">e</mi><mrow class="sym sym-674EA7 sa-55-58 tml-sml-pad"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi scriptlevel="2">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝐳</mi><mi scriptlevel="2">𝐣</mi></msub></mrow></mrow></msup></mrow></mfrac></mrow></math></div></div></div></b-eq>
   <p data-b="e63z3">For <span class="num">2014</span> North Carolina (<span class="num">50</span> to <span class="num">43</span>), <b-m tex="z = [0, 2, 0]"><span class="c purple sym" data-at="0,1" data-k="z">z</span> = [0, 2, 0]</b-m> and softmax gives <span class="num">0.11</span>, <span class="num">0.79</span> and <span class="num">0.11</span>, mostly a close game. For <span class="num">2021</span> North Carolina (<span class="num">44</span> to <span class="num">34</span>), <b-m tex="z = [2, 0, 0]"><span class="c purple sym" data-at="0,1" data-k="z">z</span> = [2, 0, 0]</b-m> gives <span class="num">0.79</span> for a Notre Dame win by more than <span class="num">8</span>. Taking the biggest probability as the answer, the network gets all <span class="num">141</span> games right.</p>
   <p data-b="drz9n">The biggest score always gets the biggest probability, so <b class="take">softmax is the usual last-layer activation of a classifier</b>. With two outcomes it's exactly the sigmoid of the difference between the two scores, which is why we never needed it before. Training a network like this needs a loss for more than two outcomes (categorical cross-entropy), which comes in the next chapter.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Activation Functions</span><span>25</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 4: Activation Functions</span><span>25</span></div></section>
 
 <section class="page" id="p-uy7mk" data-view="reading" data-topic="computation-graph nested" style="">
   <h2 data-b="bxkus">Computation Graphs</h2>
@@ -10225,9 +10255,9 @@ L 70.6716 25.323779
   <b-eq data-b="hl67p" class=""><a id="eq-nested-loss" data-rt=""></a>
     <eq-row label="nested-loss" note="the loss as a single statement">ℒ = \text{BCE}\bp{\sigma\bp{\sigma\bp{X \Omega_1\T + b_1} \Omega_2\T + b_2},\ y}</eq-row>
   <div class="eq-ml" data-rt="" style="zoom: 0.936;"><div class="eqml" role="math"><div class="eqml-n">[2.9]</div><div class="eqml-e"><div class="eqml-note">the loss as a single statement</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-CC0000 sa-0-1"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi class="mathcal" style="color:#CC0000;">𝓛</mi></mrow></mrow><mo>=</mo><mtext>BCE</mtext><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mrow class="sym sym-DCB439 sa-18-24"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝛔</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mrow class="sym sym-DCB439 sa-28-34"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝛔</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mrow class="sym sym-CC0000 sa-38-39"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#CC0000;">𝐗</mi></mrow></mrow><msup><mrow class="sym sym-1155CC sa-40-48"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mn>𝟏</mn></msub></mrow></mrow><mrow><mi mathvariant="normal">T</mi><mspace></mspace></mrow></msup><mo>+</mo><mrow class="sym sym-666666 sa-53-56"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mn>𝟏</mn></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="true">)</mo></mrow><msup><mrow class="sym sym-1155CC sa-58-66"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mn>𝟐</mn></msub></mrow></mrow><mrow><mi mathvariant="normal">T</mi><mspace></mspace></mrow></msup><mo>+</mo><mrow class="sym sym-666666 sa-71-74"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mn>𝟐</mn></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="true">)</mo></mrow><mo separator="true">,</mo><mtext>&nbsp;</mtext><mrow class="sym sym-38761D sa-78-79"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#38761D;">𝐲</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="true">)</mo></mrow></mrow></math></div></div></div></b-eq>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · Activation Functions</span><span>26</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 4: Activation Functions</span><span>26</span></div></section>
 
-<section class="page" id="tensors" data-view="reading" data-topic="pytorch" data-part="PyTorch" style="--gap: 15pt;">
+<section class="page" id="tensors" data-view="reading" data-topic="pytorch" data-part="PyTorch" style="--gap: 15pt;"><div class="sec-label" data-rt="">Section 5: PyTorch</div>
   <h2 data-b="o3yko">Tensors</h2>
   <p data-b="uoxb1">Three games by hand is fine, all <span class="num">141</span> is tedious, and real networks have millions of weights. From here on we'll build networks with <b class="name">PyTorch</b>, a Python library for neural networks first built at Facebook (now Meta). Its version of a numpy array is the <b class="def">tensor</b>, and arithmetic works just as it does in numpy, <span class="mono">@</span> for matrix multiplication and <span class="mono">.T</span> for the transpose. Here's our hidden layer on three games (in code we write <span class="mono">W1</span> for <b-m tex="Ω_1"><span class="c wblue sym" data-at="0,3" data-k="Ω"><span class="Om">ω</span><sub>1</sub></span></b-m>, since <b-m tex="ω"><span class="c wblue sym" data-at="0,1" data-k="ω">ω</span></b-m> is hard to type):</p>
   <b-code lang="python" data-b="sieup"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"><span class="cc red">X</span> = torch.tensor([[<span class="nu nn">50</span>., <span class="nu nn">43</span>.], [<span class="nu nn">38</span>., <span class="nu nn">0</span>.], [<span class="nu nn">14</span>., <span class="nu nn">42</span>.]])</div><div class="ln"><span class="cc blue">W1</span> = torch.tensor([[<span class="nu nn">10</span>., -<span class="nu nn">10</span>.], [-<span class="nu nn">10</span>., <span class="nu nn">10</span>.]])</div><div class="ln"><span class="cc gray">b1</span> = torch.tensor([-<span class="nu nn">85</span>., -<span class="nu nn">85</span>.])</div><div class="ln"></div><div class="ln"><span class="cc gold">A1</span> = torch.sigmoid(<span class="cc red">X</span> @ <span class="cc blue">W1</span>.T + <span class="cc gray">b1</span>)  <span class="cm"># b1 is added to every row</span></div><div class="ln"><span class="bi">print</span>(<span class="cc red">X</span>.shape, <span class="cc blue">W1</span>.shape, <span class="cc gray">b1</span>.shape)</div><div class="ln"><span class="bi">print</span>(<span class="cc gold">A1</span>.round(decimals=<span class="nu nn">3</span>))</div></div></b-code>
@@ -10236,7 +10266,7 @@ L 70.6716 25.323779
         [<span class="nu nn">1.</span>, <span class="nu nn">0.</span>],
         [<span class="nu nn">0.</span>, <span class="nu nn">1.</span>]])</pre></b-out>
   <p data-b="ipvl4"><span class="mono">X @ W1.T</span> has shape <span class="num">[3, 2]</span> and <span class="mono">b1</span> only <span class="num">[2]</span>, so PyTorch adds <span class="mono">b1</span> to every row. Stretching the smaller tensor to fit like this is called <b class="def">broadcasting</b>, and it means the same line works for any number of games. Unlike a numpy array, <b class="take">a tensor can live on a GPU</b>, which is where real networks are trained.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · PyTorch</span><span>27</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 5: PyTorch</span><span>27</span></div></section>
 
 <section class="page" id="torch-layers" data-view="reading" data-topic="pytorch" style="--gap: 15.9pt;">
   <h2 data-b="ovovn">Layers and Activations in PyTorch</h2>
@@ -10247,14 +10277,14 @@ L 70.6716 25.323779
 <span class="ow">tensor</span>([[<span class="nu nn">0.11</span>, <span class="nu nn">0.79</span>, <span class="nu nn">0.11</span>],
         [<span class="nu nn">0.79</span>, <span class="nu nn">0.11</span>, <span class="nu nn">0.11</span>]])</pre></b-out>
   <p data-b="omjle">The two rows of <span class="mono">z</span> are our softmax examples, <span class="num">2014</span> and <span class="num">2021</span> North Carolina, and we get back the same <span class="num">0.11</span>, <span class="num">0.79</span> and <span class="num">0.11</span>. <span class="mono">dim=1</span> tells softmax that each game's scores run along a row, so <b class="take">each row adds up to <span class="num">1</span></b>, not each column.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · PyTorch</span><span>28</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 5: PyTorch</span><span>28</span></div></section>
 
 <section class="page" id="pytorch" data-view="reading" data-topic="pytorch" style="--gap: 22pt;">
   <h2 data-b="yqcgh">Neural Networks in PyTorch</h2>
   <p data-b="hgvg2">A whole network is a class with its layers in <span class="mono">__init__</span> and its forward pass in <span class="mono">forward</span>. Here's ours, run on all <span class="num">141</span> games. Normally training sets the weights, so copying ours in under <span class="mono">torch.no_grad()</span> is a trick for this chapter only:</p>
   <b-code lang="python" files="https://ai.williamtheisen.com/static/data/ai2ai/nd_football.csv" data-b="wao6n"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div><div>11</div><div>12</div><div>13</div><div>14</div><div>15</div><div>16</div><div>17</div><div>18</div><div>19</div><div>20</div><div>21</div><div>22</div><div>23</div><div>24</div><div>25</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"><span class="kw">import</span> torch.nn <span class="kw">as</span> nn</div><div class="ln"><span class="kw">import</span> pandas <span class="kw">as</span> pd</div><div class="ln"><span class="kw">class</span> <span class="def">CloseGame</span>(nn.Module):</div><div class="ln">    <span class="kw">def</span> <span class="def">__init__</span>(self):</div><div class="ln">        <span class="bi">super</span>().__init__()</div><div class="ln">        self.fc1 = nn.Linear(<span class="nu nn">2</span>, <span class="nu nn">2</span>)</div><div class="ln">        self.fc2 = nn.Linear(<span class="nu nn">2</span>, <span class="nu nn">1</span>)</div><div class="ln">    <span class="kw">def</span> <span class="def">forward</span>(self, <span class="cc red">x</span>):</div><div class="ln">        <span class="cc gold">a_1</span> = torch.sigmoid(self.fc1(<span class="cc red">x</span>))</div><div class="ln">        <span class="ctl">return</span> torch.sigmoid(self.fc2(<span class="cc gold">a_1</span>))</div><div class="ln">model = CloseGame()</div><div class="ln"><span class="ctl">with</span> torch.no_grad():  <span class="cm"># our hand-picked weights</span></div><div class="ln">    model.fc1.<span class="cc blue">weight</span>[:] = torch.tensor([[<span class="nu nn">10</span>., -<span class="nu nn">10</span>.],</div><div class="ln">                                        [-<span class="nu nn">10</span>., <span class="nu nn">10</span>.]])</div><div class="ln">    model.fc1.<span class="cc gray">bias</span>[:] = torch.tensor([-<span class="nu nn">85</span>., -<span class="nu nn">85</span>.])</div><div class="ln">    model.fc2.<span class="cc blue">weight</span>[:] = torch.tensor([[-<span class="nu nn">4</span>., -<span class="nu nn">4</span>.]])</div><div class="ln">    model.fc2.<span class="cc gray">bias</span>[:] = torch.tensor([<span class="nu nn">2</span>.])</div><div class="ln">games = pd.read_csv(<span class="st">"nd_football.csv"</span>)</div><div class="ln"><span class="cc red">pts</span> = games[[<span class="st">"nd_points"</span>, <span class="st">"opponent_points"</span>]].values</div><div class="ln"><span class="cc red">X</span> = torch.tensor(<span class="cc red">pts</span>, dtype=torch.float32)</div><div class="ln"><span class="cc green">close</span> = (<span class="cc red">X</span>[:, <span class="nu nn">0</span>] - <span class="cc red">X</span>[:, <span class="nu nn">1</span>]).abs() &lt;= <span class="nu nn">8</span></div><div class="ln"><span class="cc gold">y_hat</span> = model(<span class="cc red">X</span>)[:, <span class="nu nn">0</span>]</div><div class="ln">right = ((<span class="cc gold">y_hat</span> &gt; <span class="nu nn">0.5</span>) == <span class="cc green">close</span>).sum().item()</div><div class="ln"><span class="bi">print</span>(right, <span class="st">"of"</span>, <span class="bi">len</span>(<span class="cc red">X</span>))</div></div></b-code>
   <b-out data-b="owf9c"><div class="label">Output</div><pre><span class="nu nn">141</span> of <span class="nu nn">141</span></pre></b-out>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · PyTorch</span><span>29</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 5: PyTorch</span><span>29</span></div></section>
 
 <section class="page" id="p-yfcq0" data-view="reading" data-topic="training capacity pytorch" style="--gap: 19.9pt;">
   <h2 data-b="geecx">Training a Neural Network</h2>
@@ -10375,10 +10405,286 @@ L 70.6716 25.323779
   </svg>
   
   <p data-b="z0uo1">The algorithm that walks this graph backwards, from the loss up to every weight, is <b class="def">backpropagation</b>, made the standard way to train networks by David Rumelhart, Geoffrey Hinton and Ronald Williams in <span class="num">1986</span> (the idea goes back to Linnainmaa in <span class="num">1970</span>). It's the subject of the next chapter.</p>
-<div class="foot" data-rt=""><span>Feed-Forward Networks · PyTorch</span><span>30</span></div></section>
+<div class="foot" data-rt=""><span>Feed-Forward Networks · Section 5: PyTorch</span><span>30</span></div></section>
+<div class="card-defs" aria-hidden="true"><div class="card-def" data-card="forward-pass"><h2 data-b="piaqw">Forward pass</h2>
+  <p data-b="g46it"><b class="def">Forward pass</b>: one trip through all <span class="num">28</span> blocks, the model's whole <b class="def">budget</b> for <b class="take">one token</b>.</p>
+  <svg class="draw" viewBox="0 0 208 224" role="img" aria-label="Two copies of Qwen3-0.6B, each a stack of 28 blocks. One reads '... sat on' and writes ' the' (easy), the other reads '... at the farmers' market?' and writes the first digit of the answer (hard). The two cost the same: one pass through all 28 blocks, every one of the 596.0 M weights used once." data-b="y2u81">
+    <defs>
+      <marker id="ah000000-ds8jn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#000000"></path>
+      </marker>
+    </defs>
+    <g id="one-pass-ds8jn-s4" transform="translate(-316 -19)">
+      <rect x="320.0" y="205.0" width="200.0" height="34.0" rx="5.0" fill="#F4CCCC" stroke="#E06666" stroke-width="1.4"></rect>
+      <text x="420.0" y="221.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">... at the farmers' market?</text>
+      <text x="420.0" y="231.0" font-size="7.3" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">the text so far</text>
+    </g>
+    <g id="one-pass-ds8jn-s5" transform="translate(-316 -19)">
+      <rect x="330.0" y="62.0" width="180.0" height="126.0" rx="8.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"></rect>
+      <rect x="350.0" y="162.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="173.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 1</text>
+      <rect x="350.0" y="142.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="153.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 2</text>
+      <rect x="350.0" y="122.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="133.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 3</text>
+      <rect x="350.0" y="90.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="101.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 28</text>
+      <text x="420.0" y="117.0" font-size="10.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">⋮</text>
+      <text x="420.0" y="79.0" font-size="10.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">Qwen3-0.6B</text>
+    </g>
+    <line x1="104" y1="185" x2="104" y2="171" stroke="#000000" stroke-width="1.3" marker-end="url(#ah000000-ds8jn)" data-a="one-pass-ds8jn-s4" data-b="one-pass-ds8jn-s5" data-a-at="t:0.500:1" data-b-at="b:0.500:2"></line>
+    <g id="one-pass-ds8jn-s6" transform="translate(-316 -19)">
+      <rect x="390.0" y="23.0" width="60.0" height="30.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
+      <text x="420.0" y="43.0" font-size="14.0" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">1</text>
+    </g>
+    <text x="64" y="23" font-size="8.0" fill="#666666" font-family="Arial, Helvetica, sans-serif" text-anchor="end">first digit</text>
+    <line x1="104" y1="42" x2="104" y2="35" stroke="#000000" stroke-width="1.3" marker-end="url(#ah000000-ds8jn)" data-a="one-pass-ds8jn-s5" data-b="one-pass-ds8jn-s6" data-a-at="t:0.500:1" data-b-at="b:0.500:1"></line>
+    <text x="144" y="23" font-size="9.0" fill="#666666" font-family="Arial, Helvetica, sans-serif" text-anchor="start" font-weight="bold">hard</text>
+  </svg>
+  <p data-b="igxav"><b class="warn">An easy token and a hard one cost the same</b>: every one of the <span class="num">596.0</span>M weights, used once. More thinking tokens buy <b class="take">more passes</b>.</p></div><div class="card-def" data-card="nn-linear"><h2 data-b="om4u1">nn.Linear</h2>
+  <p data-b="ufrn0">A <b class="def">linear layer</b>: every input times a weight, plus a bias. <span class="mono">nn.Linear(4, 2)</span> takes in <span class="num">4</span> numbers and gives back <span class="num">2</span>, with its weights already set to small random numbers.</p>
+  <b-eq data-b="qerex" class="">
+    <eq-row note="Ω and b are learned">\yhat = x\,\Omega^{T} + b</eq-row>
+  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note"><span class="Om">ω</span> and b are learned</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-5"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mtext style="color:#DCB439;">ŷ</mtext></mrow></mrow><mo>=</mo><mrow class="sym sym-CC0000 sa-8-9"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#CC0000;">𝐱</mi></mrow></mrow><mspace width="0.1667em"></mspace><msup><mrow class="sym sym-1155CC sa-11-17"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝛀</mi></mrow></mrow><mi mathvariant="normal">T</mi></msup><mo>+</mo><mrow class="sym sym-666666 sa-24-25"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#666666;">𝐛</mi></mrow></mrow></mrow></math></div></div></div></b-eq>
+  <b-code lang="python" data-b="1qs9d"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"><span class="kw">from</span> torch <span class="kw">import</span> nn</div><div class="ln"></div><div class="ln">layer = nn.Linear(<span class="nu nn">4</span>, <span class="nu nn">2</span>)</div><div class="ln"><span class="bi">print</span>(layer.<span class="cc blue">weight</span>.shape, layer.<span class="cc gray">bias</span>.shape)</div><div class="ln"></div><div class="ln"><span class="cc red">x</span> = torch.randn(<span class="nu nn">5</span>, <span class="nu nn">4</span>)  <span class="cm"># a batch of 5</span></div><div class="ln"><span class="bi">print</span>(layer(<span class="cc red">x</span>).shape)</div></div></b-code>
+  <b-out data-b="c4tvl"><div class="label">Output</div><pre>torch.Size([<span class="nu nn">2</span>, <span class="nu nn">4</span>]) torch.Size([<span class="nu nn">2</span>])
+torch.Size([<span class="nu nn">5</span>, <span class="nu nn">2</span>])</pre></b-out>
+  <p data-b="k8a5i">PyTorch stores the weights <b class="warn">the other way round</b>, as <span class="mono">[2, 4]</span> (one row per output), and flips them before multiplying. A whole batch goes through at once, along the last dimension, and <span class="mono">bias=False</span> drops <b-m tex="b"><span class="c gray sym" data-at="0,1" data-k="b">b</span></b-m>.</p></div><div class="card-def" data-card="pd-read-csv"><h2 data-b="udail">pd.read_csv</h2>
+  <p data-b="5a9ub">Reads a CSV file (a path or a URL) into a <b class="def">DataFrame</b>: one row per line, one column per field.</p>
+  <b-code lang="python" files="https://ai.williamtheisen.com/static/data/ai2ai/nd_football.csv" data-b="hfjt9"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div><div class="src"><div class="ln"><span class="kw">import</span> pandas <span class="kw">as</span> pd</div><div class="ln"></div><div class="ln">games = pd.read_csv(<span class="st">"nd_football.csv"</span>)</div><div class="ln"><span class="bi">print</span>(games.shape)</div><div class="ln">cols = [<span class="st">"opponent"</span>, <span class="st">"nd_points"</span>, <span class="st">"opponent_points"</span>]</div><div class="ln"><span class="bi">print</span>(games[cols].head(<span class="nu nn">3</span>))</div></div></b-code>
+  <b-out data-b="futq6"><div class="label">Output</div><pre>(<span class="nu nn">141</span>, <span class="nu nn">45</span>)
+                  opponent  nd_points  opponent_points
+<span class="nu nn">0</span>          Navy Midshipmen         <span class="nu nn">50</span>               <span class="nu nn">10</span>
+<span class="nu nn">1</span>      Purdue Boilermakers         <span class="nu nn">20</span>               <span class="nu nn">17</span>
+<span class="nu nn">2</span>  Michigan State Spartans         <span class="nu nn">20</span>                <span class="nu nn">3</span></pre></b-out>
+  <p data-b="gc9rs">The first line becomes the column names. Always look at what you got: <span class="mono">df.shape</span>, <span class="mono">df.head()</span> and <span class="mono">df.columns</span>.</p></div><div class="card-def" data-card="relu"><h2 data-b="nzl87">ReLU</h2>
+  <p data-b="mdsbn">The <b class="def">rectified linear unit</b>: negatives become <span class="num">0</span>, positives pass through, every number on its own.</p>
+  <b-eq data-b="ryb4i" class="">
+    <eq-row note="the activation between linear layers">\text{ReLU}(z) = \max(0,\, z)</eq-row>
+  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">the activation between linear layers</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mtext>ReLU</mtext><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-674EA7 sa-12-13"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝐳</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mspace width="0.1667em"></mspace><mrow class="sym sym-674EA7 sa-27-28"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝐳</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></div></div></div></b-eq>
+  <b-code lang="python" data-b="y3l4d"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"><span class="kw">from</span> torch <span class="kw">import</span> nn</div><div class="ln"></div><div class="ln"><span class="cc purple">z</span> = torch.tensor([-<span class="nu nn">2.0</span>, -<span class="nu nn">0.5</span>, <span class="nu nn">0.0</span>, <span class="nu nn">1.5</span>, <span class="nu nn">3.0</span>])</div><div class="ln"><span class="bi">print</span>(torch.relu(<span class="cc purple">z</span>))</div><div class="ln"><span class="bi">print</span>(nn.ReLU()(<span class="cc purple">z</span>))</div></div></b-code>
+  <b-out data-b="z8631"><div class="label">Output</div><pre><span class="ow">tensor</span>([<span class="nu nn">0.0000</span>, <span class="nu nn">0.0000</span>, <span class="nu nn">0.0000</span>, <span class="nu nn">1.5000</span>, <span class="nu nn">3.0000</span>])
+<span class="ow">tensor</span>([<span class="nu nn">0.0000</span>, <span class="nu nn">0.0000</span>, <span class="nu nn">0.0000</span>, <span class="nu nn">1.5000</span>, <span class="nu nn">3.0000</span>])</pre></b-out>
+  <p data-b="9ldbg"><span class="mono">nn.ReLU()</span> is the layer you put in an <span class="mono">nn.Sequential</span>, and <span class="mono">torch.relu(z)</span> and <span class="mono">F.relu(z)</span> are the same thing as a function. Without it, <b class="take">two linear layers in a row are just one linear layer</b>.</p></div><div class="card-def" data-card="softmax"><h2 data-b="miurg">Softmax</h2>
+  <p data-b="afj23">Turns a row of scores into <b class="def">probabilities</b>: all positive, and they sum to <span class="num">1</span>. Bigger scores get more of the total.</p>
+  <b-eq data-b="fzhm9" class="">
+    <eq-row note="each score, exponentiated, over the total of them all">\text{softmax}(z)_i = \frac{e^{z_i}}{\sum_j e^{z_j}}</eq-row>
+  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">each score, exponentiated, over the total of them all</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mtext>softmax</mtext><msub><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-674EA7 sa-15-16"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝐳</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mi mathvariant="normal">i</mi></msub><mo>=</mo><mfrac><msup><mi mathvariant="normal">e</mi><mrow class="sym sym-674EA7 sa-31-34 tml-sml-pad"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi scriptlevel="2">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝐳</mi><mi scriptlevel="2">𝐢</mi></msub></mrow></mrow></msup><mrow><msub><mo movablelimits="false">∑</mo><mi mathvariant="normal">j</mi></msub><msup><mi mathvariant="normal">e</mi><mrow class="sym sym-674EA7 sa-47-50 tml-sml-pad"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi scriptlevel="2">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝐳</mi><mi scriptlevel="2">𝐣</mi></msub></mrow></mrow></msup></mrow></mfrac></mrow></math></div></div></div></b-eq>
+  <b-code lang="python" data-b="zy03y"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln"><span class="cc purple">z</span> = torch.tensor([[<span class="nu nn">2.0</span>, <span class="nu nn">1.0</span>, <span class="nu nn">0.1</span>],</div><div class="ln">                  [<span class="nu nn">102.0</span>, <span class="nu nn">101.0</span>, <span class="nu nn">100.1</span>]])</div><div class="ln"><span class="cc gold">probs</span> = torch.softmax(<span class="cc purple">z</span>, dim=-<span class="nu nn">1</span>)</div><div class="ln"><span class="bi">print</span>(<span class="cc gold">probs</span>)</div><div class="ln"><span class="bi">print</span>(<span class="cc gold">probs</span>.sum(dim=-<span class="nu nn">1</span>))</div></div></b-code>
+  <b-out data-b="einwq"><div class="label">Output</div><pre><span class="ow">tensor</span>([[<span class="nu nn">0.6590</span>, <span class="nu nn">0.2424</span>, <span class="nu nn">0.0986</span>],
+        [<span class="nu nn">0.6590</span>, <span class="nu nn">0.2424</span>, <span class="nu nn">0.0986</span>]])
+<span class="ow">tensor</span>([<span class="nu nn">1.0000</span>, <span class="nu nn">1.0000</span>])</pre></b-out>
+  <p data-b="00zjm"><span class="mono">dim=-1</span> does each row on its own. The second row is the first plus <span class="num">100</span>, and it comes out the same: <b class="take">only the differences between scores matter</b>. <span class="mono">F.softmax</span> is the same function.</p></div><div class="card-def" data-card="torch-no-grad"><h2 data-b="ugn62">torch.no_grad</h2>
+  <p data-b="43y7z">Turns off gradient tracking for the code inside it. Use it when you won't call <span class="mono">backward()</span>: evaluating, generating text, or updating weights by hand.</p>
+  <b-code lang="python" data-b="1jfjy"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln">W = torch.tensor(<span class="nu nn">2.0</span>, requires_grad=<span class="nu">True</span>)</div><div class="ln"><span class="cc green">y</span> = W * <span class="nu nn">3</span></div><div class="ln"><span class="bi">print</span>(<span class="cc green">y</span>.requires_grad)</div><div class="ln"></div><div class="ln"><span class="ctl">with</span> torch.no_grad():</div><div class="ln">    <span class="cc green">y</span> = W * <span class="nu nn">3</span></div><div class="ln"><span class="bi">print</span>(<span class="cc green">y</span>.requires_grad)</div></div></b-code>
+  <b-out data-b="5m3j5"><div class="label">Output</div><pre><span class="nu nn">True</span>
+<span class="nu nn">False</span></pre></b-out>
+  <p data-b="6r5gx">Inside it nothing is remembered for backprop, so it's <b class="take">faster and saves memory</b>. A hand-written update, <span class="mono">W -= lr * W.grad</span>, has to be inside one.</p></div><div class="card-def" data-card="torch-tensor"><h2 data-b="sfvp5">torch.tensor</h2>
+  <p data-b="bt5tm">Makes a <b class="def">tensor</b> from a Python list (or a NumPy array), copying the numbers in. The shape comes from the nesting.</p>
+  <b-code lang="python" data-b="78zdb"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln"><span class="cc red">x</span> = torch.tensor([[<span class="nu nn">1</span>, <span class="nu nn">2</span>], [<span class="nu nn">3</span>, <span class="nu nn">4</span>]])</div><div class="ln"><span class="bi">print</span>(<span class="cc red">x</span>.shape, <span class="cc red">x</span>.dtype)</div><div class="ln"></div><div class="ln"><span class="cc red">x</span> = torch.tensor([[<span class="nu nn">1</span>, <span class="nu nn">2</span>], [<span class="nu nn">3</span>, <span class="nu nn">4</span>]], dtype=torch.float32)</div><div class="ln"><span class="bi">print</span>(<span class="cc red">x</span>.dtype)</div></div></b-code>
+  <b-out data-b="8e1z3"><div class="label">Output</div><pre>torch.Size([<span class="nu nn">2</span>, <span class="nu nn">2</span>]) torch.int64
+torch.float32</pre></b-out>
+  <p data-b="603tx"><b class="warn">Whole numbers make an integer tensor</b>, and an integer tensor can't have gradients. Write <span class="mono">1.0</span>, or pass <span class="mono">dtype=torch.float32</span>, for anything you'll train.</p></div></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 </main>
 <script>(function(){function z(){var W=Math.min(window.innerWidth,document.documentElement.clientWidth||1e9,screen.width||1e9);var w=Math.min(1,(W-32)/576);document.documentElement.style.setProperty('--zoom',w)}z();window.addEventListener('resize',z)})();document.addEventListener('click',function(e){[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){if(!d.contains(e.target))d.open=false})});document.addEventListener('keydown',function(e){if(e.key==='Escape')[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){d.open=false})});[].forEach.call(document.querySelectorAll('.navbar .toc a'),function(a){a.addEventListener('click',function(){a.closest('details').open=false})});addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='eai-embed-height'||!(d.height>100))return;[].forEach.call(document.querySelectorAll('b-embed iframe'),function(f){if(f.contentWindow===e.source)f.style.height=Math.min(d.height,2400)+'px'})});(function(){var fs=[].slice.call(document.querySelectorAll('iframe[data-frame]'));if(!fs.length)return;var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.src=e.target.getAttribute('data-frame');io.unobserve(e.target)}})},{rootMargin:'600px'});fs.forEach(function(f){io.observe(f)})})();function eaiLiveFig(fig){var u=fig.getAttribute('viz');if(fig._viz||!u||!/^https?:\/\//.test(u))return;fig._viz=1;fig.classList.add('viz');var io=new IntersectionObserver(function(es){if(!es.some(function(e){return e.isIntersecting}))return;io.disconnect();var f=document.createElement('iframe');f.className='vizf';f.title=fig.getAttribute('alt')||'Interactive figure';f.setAttribute('scrolling','no');f.src=u+(u.indexOf('?')<0?'?':'&')+'embed=fig&theme=light';var a=document.createElement('a');a.className='vizl';a.href=u;a.target='_blank';a.rel='noopener';a.textContent='Live · open the full tool ↗';addEventListener('message',function on(e){if(e.source!==f.contentWindow||!e.data||e.data.type!=='eai-ready')return;removeEventListener('message',on);fig.classList.add('viz-on')});fig.appendChild(f);fig.appendChild(a)},{rootMargin:'300px'});io.observe(fig)};[].forEach.call(document.querySelectorAll('b-fig[viz]'),eaiLiveFig);
+(function (defs, root, others, cards) {
+  // cards (2026-12-05, list #7: tools/agent/cards.py): {imports, cards: [{id, title, terms, calls}]}, each card's
+  // HTML in the page already (div.card-defs > [data-card], Book.addCards): a term's or a library call's tap shows it
+  defs = defs || {}; others = others || {}; cards = cards || { imports: {}, cards: [] };
+  var cardOf = {};   // a term key ("a|b") -> its card
+  (cards.cards || []).forEach(function (c) { if (c.terms && c.terms.length) cardOf[c.terms.join('|')] = c; });
+  var keys = Object.keys(cardOf).concat(Object.keys(defs).filter(function (t) { return !(t in cardOf); }), Object.keys(others).filter(function (t) { return !(t in defs) && !(t in cardOf); }));
+  if (!keys.length && !(cards.cards || []).length) return;
+  function re(t) {
+    var alts = t.split('|').map(function (a) { return a.trim(); }).filter(Boolean).map(function (a) {
+      var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'); };
+      if (/y$/.test(a)) return esc(a.slice(0, -1)) + '(?:y|ies|ys)';
+      return esc(a) + (/[A-Za-z]$/.test(a) ? '(?:s|es)?' : '');
+    });
+    if (!alts.length) return null;
+    var exact = t.split('|').some(function (a) { return /[A-Z].*[A-Z]|^\s*[A-Z]{2,}|\d/.test(a); });
+    try { return new RegExp('(?<![\\w-])(?:' + alts.join('|') + ')(?![\\w-])', exact ? 'g' : 'gi'); } catch (e) { return null; }
+  }
+  var regs = keys.sort(function (a, b) { return b.length - a.length; }).map(function (t) { return [t, re(t)]; }).filter(function (x) { return x[1]; });
+  // a call in code: the dotted name under the tap, through the chapter's imports (as cards.py names)
+  function callCard(text, at) {
+    var r = /(\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)/g, m;
+    while ((m = r.exec(text))) {
+      if (at < m.index || at > m.index + m[0].length) continue;
+      var raw = m[0], prev = text.charAt(m.index - 1);
+      if (/[\w]/.test(prev)) return null;
+      var parts = raw.replace(/^\./, '').split('.'), full;
+      if (raw.charAt(0) !== '.' && prev !== '.' && cards.imports[parts[0]]) full = [cards.imports[parts[0]]].concat(parts.slice(1)).join('.');
+      else if (parts.length > 1 || raw.charAt(0) === '.' || prev === '.') full = '.' + parts[parts.length - 1];
+      if (!full) return null;
+      var hit = (cards.cards || []).filter(function (c) { return (c.calls || []).indexOf(full) >= 0; });
+      return hit.length === 1 || (hit.length && full.charAt(0) !== '.') ? hit[0] : null;
+    }
+    return null;
+  }
+  var card = null;
+  function close() { if (card) { card.remove(); card = null; } }
+  function caret(x, y) {
+    if (document.caretPositionFromPoint) { var c = document.caretPositionFromPoint(x, y); return c && { node: c.offsetNode, at: c.offset }; }
+    if (document.caretRangeFromPoint) { var r = document.caretRangeFromPoint(x, y); return r && { node: r.startContainer, at: r.startOffset }; }
+    return null;
+  }
+  function title(t) { t = t.split('|')[0].trim(); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function place(e) {
+    document.body.appendChild(card);
+    var bw = card.offsetWidth, x = Math.max(4, Math.min(e.pageX - bw / 2, document.documentElement.scrollWidth - bw - 4));
+    card.style.left = x + 'px'; card.style.top = (e.pageY + 14) + 'px';
+    e.stopPropagation();
+  }
+  function showCard(c, e) {
+    var src = document.querySelector('.card-defs [data-card="' + c.id + '"]'); if (!src) return false;
+    card = document.createElement('div');
+    card.className = 'term-card card-shown web-only'; card.setAttribute('role', 'note'); card.setAttribute('aria-label', c.title);
+    card.style.cssText = 'position:absolute;z-index:50;width:min(460px,calc(100vw - 16px));max-height:70vh;overflow:auto;padding:10px 14px;background:#fff;border:1.5px solid #DCB439;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.22);text-align:left';
+    card.innerHTML = src.innerHTML;
+    place(e);
+    return true;
+  }
+  function textAt(block, c) {   // the block's text and the caret's offset in it
+    var w = document.createTreeWalker(block, NodeFilter.SHOW_TEXT), n, off = 0, at = -1, text = '';
+    while ((n = w.nextNode())) { if (n === c.node) at = off + c.at; text += n.data; off += n.data.length; }
+    return at < 0 ? null : { text: text, at: at };
+  }
+  (root || document).addEventListener('click', function (e) {
+    var had = !!card; close();
+    var t = e.target;
+    if (!t.closest) return;
+    var code = t.closest('b-code');
+    if (code && (cards.cards || []).length) {   // a library call's card (a tap elsewhere in the cell does as before)
+      var cc = caret(e.clientX, e.clientY); if (!cc || !cc.node || cc.node.nodeType !== 3 || !code.contains(cc.node)) return;
+      var ct = textAt(code, cc); if (!ct) return;
+      var hit = callCard(ct.text, ct.at);
+      if (hit && showCard(hit, e)) e.preventDefault();
+      return;
+    }
+    if (t.closest('a, button, summary, input, textarea, b-code, b-out, u.fill, [data-fill], .eqfill, .eq, svg, .navbar, [contenteditable="true"], .term-card')) return;
+    var block = t.closest('p, li, td, th, h1, h2, h3, h4, figcaption, dd, dt'); if (!block) return;
+    var c = caret(e.clientX, e.clientY); if (!c || !c.node || c.node.nodeType !== 3 || !block.contains(c.node)) return;
+    var tx = textAt(block, c); if (!tx) return;
+    var text = tx.text, at = tx.at;
+    for (var i = 0; i < regs.length; i++) {
+      var r = regs[i][1], m; r.lastIndex = 0;
+      while ((m = r.exec(text))) {
+        if (at >= m.index && at <= m.index + m[0].length && (at < m.index + m[0].length || at > m.index)) {
+          var k = regs[i][0];
+          if (cardOf[k] && showCard(cardOf[k], e)) return;
+          card = document.createElement('div');
+          card.className = 'term-card web-only';
+          card.setAttribute('role', 'note');
+          card.style.cssText = 'position:absolute;z-index:50;max-width:340px;padding:8px 12px;background:#FFFBEE;border:1px solid #DCB439;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);font:15px/1.35 -apple-system,Helvetica,Arial,sans-serif;color:#222;text-align:left';
+          var o = k in defs ? null : others[k];
+          if (!o && !(k in defs)) { card = null; return; }
+          var h = document.createElement('b'); h.style.color = '#002B5B'; h.textContent = title(k);
+          card.appendChild(h); card.appendChild(document.createElement('br')); card.appendChild(document.createTextNode(o ? o.text : defs[k]));
+          if (o) {
+            var from = document.createElement(o.href ? 'a' : 'i'); from.textContent = (o.chapter ? 'Chapter ' + o.chapter + ' · ' : '') + o.title;
+            if (o.href) from.href = o.href;
+            from.style.cssText = 'display:block;margin-top:4px;font-style:italic;font-size:13px;color:#666';
+            card.appendChild(from);
+          }
+          place(e);
+          return;
+        }
+        if (!m[0].length) r.lastIndex++;
+      }
+    }
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  document.addEventListener('click', function (e) { if (card && !card.contains(e.target) && root && !root.contains(e.target)) close(); }, true);   // (a click off the chapter too)
+
+  // A dotted line under what has a card (2026-12-05, list #7, as Bill's Editor draws it: BookCore TermTap.cardLines):
+  // a carded call in code, a carded term's mention in a mark ({def}, {name}, {ex}…; not plain text or a heading), in
+  // the words' own colour; never printed. A mouse resting on one shows its card; moving off takes it away.
+  var cardRegs = regs.filter(function (x) { return cardOf[x[0]]; });
+  if (!(cards.cards || []).length) return;
+  if (!document.getElementById('has-card-style')) {
+    var st = document.createElement('style'); st.id = 'has-card-style';
+    st.textContent = '.has-card{text-decoration:underline dotted;text-decoration-thickness:.09em;text-underline-offset:.22em;cursor:pointer}@media print{.has-card{text-decoration:none}}html[data-exporting] .has-card{text-decoration:none}';
+    document.head.appendChild(st);
+  }
+  function wrap(el, ranges) {   // each range of el's text in span.has-card (split across the text nodes it covers)
+    if (!ranges.length) return;
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, off = 0, nodes = [];
+    while ((n = w.nextNode())) { nodes.push([n, off]); off += n.data.length; }
+    nodes.reverse().forEach(function (x) {
+      var node = x[0], start = x[1], end = start + node.data.length;
+      ranges.slice().reverse().forEach(function (r) {
+        var a = Math.max(r[0], start), b = Math.min(r[1], end);
+        if (a >= b) return;
+        var mid = node.splitText(a - start); mid.splitText(b - a);
+        var sp = document.createElement('span'); sp.className = 'has-card';
+        mid.parentNode.insertBefore(sp, mid); sp.appendChild(mid);
+      });
+    });
+  }
+  var MARKS = 'b.def, b.name, b.ex, b.take, b.warn, b.gray, b.purple, b.orange, span.card';   // (span.card: words linked to their card, not coloured)
+  function lines(scope) {
+    scope.querySelectorAll(MARKS).forEach(function (el) {
+      if (el.dataset.cl || el.closest('h1, h2, h3, h4, h5, .term-card, .card-defs, .glossary, b-code, .has-card') || el.querySelector(MARKS)) return;
+      el.dataset.cl = '1';
+      var text = el.textContent, rs = [];
+      cardRegs.forEach(function (x) {
+        var r = x[1], m; r.lastIndex = 0;
+        while ((m = r.exec(text))) {
+          var a = m.index, b = a + m[0].length;
+          if (b > a && !rs.some(function (q) { return a < q[1] && q[0] < b; })) rs.push([a, b]);
+          if (!m[0].length) r.lastIndex++;
+        }
+      });
+      wrap(el, rs.sort(function (p, q) { return p[0] - q[0]; }));
+    });
+    scope.querySelectorAll('b-code').forEach(function (el) {
+      if (el.dataset.cl || el.closest('.term-card, .card-defs, .glossary')) return;
+      el.dataset.cl = '1';
+      var text = el.textContent, r = /(\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)/g, m, rs = [];
+      while ((m = r.exec(text))) if (callCard(text, m.index + 1)) rs.push([m.index, m.index + m[0].length]);
+      wrap(el, rs);
+    });
+  }
+  var scope = root || document.body, busy = false, again = null;
+  function run() { busy = true; try { lines(scope); } finally { busy = false; } }
+  run();
+  if (window.MutationObserver) new MutationObserver(function () {   // pages drawn again (a view switched, an edit)
+    if (busy) return;
+    clearTimeout(again); again = setTimeout(run, 120);
+  }).observe(scope, { childList: true, subtree: true });
+  var hover = null, hoverCard = null;
+  scope.addEventListener('mouseover', function (e) {
+    var el = e.target.closest && e.target.closest('.has-card'); if (!el || card) return;
+    clearTimeout(hover);
+    hover = setTimeout(function () {
+      if (card) return;
+      var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window }));
+      hoverCard = card;
+    }, 450);
+  });
+  scope.addEventListener('mouseout', function (e) {
+    var el = e.target.closest && e.target.closest('.has-card'); if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+    clearTimeout(hover);
+    if (card && card === hoverCard && !(e.relatedTarget && card.contains(e.relatedTarget))) close();
+    hoverCard = null;
+  });
+})({}, null, {}, {"imports":{"torch":"torch","nn":"torch.nn","pd":"pandas","F":"torch.nn.functional"},"cards":[{"id":"forward-pass","title":"Forward pass","terms":["forward pass"],"calls":[]},{"id":"nn-linear","title":"nn.Linear","terms":[],"calls":["torch.nn.Linear"]},{"id":"pd-read-csv","title":"pd.read_csv","terms":[],"calls":["pandas.read_csv"]},{"id":"relu","title":"ReLU","terms":[],"calls":["torch.nn.ReLU","torch.relu","torch.nn.functional.relu"]},{"id":"softmax","title":"Softmax","terms":[],"calls":["torch.softmax","torch.nn.functional.softmax"]},{"id":"torch-no-grad","title":"torch.no_grad","terms":[],"calls":["torch.no_grad"]},{"id":"torch-tensor","title":"torch.tensor","terms":[],"calls":["torch.tensor"]}]});
 // "Try it: drag the points" — a linear soft-margin SVM (SMO) re-solved while you drag.
 // Same data, colours and marks as the street figure: +1 blue circles, -1 gold triangles,
 // boundary and street purple, support vectors (alpha > 0) ringed red.
@@ -10507,15 +10813,16 @@ var EAI_CC = {"X":"red","x":"red","pts":"red","W1":"blue","W2":"blue","weight":"
 var EAI_TOKDEF = null;
 var EAI_TOK = {};
 var EAI_WEB = "ai2ai/ffn";
-function eaiColab(bid, web, solutions, w) {
+function eaiColab(bid, web, solutions, w, molab) {
   var SITE = 'https://ai.williamtheisen.com/', GH = 'https://colab.research.google.com/github/wtheisen/ai-landing-page/blob/main/';
   web = String(web || '').replace(/^\/+|\/+$/g, '');
   var cache = eaiColab.cache = eaiColab.cache || {}, book = web.split('/')[0];
   cache[book] = cache[book] || fetch(SITE + book + '/notebooks.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { cache[book] = null; return {}; });
   return cache[book].then(function (m) {
     var hit = null; Object.keys(m || {}).forEach(function (k) { var e = m[k]; if (e && e.web === web && e.files) hit = e; });
-    var f = hit && (hit.files.filter(function (x) { return x.role === (solutions ? 'solutions' : 'student'); })[0] || hit.files[0]);
-    var url = f ? GH + f.path + (bid ? '#scrollTo=' + bid : '') : null;
+    var list = hit && (molab ? hit.marimo : hit.files) || [];
+    var f = list.filter(function (x) { return x.role === (solutions ? 'solutions' : 'student'); })[0] || list[0];
+    var url = !f ? null : molab ? f.url || 'https://molab.marimo.io/github/wtheisen/ai-landing-page/blob/main/' + f.path : GH + f.path + (bid ? '#scrollTo=' + bid : '');
     if (w) { if (url) w.location.href = url; else w.close(); }
     return url;
   });
@@ -10699,16 +11006,19 @@ function eaiRunCode() {
     var out = block.nextElementSibling && block.nextElementSibling.tagName === 'B-OUT' ? block.nextElementSibling : null;
     if (!out) { out = document.createElement('b-out'); out.className = 'run-new'; out.innerHTML = '<div class="label">Output</div><pre></pre>'; block.after(out); }
     var bar = document.createElement('span'); bar.className = 'run-bar run-colab web-only';
-    bar.innerHTML = '<span class="run-status"></span><span class="colab-tag" title="Needs a GPU, packages or a model the browser can\'t run">Colab only</span><button type="button" data-a="colab">Open in Colab ↗</button>';
+    bar.innerHTML = '<span class="run-status"></span><span class="colab-tag" title="Needs a GPU, packages or a model the browser can\'t run">Colab only</span><button type="button" data-a="colab">Open in Colab ↗</button><button type="button" data-a="molab" hidden>Open in molab ↗</button>';
     out.querySelector('.label').appendChild(bar);
     var web = window.EAI_WEB || (window.Book && Book.meta && (Book.meta.web || (Book.chapter ? 'ai2ai/' + Book.chapter : ''))) || '';
     var sol = eaiColab.teacher(), status = bar.querySelector('.run-status');
     eaiColab(null, web, sol);   // the manifest, fetched ahead of the tap
     bar.querySelector('[data-a=colab]').title = sol ? 'The Solutions notebook in Colab, at this cell' : 'This chapter\'s notebook in Colab, at this cell';
+    var mb = bar.querySelector('[data-a=molab]');   // the marimo copy (molab, GPU), once the site has one
+    mb.title = sol ? 'The Solutions notebook in molab (marimo)' : 'This chapter\'s notebook in molab (marimo)';
+    eaiColab(null, web, sol, null, true).then(function (u) { if (u) mb.hidden = false; });
     bar.addEventListener('click', function (e) {
-      if (!e.target.closest || !e.target.closest('[data-a=colab]')) return;
+      var btn = e.target.closest && e.target.closest('[data-a=colab],[data-a=molab]'); if (!btn) return;
       var w = window.open('about:blank', '_blank');
-      eaiColab(block.getAttribute('data-b'), web, sol, w).then(function (u) {
+      eaiColab(block.getAttribute('data-b'), web, sol, w, btn.getAttribute('data-a') === 'molab').then(function (u) {
         status.textContent = u ? '' : (sol ? 'No notebook yet: Make notebook on the editor home' : 'The notebook isn\'t out yet');
         if (u && !w) location.href = u;   // no new window allowed (the iPad app): go there
       });

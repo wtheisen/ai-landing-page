@@ -55,11 +55,19 @@ h3 { font-size: 18pt; line-height: 1.15; color: var(--navy); margin-bottom: -6pt
 .cover { padding: 36pt 24pt 40pt; justify-content: space-between; }
 .cover > b-fig { width: 100%; margin-top: 10pt; }
 .cover-text { display: flex; flex-direction: column; gap: 10pt; }
-.cover .kicker { font-size: 13pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; color: var(--navy); }
-.cover h1 { font-size: 42pt; line-height: 1.02; color: var(--navy); margin: 0; }
-.cover .rule { width: 72pt; height: 5pt; background: var(--gold); border-radius: 1pt; }
-.cover .byline { font-size: 11pt; line-height: 1.45; color: var(--ink-muted); }
-.cover .foot { display: none; }
+:is(.cover, .divider) .kicker { font-size: 13pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; color: var(--navy); }
+/* a Reading page that starts a section: its number and name in the margin above its title (no room taken) (book.js sections, SlideLayout) */
+.sec-label { display: none; }
+.book[data-view="reading"] .page > .sec-label { display: block; position: absolute; top: 5pt; left: 24pt; right: 24pt; font-size: 9pt; line-height: 1.22; font-weight: 700; color: var(--gold); }
+/* the slides' kicker: "Lecture" for "Chapter" (book.js lectureKickers), its own text hidden */
+.kick-lec { display: none; }
+.book[data-view="slides"] .cover .kicker:has(> .kick-lec) { font-size: 0; letter-spacing: 0; }
+.book[data-view="slides"] .cover .kicker > .kick-lec { display: inline; font-size: 13pt; letter-spacing: 2pt; }
+.book[data-view="slides"] .cover.text .kicker > .kick-lec { font-size: 12pt; letter-spacing: 0; }
+:is(.cover, .divider) h1 { font-size: 42pt; line-height: 1.02; color: var(--navy); margin: 0; }
+:is(.cover, .divider) .rule { width: 72pt; height: 5pt; background: var(--gold); border-radius: 1pt; }
+:is(.cover, .divider) .byline { font-size: 11pt; line-height: 1.45; color: var(--ink-muted); }
+:is(.cover, .divider) .foot { display: none; }
 
 /* ---------- emphasis roles (bold + colour, no underline) ---------- */
 b.def { color: var(--yellow-text); }
@@ -191,6 +199,8 @@ b-toc a span:last-child { font-variant-numeric: tabular-nums; color: var(--navy)
 .tbl tr:has(+ tr.toks) td { border-bottom: none; padding-bottom: 1pt; }
 .tbl tr.toks td { padding-top: 0; } .tbl tr.toks p.tiles { margin: 0; }
 .tbl.num td:not(:first-child), .tbl.num th:not(:first-child) { text-align: right; }
+/* rule=: a gold line under a row (SlideLayout.table: between a CNN's convolution layers and its classifier) */
+table tr.rule > :is(td, th) { border-bottom: 3pt solid var(--gold) !important; }
 
 /* figures */
 figure { margin: 0; }
@@ -288,7 +298,7 @@ b-out pre { margin: 0; padding: 4pt 7pt; font-family: var(--font-mono); font-siz
 .print-only { display: none; }
 .web-only { }
 
-/* ---------- print: one 6x9 sheet per page ---------- */
+/* ---------- print: one 6x9 sheet per page (the Reading's; the Workbook's sheets are letter, as the export sets) ---------- */
 @page { size: 6in 9in; margin: 0; }
 @media print {
   body { background: #fff; }
@@ -323,6 +333,7 @@ b-out .label { display: flex; flex-wrap: wrap; align-items: center; column-gap: 
 .run-bar .run-status { color: var(--ink-muted); font-size: 7.5pt; }
 .run-bar .colab-tag { font: 700 7.5pt var(--font-mono); color: #B06000; border: 1px dashed #E37400; border-radius: 3px; padding: 0 4pt; }   /* Colab-only code (2026-11-15) */
 .run-bar button[data-a="colab"] { color: #B06000; border-color: #E37400; }
+.run-bar button[data-a="molab"] { color: #1C6E5A; border-color: #2A9D7F; }   /* the marimo copy in molab (2026-12-04) */
 .run-editor { display: block; width: 100%; box-sizing: border-box; font-family: var(--font-mono); font-size: 9.4pt; line-height: 1.4; padding: 5pt 7pt; border: 1px solid var(--blue-text); border-radius: 4px; resize: vertical; tab-size: 4; }
 .view b-out pre { max-height: 14em; overflow: auto; }
 b-out pre.run-err { color: var(--red-text); }
@@ -338,7 +349,7 @@ b-answers { display: flex; }
 
 /* ---------- drawings: an <svg class="draw"> block in the text flow, or one page-sized overlay per page ---------- */
 svg.draw { display: block; width: 100%; height: auto; align-self: center; overflow: visible; }
-/* a drawing given a size (in pt) never runs wider than its column: a drawing sized on a slide fits the 6 × 9 Workbook (2026-10-29) */
+/* a drawing given a size (in pt) never runs wider than its column: a drawing sized on a slide fits the Reading's 6 × 9 page (2026-10-29) */
 svg.draw:not(.overlay):not([style*="absolute"]) { max-width: 100%; }
 svg.draw[data-align="left"]:not(.overlay) { align-self: flex-start; margin-left: 0 !important; margin-right: auto !important; }   /* Eric 2026-11-01: drawings align like figures */
 svg.draw[data-align="right"]:not(.overlay) { align-self: flex-end; margin-left: auto !important; margin-right: 0 !important; }
@@ -751,6 +762,14 @@ b-out.run-new .run-bar .run-status { font-size: 7.5pt; }
 /* out="below" on a b-code puts its output under it on a slide too, across the full width (Eric, 2026-11-01) */
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"]:has(+ b-out:not(.run-new)) { grid-column: 1 / -1 !important; border-radius: 4px 4px 0 0; }
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"] + b-out:not(.run-new) { grid-column: 1 / -1 !important; margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; }
+/* a title slide between parts (class divider): its picture at the top, the cover's text at the bottom, as the cover's
+   (SlideLayout.coverLayout); a section's kicker reads "Section 2" (span.kick-sec, data-rt) for the file's words */
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider { display: flex; flex-direction: column; justify-content: flex-start; padding: 46pt 24pt 40pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider > .cover-text { flex: none; margin-top: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider > b-fig { align-self: center; min-height: 0; flex: 0 1 auto; }
+.kick-sec { display: none; }
+.book:is([data-view="slides"], [data-view="workbook"]) .divider .kicker:has(> .kick-sec) { font-size: 0; letter-spacing: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .divider .kicker > .kick-sec { display: inline; font-size: 13pt; letter-spacing: 2pt; }
 /* cw="N" on a b-code sets how much of the slide's width (N%, 20-80 in steps of 5) the code takes beside its output.
    A slide with one switches to a 20-track grid: every block still spans it all, each code/output pair splits it (no cw = 65%). */
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; }
@@ -841,7 +860,7 @@ div.wbox > b-eq.wstart { position: absolute; top: 0; left: 0; border: 0; backgro
 b-out[wrap] pre, .book[data-view] b-out[wrap] pre { white-space: pre-wrap !important; overflow-x: hidden !important; overflow-wrap: break-word; }
 b-out[wrap] .otk { white-space: pre; overflow-wrap: normal; }
 
-/* Saved plots under an Output (b-out figs, 2026-11-10) on a 6 × 9 Workbook page: no taller than 120pt, so a plot
+/* Saved plots under an Output (b-out figs, 2026-11-10) on a Workbook page (then 6 × 9): no taller than 120pt, so a plot
    saved for a slide doesn't push the page over (rnn p-043pd: 647 of 622 at full column width) */
 .book[data-view="workbook"] b-out > .run-figs img { max-height: 120pt; width: auto; }
 
@@ -849,6 +868,17 @@ b-out[wrap] .otk { white-space: pre; overflow-wrap: normal; }
 svg.draw[data-ed-al]:not(.ed-sel) > :not(defs):not(marker) { visibility: hidden; }
 .page:has(> svg.draw.ed-sel[data-ed-al]) > svg.al-clone { display: none; }
 svg.al-clone { z-index: 1; }
+
+/* definition cards (2026-12-05, list #7: Book.addCards, termsInstall): the cards' HTML waits hidden; a tap shows a copy */
+.card-defs { display: none !important; }
+.term-card.card-shown { font: 15px/1.4 Arial, Helvetica, sans-serif; color: #222; }
+.term-card.card-shown > * { margin: 0 0 8px; }
+.term-card.card-shown > :last-child { margin-bottom: 0; }
+.term-card.card-shown h2 { font-size: 18px; color: var(--navy, #002B5B); }
+.term-card.card-shown img, .term-card.card-shown svg { max-width: 100%; height: auto; }
+.page.glossary .gl-card > * { margin: 0 0 6pt; }
+.page.glossary .gl-card + .gl-card { margin-top: 10pt; }
+@media print { .term-card, .card-defs { display: none !important; } }
 </style>
 </head>
 <body>
@@ -938,7 +968,7 @@ svg.al-clone { z-index: 1; }
   </svg>
   
   <div class="cover-text" data-b="s0iwu">
-    <div class="kicker">Unit 02 · Chapter 3</div>
+    <div class="kicker">Unit 02 · Chapter 3<span class="kick-lec" data-rt="">Unit 02 · Lecture 3</span></div>
     <h1>Backpropagation</h1>
     <div class="rule"></div>
     <div class="byline">CSE 30124 · Introduction to Artificial Intelligence<br>William Theisen · University of Notre Dame</div>
@@ -1049,7 +1079,7 @@ svg.al-clone { z-index: 1; }
 
 
 
-<section class="page" id="weights" data-view="reading" data-topic="gradient-descent" data-part="Gradients" style="--gap: 12.8pt;">
+<section class="page" id="weights" data-view="reading" data-topic="gradient-descent" data-part="Gradients" style="--gap: 12.8pt;"><div class="sec-label" data-rt="">Section 1: Gradients</div>
   <h2 data-b="kdlc0">Learning a Network's Weights</h2>
   <p data-b="zq9xs">Feed-Forward Networks ended on the graph PyTorch records as our close-game network runs, every operation from the games to the loss:</p>
   <svg class="draw" viewBox="0 0 384.0 268.0" role="img" aria-label="The graph PyTorch records when the close-game network runs and we take its loss, top to bottom: AddmmBackward0 (X @ W1.T + b1), SigmoidBackward0, AddmmBackward0 (A1 @ W2.T + b2), SigmoidBackward0, SelectBackward0 and BinaryCrossEntropyBackward0, then the loss. Each layer's weight feeds in from the left through TBackward0, its bias from the right" style="width: 100%" data-b="nxejt">
@@ -1125,13 +1155,13 @@ svg.al-clone { z-index: 1; }
   <p data-b="sz8jf">That network gets every game right only because we picked its weights by hand, which worked because we already knew the answer (the margin). For a bigger network, or a question we can't answer ourselves, the weights have to be learned. Gradient descent itself is nothing new, it's how our logistic regression found its weights: work out how the loss changes with every weight, step each weight a little the other way, and repeat.</p>
   
   
-<div class="foot" data-rt=""><span>Backpropagation · Gradients</span><span>02</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 1: Gradients</span><span>02</span></div></section>
 
 <section class="page" id="no-labels" data-view="reading" data-topic="gradient-descent" style="--gap: 22pt;">
   <h2 data-b="c20us">Weights Without Labels</h2>
   <p data-b="inga1">For logistic regression the chain rule gave us that gradient through three links, and the answer came out as a tidy <b-m tex="(p − y)x_j">(<span class="c gold sym" data-at="1,2" data-k="p">p</span> − <span class="c green sym" data-at="5,6" data-k="y">y</span>)<span class="c red sym" data-at="7,10" data-k="x_j">x<sub>j</sub></span></b-m>. A network also has weights in its hidden layer, and as we saw with the multilayer perceptron, <b class="warn">nobody can tell us what a hidden neuron should have said</b>. There's no label for it to be wrong about.</p>
   <p data-b="on54b">Notice that gradient descent never needed a label for each weight though. All it asks is how much the loss would change if we nudged a weight, and that question makes just as much sense for a weight in the hidden layer as for one in the output. So given a network, our goal is to <b class="take">find the derivative of the loss with respect to every weight</b>, cheaply enough to do it thousands of times. That is what the graph is for.</p>
-<div class="foot" data-rt=""><span>Backpropagation · Gradients</span><span>03</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 1: Gradients</span><span>03</span></div></section>
 
 <section class="page" id="network" data-view="reading" data-topic="forward-pass" style="">
   <h2 data-b="ldhsp">A Small Network</h2>
@@ -1197,7 +1227,7 @@ svg.al-clone { z-index: 1; }
   <div class="eq-ml" data-rt="" style="zoom: 0.788;"><div class="eqml" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">the hidden layer</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-674EA7 sa-0-3"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝐳</mi><mn>𝟏</mn></msub></mrow></mrow><mo>=</mo><mrow class="sym sym-CC0000 sa-6-7"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#CC0000;">𝐱</mi></mrow></mrow><mspace width="0.1667em"></mspace><msup><mrow class="sym sym-1155CC sa-9-17"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mn>𝟏</mn></msub></mrow></mrow><mrow><mi mathvariant="normal">T</mi><mspace></mspace></mrow></msup><mo>+</mo><mrow class="sym sym-666666 sa-22-25"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mn>𝟏</mn></msub></mrow></mrow><mspace width="2em"></mspace><mrow class="sym sym-DCB439 sa-33-36"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐚</mi><mn>𝟏</mn></msub></mrow></mrow><mo>=</mo><mtext>ReLU</mtext><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-674EA7 sa-51-54"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝐳</mi><mn>𝟏</mn></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mtext>&nbsp;</mtext><mrow class="sym sym-674EA7 sa-67-70"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝐳</mi><mn>𝟏</mn></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></div><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">the output and the loss</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-674EA7 sa-0-3"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝐳</mi><mn>𝟐</mn></msub></mrow></mrow><mo>=</mo><mrow class="sym sym-DCB439 sa-6-9"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐚</mi><mn>𝟏</mn></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-10-18"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mn>𝟐</mn></msub></mrow></mrow><mrow><mi mathvariant="normal">T</mi><mspace></mspace></mrow></msup><mo>+</mo><mrow class="sym sym-666666 sa-23-26"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mn>𝟐</mn></msub></mrow></mrow><mspace width="2em"></mspace><mrow class="sym sym-DCB439 sa-34-35"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝐩</mi></mrow></mrow><mo>=</mo><mrow class="sym sym-DCB439 sa-38-44"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝛔</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-674EA7 sa-45-48"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝐳</mi><mn>𝟐</mn></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="2em"></mspace><mrow class="sym sym-CC0000 sa-57-58"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi class="mathcal" style="color:#CC0000;">𝓛</mi></mrow></mrow><mo>=</mo><mtext>BCE</mtext><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-DCB439 sa-72-73"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝐩</mi></mrow></mrow><mo separator="true">,</mo><mtext>&nbsp;</mtext><mrow class="sym sym-38761D sa-76-77"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#38761D;">𝐲</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></div></div></div></b-eq>
   
   
-<div class="foot" data-rt=""><span>Backpropagation · Gradients</span><span>04</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 1: Gradients</span><span>04</span></div></section>
 
 <section class="page" id="forward" data-view="reading" data-topic="forward-pass" style="--gap: 19.5pt;">
   <h2 data-b="mmqag">The Forward Pass</h2>
@@ -1212,7 +1242,7 @@ svg.al-clone { z-index: 1; }
   <p data-b="gc1ad">That's the <b class="def">forward pass</b> from Feed-Forward Networks, one layer after another from the inputs to the loss. With its starting weights our network gives Clemson a <span class="num">55%</span> chance of a win that never came, and the game costs it <span class="num">0.80</span>.</p>
   <p data-b="bxmfy">Those starting weights are no good, and we'd like to know which way to move each of them. Unfortunately the forward pass only tells us how wrong we are, not whose fault it is.</p>
   
-<div class="foot" data-rt=""><span>Backpropagation · Gradients</span><span>05</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 1: Gradients</span><span>05</span></div></section>
 
 <section class="page" id="nudge" data-view="reading" data-topic="gradient-descent gradient-check" style="">
   <h2 data-b="ywbxl">Numerical Gradients</h2>
@@ -1498,9 +1528,9 @@ z
   <p data-b="jz32x">The slope is positive, so to lower the loss we should lower this weight, which makes sense (that neuron pushes toward a win, and this was a loss). Estimating a derivative by nudging is called a <b class="def">numerical gradient</b>, and it works just as well for a hidden weight as for any other.</p>
   <p data-b="oepr3">Unfortunately it costs a forward pass for every weight (two if we nudge both ways, which is more accurate). Our nine weights need <span class="num">18</span> per step, and a network with a million weights would need <b class="warn">two million forward passes per step</b>.</p>
   
-<div class="foot" data-rt=""><span>Backpropagation · Gradients</span><span>06</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 1: Gradients</span><span>06</span></div></section>
 
-<section class="page" id="graph" data-view="reading" data-topic="computational-graph" data-part="Backpropagation" style="--gap: 12.4pt;">
+<section class="page" id="graph" data-view="reading" data-topic="computational-graph" data-part="Backpropagation" style="--gap: 12.4pt;"><div class="sec-label" data-rt="">Section 2: Backpropagation</div>
   <h2 data-b="zslc7">Computational Graphs</h2>
   <p data-b="ff7op">Written as a single expression, our network's loss is a function of a function of a function:</p>
   <b-eq data-b="zxfbj" class="">
@@ -1599,7 +1629,7 @@ z
   </svg>
   <p data-b="cv63h">Notice that every weight enters the graph in exactly one place, and from there it can only affect the loss through the nodes to its right. <b-m tex="Ω_1"><span class="c wblue sym" data-at="0,3" data-k="Ω"><span class="Om">ω</span><sub>1</sub></span></b-m> only matters through <b-m tex="z_1"><span class="c purple sym" data-at="0,3" data-k="z">z<sub>1</sub></span></b-m>, which only matters through <b-m tex="a_1"><span class="c gold sym" data-at="0,3" data-k="a">a<sub>1</sub></span></b-m>, and so on down the line to <b-m tex="ℒ"><span class="c red sym" data-at="0,1" data-k="ℒ">ℒ</span></b-m>. So <b class="take">how much the loss depends on a weight is built out of how much each node depends on the one before it</b>.</p>
   
-<div class="foot" data-rt=""><span>Backpropagation · Backpropagation</span><span>07</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 2: Backpropagation</span><span>07</span></div></section>
 
 <section class="page over" id="chain" data-view="reading" data-topic="chain-rule backprop" style="">
   <h2 data-b="ld572">The Chain Rule</h2>
@@ -1615,9 +1645,9 @@ z
   <div class="eq-ml" data-rt="" style="zoom: 0.682;"><div class="eqml" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">the loss on a loss (y = 0)</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><mrow class="sym sym-CC0000 sa-15-16"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi class="mathcal" style="color:#CC0000;">𝓛</mi></mrow></mrow></mrow><mrow><mi mathvariant="normal">∂</mi><mrow class="sym sym-DCB439 sa-27-28"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝐩</mi></mrow></mrow></mrow></mfrac><mo>=</mo><mfrac><mn>1</mn><mrow><mn>1</mn><mo>−</mo><mrow class="sym sym-DCB439 sa-45-46"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝐩</mi></mrow></mrow></mrow></mfrac><mo>=</mo><mn>2.23</mn></mrow></math></div><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">times the sigmoid's p(1 − p)</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><mrow class="sym sym-CC0000 sa-15-16"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi class="mathcal" style="color:#CC0000;">𝓛</mi></mrow></mrow></mrow><mrow><mi mathvariant="normal">∂</mi><mrow class="sym sym-674EA7 sa-27-30"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#674EA7;"><mi mathvariant="normal">𝐳</mi><mn>𝟐</mn></msub></mrow></mrow></mrow></mfrac><mo>=</mo><mn>2.23</mn><mo>×</mo><mn>0.55</mn><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mn>0.55</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mn>0.55</mn><mo>=</mo><mrow class="sym sym-DCB439 sa-70-71"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝐩</mi></mrow></mrow><mo>−</mo><mrow class="sym sym-38761D sa-74-75"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#38761D;">𝐲</mi></mrow></mrow></mrow></math></div><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">times a₁, since z₂ = a₁<span class="Om">ω</span>₂ᵀ + b₂</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><mrow class="sym sym-CC0000 sa-15-16"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi class="mathcal" style="color:#CC0000;">𝓛</mi></mrow></mrow></mrow><mrow><mi mathvariant="normal">∂</mi><mrow class="sym sym-1155CC sa-27-35"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mn>𝟐</mn></msub></mrow></mrow></mrow></mfrac><mo>=</mo><mn>0.55</mn><mo>×</mo><mrow><mo fence="true" form="prefix" stretchy="false">[</mo><mspace width="0.1667em"></mspace><mn>0.58</mn><mo separator="true">,</mo><mtext>&nbsp;</mtext><mn>0.69</mn><mspace width="0.1667em"></mspace><mo fence="true" form="postfix" stretchy="false">]</mo></mrow><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">[</mo><mspace width="0.1667em"></mspace><mn>0.32</mn><mo separator="true">,</mo><mtext>&nbsp;</mtext><mn>0.38</mn><mspace width="0.1667em"></mspace><mo fence="true" form="postfix" stretchy="false">]</mo></mrow><mspace width="2em"></mspace><mfrac><mrow><mi mathvariant="normal">∂</mi><mrow class="sym sym-CC0000 sa-111-112"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi class="mathcal" style="color:#CC0000;">𝓛</mi></mrow></mrow></mrow><mrow><mi mathvariant="normal">∂</mi><mrow class="sym sym-666666 sa-123-126"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mn>𝟐</mn></msub></mrow></mrow></mrow></mfrac><mo>=</mo><mn>0.55</mn></mrow></math></div></div></div></b-eq>
   <p data-b="gxj8i">The first of those is the <span class="num">0.32</span> we found by nudging, from three multiplications and no extra forward passes. The sigmoid's <b-m tex="p(1 − p)"><span class="c gold sym" data-at="0,1" data-k="p">p</span>(1 − <span class="c gold sym" data-at="6,7" data-k="p">p</span>)</b-m> cancels out against the loss exactly as it did in Logistic Regression, leaving <b-m tex="p − y"><span class="c gold sym" data-at="0,1" data-k="p">p</span> − <span class="c green sym" data-at="4,5" data-k="y">y</span></b-m>. The output layer really is just a logistic regression whose features happen to be <b-m tex="a_1"><span class="c gold sym" data-at="0,3" data-k="a">a<sub>1</sub></span></b-m>.</p>
   
-<div class="foot" data-rt=""><span>Backpropagation · Backpropagation</span><span>08</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 2: Backpropagation</span><span>08</span></div></section>
 
-<section class="page" id="hidden" data-view="reading" data-topic="backprop" style="--gap: 12.8pt;">
+<section class="page" id="hidden" data-view="reading" data-topic="backprop" style="--gap: 12.7pt;">
   <h2 data-b="n98xy">Gradients of Hidden Weights</h2>
   <p data-b="njn0k">The hidden weights are further from the loss, but the chain only gets longer. We already know <b-m tex="∂ℒ/∂z_2 = 0.55">∂<span class="c red sym" data-at="1,2" data-k="ℒ">ℒ</span>/∂<span class="c purple sym" data-at="4,7" data-k="z">z<sub>2</sub></span> = 0.55</b-m>, so there's no need to start from <b-m tex="ℒ"><span class="c red sym" data-at="0,1" data-k="ℒ">ℒ</span></b-m> again, we carry on from there:</p>
   <b-eq data-b="stq5n" class="">
@@ -1629,7 +1659,7 @@ z
   <p data-b="haqr9">The ReLU's local derivative is <span class="num">1</span> where its input was positive and <span class="num">0</span> where it wasn't (the <b-m tex="⊙">⊙</b-m> multiplies entry by entry), so it either passes the derivative straight through or blocks it. Both of Clemson's hidden values were positive, so nothing was blocked.</p>
   <p data-b="oy352">The top neuron's weight on turnovers gets <span class="num">0.59</span>, the biggest of the nine. Nudging it by <span class="num">0.001</span> moves the loss by <span class="num">0.00059</span>, so the chain rule and the nudge <b class="take">agree here too</b>. A positive number means we should lower that weight, and lowering a weight on turnovers is what you'd want after a game lost with <span class="num">4</span> of them.</p>
   
-<div class="foot" data-rt=""><span>Backpropagation · Backpropagation</span><span>09</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 2: Backpropagation</span><span>09</span></div></section>
 
 <section class="page" id="backprop" data-view="reading" data-topic="backprop">
   <h2 data-b="fphtv">Backpropagation</h2>
@@ -1725,14 +1755,14 @@ z
   <p data-b="ogo72">Computing the gradient this way, a forward pass that keeps every value, then a backward pass that applies the chain rule one box at a time from the loss back toward the inputs, is called <b class="name">backpropagation</b>. The backward pass costs about as much as the forward pass, however many weights there are.</p>
   <p data-b="cjnbs">Backpropagation isn't a new way of learning. It's <b class="take">an algorithm for getting the gradient</b>, and gradient descent does the rest. It was worked out more than once (Seppo Linnainmaa published the general method in <span class="num">1970</span>), but a <span class="num">1986</span> paper in <i>Nature</i> by David Rumelhart, Geoffrey Hinton and Ronald Williams made it the standard way to train hidden layers, the piece missing in Minsky and Papert's day.</p>
   
-<div class="foot" data-rt=""><span>Backpropagation · Backpropagation</span><span>10</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 2: Backpropagation</span><span>10</span></div></section>
 
 <section class="page" id="learning-in-the-brain" data-view="reading" data-topic="backprop biology" style="--gap: 22pt;">
   <h2 data-b="q30b5">Learning in the Brain</h2>
   <p data-b="hl604">Since our networks are loosely modeled on brains, it's natural to ask whether the brain learns this way. Probably not, at least not exactly. In <span class="num">1949</span> Donald Hebb proposed that a connection between two neurons gets stronger when both are active together (later summed up as "cells that fire together, wire together"). That rule is <b class="def">local</b>, a synapse only needs to know about the two neurons it connects.</p>
   <p data-b="v5on7">Backpropagation isn't local. To update one weight we need the derivatives from every layer after it, sent backwards through <b class="warn">the very same weights</b> the forward pass used. Neurons only send signals one way, so the brain would need a second set of connections running backwards with exactly matching weights, and nobody has found one (this is called the <b class="name">weight transport problem</b>).</p>
   <p data-b="hrolf">It may not need to be exact. Lillicrap et al. (<span class="num">2016</span>) sent the errors backwards through <b class="take">fixed random weights</b> instead, and the networks still learned. How the brain really assigns credit to its synapses is still an open question.</p>
-<div class="foot" data-rt=""><span>Backpropagation · Backpropagation</span><span>11</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 2: Backpropagation</span><span>11</span></div></section>
 
 <section class="page" id="gradient-check" data-view="reading" data-topic="backprop gradient-check" style="--gap: 13.8pt;">
   <h2 data-b="uz6t4">Gradient Checking</h2>
@@ -1742,7 +1772,7 @@ z
         [<span class="nu nn">-0.1214</span>, <span class="nu nn">-0.4957</span>]])
 <span class="nu nn">8.088751890511503e-12</span></pre></b-out>
   
-<div class="foot" data-rt=""><span>Backpropagation · Backpropagation</span><span>12</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 2: Backpropagation</span><span>12</span></div></section>
 
 <section class="page" id="autograd" data-view="reading" data-topic="pytorch">
   <h2 data-b="hibx5">Automatic Differentiation</h2>
@@ -1753,9 +1783,9 @@ z
 <span class="ow">tensor</span>([[<span class="nu nn">0.1667</span>, <span class="nu nn">0.1667</span>]]) <span class="ow">tensor</span>([<span class="nu nn">0.1667</span>])</pre></b-out>
   <p data-b="u4f31">With its weights at zero the output neuron says <span class="num">0.5</span> for every game, so the loss is <b-m tex="ln 2">ln 2</b-m> = <span class="num">0.6931</span>. Both weight gradients are positive (the <b-m tex="(ŷ − y) x">(<span class="c gold sym" data-at="1,2" data-k="ŷ">ŷ</span> − <span class="c green sym" data-at="5,6" data-k="y">y</span>) <span class="c red sym" data-at="8,9" data-k="x">x</span></b-m> from Logistic Regression, averaged), so gradient descent pushes both weights down, toward the <span class="num">−4</span>s we picked by hand for the close-game network in Feed-Forward Networks.</p>
   <p data-b="u33yc">This is called <b class="def">automatic differentiation</b> (autograd in PyTorch), and it's <b class="take">why nobody differentiates a network with millions of weights by hand</b>.</p>
-<div class="foot" data-rt=""><span>Backpropagation · Backpropagation</span><span>13</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 2: Backpropagation</span><span>13</span></div></section>
 
-<section class="page" id="batch" data-view="reading" data-topic="training learning-rate" data-part="Training" style="--gap: 14.2pt;">
+<section class="page" id="batch" data-view="reading" data-topic="training learning-rate" data-part="Training" style="--gap: 14.2pt;"><div class="sec-label" data-rt="">Section 3: Training</div>
   <h2 data-b="wnxh7">Gradients on Every Game</h2>
   <p data-b="v8msr">One step of gradient descent with <b-m tex="α = 0.5">α = 0.5</b-m> moves all nine weights against their derivatives, and the network's chance of beating Clemson drops from <span class="num">55%</span> to <span class="num">27%</span>. Unfortunately a network that's only good at Clemson isn't much use, so as in Logistic Regression we average the loss over all <span class="num">141</span> games. With the games as rows of <b-m tex="X"><span class="c red sym" data-at="0,1" data-k="X">X</span></b-m>, every line of the backward pass works on all of them at once:</p>
   <b-eq data-b="j9c69" class="">
@@ -2333,7 +2363,7 @@ L 336.750703 32.912354
 </b-fig>
   <p data-b="la8ly">As usual, <b class="warn">picking the learning rate is most of the work</b>. With <b-m tex="α = 0.5">α = 0.5</b-m> the average loss falls from <span class="num">0.58</span> to <span class="num">0.25</span> in about <span class="num">30</span> steps, while <b-m tex="α = 0.01">α = 0.01</b-m> is still at <span class="num">0.29</span> after <span class="num">1,000</span>.</p>
   
-<div class="foot" data-rt=""><span>Backpropagation · Training</span><span>14</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 3: Training</span><span>14</span></div></section>
 
 <section class="page" id="train" data-view="reading" data-topic="training">
   <h2 data-b="vrnr2">Training the Network</h2>
@@ -2342,7 +2372,7 @@ L 336.750703 32.912354
   <b-out data-b="qwmoe"><div class="label">Output</div><pre><span class="nu nn">0.2416</span> <span class="nu nn">0.901</span></pre></b-out>
   <p data-b="iqd7k">After <span class="num">4,000</span> steps the loss is <span class="num">0.242</span>, under a logistic regression's <span class="num">0.247</span> on the same features, but it gets <span class="num">90.1%</span> of the games right to <span class="num">90.8%</span> (<span class="num">88.6%</span> to <span class="num">90.0%</span> on unseen games). Two features don't leave a hidden layer much to find.</p>
   
-<div class="foot" data-rt=""><span>Backpropagation · Training</span><span>15</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 3: Training</span><span>15</span></div></section>
 
 <section class="page" id="epochs" data-view="reading" data-topic="training" style="">
   <h2 data-b="y80jt">Learning Curves Over Epochs</h2>
@@ -2837,7 +2867,7 @@ L 266.66875 25.482031
 </b-fig>
   <p data-b="lsxo7">The training loss falls all the way, from <span class="num">0.57</span> to <span class="num">0.21</span>. The loss on the held-out seasons, called the validation loss, falls with it until epoch <span class="num">55</span> (<span class="num">0.21</span>), then climbs to <span class="num">0.37</span> as the weights keep growing to fit the training games ever more confidently. Past epoch <span class="num">55</span>, <b class="warn">every extra epoch makes the model worse on games it hasn't seen</b>.</p>
   <p data-b="xxouw">The obvious fix is to stop at the bottom of the validation curve, called <b class="def">early stopping</b>. For logistic regression it's a curiosity (we could just regularize it). For models with millions of weights, trained epoch after epoch for hours, a plot like this is often the main way to tell if training is going well.</p>
-<div class="foot" data-rt=""><span>Backpropagation · Training</span><span>16</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 3: Training</span><span>16</span></div></section>
 
 <section class="page" id="nonconvex" data-view="reading" data-topic="local-minima loss-functions" style="">
   <h2 data-b="yusm6">Non-Convex Losses</h2>
@@ -3111,13 +3141,13 @@ z
   <p data-b="lo85f">So the loss has more than one bottom, and in general they aren't all equally good. Training from <span class="num">20</span> random starting weights ends at losses anywhere from <span class="num">0.238</span> to <span class="num">0.249</span>. <b class="warn">Gradient descent only promises a local minimum</b>, a point lower than everything right around it.</p>
   
   
-<div class="foot" data-rt=""><span>Backpropagation · Training</span><span>17</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 3: Training</span><span>17</span></div></section>
 
-<section class="page" id="saturated" data-view="reading" data-topic="gradient-issues" data-part="Issues" style="--gap: 22pt;">
+<section class="page" id="saturated" data-view="reading" data-topic="gradient-issues" data-part="Issues" style="--gap: 22pt;"><div class="sec-label" data-rt="">Section 4: Issues</div>
   <h2 data-b="ktygr">Saturated Neurons</h2>
   <p data-b="k5fd5">Getting stuck in a local minimum isn't the only way training can stall. Back on A Small Network we standardized both inputs, so Clemson's <span class="num">136</span> yards became <span class="num">0.44</span>, which looked like housekeeping. Suppose our hidden layer used sigmoids instead of ReLUs and we fed it the raw numbers. With our starting weights Clemson's first hidden neuron gets <b-m tex="z = 0.5(136) + 0.2(3) = 68.6"><span class="c purple sym" data-at="0,1" data-k="z">z</span> = 0.5(136) + 0.2(3) = 68.6</b-m>, and <b-m tex="σ(68.6)"><span class="c gold sym" data-at="0,1" data-k="σ">σ</span>(68.6)</b-m> is <span class="num">1</span> to as many digits as anyone would write down.</p>
   <p data-b="nu9h1">The sigmoid's local derivative <b-m tex="σ(z)(1 − σ(z))"><span class="c gold sym" data-at="0,1" data-k="σ">σ</span>(<span class="c purple sym" data-at="2,3" data-k="z">z</span>)(1 − <span class="c gold sym" data-at="9,10" data-k="σ">σ</span>(<span class="c purple sym" data-at="11,12" data-k="z">z</span>))</b-m> is <span class="num">0.25</span> at <b-m tex="z = 0"><span class="c purple sym" data-at="0,1" data-k="z">z</span> = 0</b-m> and falls off quickly on both sides. At <span class="num">68.6</span> it's about <span class="num">1.6 × 10⁻³⁰</span>, so whatever gradient reaches this neuron gets multiplied by essentially nothing on its way back to <b-m tex="Ω_1"><span class="c wblue sym" data-at="0,3" data-k="Ω"><span class="Om">ω</span><sub>1</sub></span></b-m>. A neuron stuck out on one of the flat ends like this is <b class="def">saturated</b>, and <b class="warn">a saturated neuron barely learns</b>.</p>
-<div class="foot" data-rt=""><span>Backpropagation · Issues</span><span>18</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 4: Issues</span><span>18</span></div></section>
 
 <section class="page" id="scaling" data-view="reading" data-topic="gradient-issues" style="--gap: 22pt;">
   <h2 data-b="u7tm4">Standardizing the Inputs</h2>
@@ -3698,7 +3728,7 @@ L 380.16 100
 </b-fig>
   <p data-b="lxbkq">Pictured above is every game's starting <b-m tex="z"><span class="c purple sym" data-at="0,1" data-k="z">z</span></b-m> for that neuron. Standardized, all <span class="num">141</span> land on the steep part of the curve, between <span class="num">−1.40</span> and <span class="num">1.13</span>. Raw, <span class="num">133</span> of them land past <span class="num">±4</span>, where the local derivative is under <span class="num">0.018</span>.</p>
   <p data-b="eqlcg">Trained the same way as before (<span class="num">4,000</span> steps with <b-m tex="α = 0.5">α = 0.5</b-m>), the sigmoid network on standardized inputs gets to a loss of <span class="num">0.244</span> and <span class="num">91.5%</span> of the games right. On raw inputs it stops at <span class="num">0.441</span> and <span class="num">79.4%</span>, hardly better than always guessing "win" (<span class="num">75.2%</span>). So <b class="take">standardize the inputs</b>, which puts them around <span class="num">0</span> with a spread of <span class="num">1</span>, where the pre-activations start on the steep part of the curve. It's also one reason hidden layers use ReLU, whose slope for positive <b-m tex="z"><span class="c purple sym" data-at="0,1" data-k="z">z</span></b-m> is always <span class="num">1</span>.</p>
-<div class="foot" data-rt=""><span>Backpropagation · Issues</span><span>19</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 4: Issues</span><span>19</span></div></section>
 
 <section class="page" id="dead-neurons" data-view="reading" data-topic="gradient-issues" style="--gap: 14.2pt;">
   <h2 data-b="z75q1">Dead Neurons</h2>
@@ -4019,7 +4049,7 @@ L 243.740435 30.957275
 </svg>
 </b-fig>
   <p data-b="wjc15">The usual fix is the <b class="def">leaky ReLU</b>, <b-m tex="max(0.01z, z)">max(0.01<span class="c purple sym" data-at="8,9" data-k="z">z</span>, <span class="c purple sym" data-at="11,12" data-k="z">z</span>)</b-m>, which gives the negative side a small slope (drawn bigger above, so it shows). A neuron that's negative on every game still gets a little gradient and can come back. In practice plain ReLU works well enough that it's still the most common choice, and a few dead neurons in a wide layer don't matter much.</p>
-<div class="foot" data-rt=""><span>Backpropagation · Issues</span><span>20</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 4: Issues</span><span>20</span></div></section>
 
 <section class="page" id="momentum" data-view="reading" data-topic="momentum local-minima" style="">
   <h2 data-b="jvi3f">Momentum and Adam</h2>
@@ -4358,10 +4388,292 @@ L 308.779219 32.912354
   <p data-b="nj5bm">On our network, all three with <b-m tex="α = 0.1">α = 0.1</b-m>, plain gradient descent is still at <span class="num">0.251</span> after <span class="num">300</span> steps and momentum at <span class="num">0.247</span>, while Adam gets below <span class="num">0.245</span> in <span class="num">32</span> steps and ends at <span class="num">0.241</span>, slightly below where plain gradient descent got in <span class="num">4,000</span> steps at <b-m tex="α = 0.5">α = 0.5</b-m>.</p>
   
   
-<div class="foot" data-rt=""><span>Backpropagation · Issues</span><span>21</span></div></section>
+<div class="foot" data-rt=""><span>Backpropagation · Section 4: Issues</span><span>21</span></div></section>
+<div class="card-defs" aria-hidden="true"><div class="card-def" data-card="forward-pass"><h2 data-b="piaqw">Forward pass</h2>
+  <p data-b="g46it"><b class="def">Forward pass</b>: one trip through all <span class="num">28</span> blocks, the model's whole <b class="def">budget</b> for <b class="take">one token</b>.</p>
+  <svg class="draw" viewBox="0 0 208 224" role="img" aria-label="Two copies of Qwen3-0.6B, each a stack of 28 blocks. One reads '... sat on' and writes ' the' (easy), the other reads '... at the farmers' market?' and writes the first digit of the answer (hard). The two cost the same: one pass through all 28 blocks, every one of the 596.0 M weights used once." data-b="y2u81">
+    <defs>
+      <marker id="ah000000-ds8jn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#000000"></path>
+      </marker>
+    </defs>
+    <g id="one-pass-ds8jn-s4" transform="translate(-316 -19)">
+      <rect x="320.0" y="205.0" width="200.0" height="34.0" rx="5.0" fill="#F4CCCC" stroke="#E06666" stroke-width="1.4"></rect>
+      <text x="420.0" y="221.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">... at the farmers' market?</text>
+      <text x="420.0" y="231.0" font-size="7.3" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">the text so far</text>
+    </g>
+    <g id="one-pass-ds8jn-s5" transform="translate(-316 -19)">
+      <rect x="330.0" y="62.0" width="180.0" height="126.0" rx="8.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"></rect>
+      <rect x="350.0" y="162.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="173.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 1</text>
+      <rect x="350.0" y="142.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="153.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 2</text>
+      <rect x="350.0" y="122.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="133.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 3</text>
+      <rect x="350.0" y="90.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="101.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 28</text>
+      <text x="420.0" y="117.0" font-size="10.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">⋮</text>
+      <text x="420.0" y="79.0" font-size="10.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">Qwen3-0.6B</text>
+    </g>
+    <line x1="104" y1="185" x2="104" y2="171" stroke="#000000" stroke-width="1.3" marker-end="url(#ah000000-ds8jn)" data-a="one-pass-ds8jn-s4" data-b="one-pass-ds8jn-s5" data-a-at="t:0.500:1" data-b-at="b:0.500:2"></line>
+    <g id="one-pass-ds8jn-s6" transform="translate(-316 -19)">
+      <rect x="390.0" y="23.0" width="60.0" height="30.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
+      <text x="420.0" y="43.0" font-size="14.0" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">1</text>
+    </g>
+    <text x="64" y="23" font-size="8.0" fill="#666666" font-family="Arial, Helvetica, sans-serif" text-anchor="end">first digit</text>
+    <line x1="104" y1="42" x2="104" y2="35" stroke="#000000" stroke-width="1.3" marker-end="url(#ah000000-ds8jn)" data-a="one-pass-ds8jn-s5" data-b="one-pass-ds8jn-s6" data-a-at="t:0.500:1" data-b-at="b:0.500:1"></line>
+    <text x="144" y="23" font-size="9.0" fill="#666666" font-family="Arial, Helvetica, sans-serif" text-anchor="start" font-weight="bold">hard</text>
+  </svg>
+  <p data-b="igxav"><b class="warn">An easy token and a hard one cost the same</b>: every one of the <span class="num">596.0</span>M weights, used once. More thinking tokens buy <b class="take">more passes</b>.</p></div><div class="card-def" data-card="nn-linear"><h2 data-b="om4u1">nn.Linear</h2>
+  <p data-b="ufrn0">A <b class="def">linear layer</b>: every input times a weight, plus a bias. <span class="mono">nn.Linear(4, 2)</span> takes in <span class="num">4</span> numbers and gives back <span class="num">2</span>, with its weights already set to small random numbers.</p>
+  <b-eq data-b="qerex" class="">
+    <eq-row note="Ω and b are learned">\yhat = x\,\Omega^{T} + b</eq-row>
+  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note"><span class="Om">ω</span> and b are learned</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-5"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mtext style="color:#DCB439;">ŷ</mtext></mrow></mrow><mo>=</mo><mrow class="sym sym-CC0000 sa-8-9"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#CC0000;">𝐱</mi></mrow></mrow><mspace width="0.1667em"></mspace><msup><mrow class="sym sym-1155CC sa-11-17"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝛀</mi></mrow></mrow><mi mathvariant="normal">T</mi></msup><mo>+</mo><mrow class="sym sym-666666 sa-24-25"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#666666;">𝐛</mi></mrow></mrow></mrow></math></div></div></div></b-eq>
+  <b-code lang="python" data-b="1qs9d"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"><span class="kw">from</span> torch <span class="kw">import</span> nn</div><div class="ln"></div><div class="ln">layer = nn.Linear(<span class="nu nn">4</span>, <span class="nu nn">2</span>)</div><div class="ln"><span class="bi">print</span>(layer.<span class="cc blue">weight</span>.shape, layer.<span class="cc gray">bias</span>.shape)</div><div class="ln"></div><div class="ln"><span class="cc red">x</span> = torch.randn(<span class="nu nn">5</span>, <span class="nu nn">4</span>)  <span class="cm"># a batch of 5</span></div><div class="ln"><span class="bi">print</span>(layer(<span class="cc red">x</span>).shape)</div></div></b-code>
+  <b-out data-b="c4tvl"><div class="label">Output</div><pre>torch.Size([<span class="nu nn">2</span>, <span class="nu nn">4</span>]) torch.Size([<span class="nu nn">2</span>])
+torch.Size([<span class="nu nn">5</span>, <span class="nu nn">2</span>])</pre></b-out>
+  <p data-b="k8a5i">PyTorch stores the weights <b class="warn">the other way round</b>, as <span class="mono">[2, 4]</span> (one row per output), and flips them before multiplying. A whole batch goes through at once, along the last dimension, and <span class="mono">bias=False</span> drops <b-m tex="b"><span class="c gray sym" data-at="0,1" data-k="b">b</span></b-m>.</p></div><div class="card-def" data-card="pd-read-csv"><h2 data-b="udail">pd.read_csv</h2>
+  <p data-b="5a9ub">Reads a CSV file (a path or a URL) into a <b class="def">DataFrame</b>: one row per line, one column per field.</p>
+  <b-code lang="python" files="https://ai.williamtheisen.com/static/data/ai2ai/nd_football.csv" data-b="hfjt9"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div><div class="src"><div class="ln"><span class="kw">import</span> pandas <span class="kw">as</span> pd</div><div class="ln"></div><div class="ln">games = pd.read_csv(<span class="st">"nd_football.csv"</span>)</div><div class="ln"><span class="bi">print</span>(games.shape)</div><div class="ln">cols = [<span class="st">"opponent"</span>, <span class="st">"nd_points"</span>, <span class="st">"opponent_points"</span>]</div><div class="ln"><span class="bi">print</span>(games[cols].head(<span class="nu nn">3</span>))</div></div></b-code>
+  <b-out data-b="futq6"><div class="label">Output</div><pre>(<span class="nu nn">141</span>, <span class="nu nn">45</span>)
+                  opponent  nd_points  opponent_points
+<span class="nu nn">0</span>          Navy Midshipmen         <span class="nu nn">50</span>               <span class="nu nn">10</span>
+<span class="nu nn">1</span>      Purdue Boilermakers         <span class="nu nn">20</span>               <span class="nu nn">17</span>
+<span class="nu nn">2</span>  Michigan State Spartans         <span class="nu nn">20</span>                <span class="nu nn">3</span></pre></b-out>
+  <p data-b="gc9rs">The first line becomes the column names. Always look at what you got: <span class="mono">df.shape</span>, <span class="mono">df.head()</span> and <span class="mono">df.columns</span>.</p></div><div class="card-def" data-card="relu"><h2 data-b="nzl87">ReLU</h2>
+  <p data-b="mdsbn">The <b class="def">rectified linear unit</b>: negatives become <span class="num">0</span>, positives pass through, every number on its own.</p>
+  <b-eq data-b="ryb4i" class="">
+    <eq-row note="the activation between linear layers">\text{ReLU}(z) = \max(0,\, z)</eq-row>
+  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">the activation between linear layers</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mtext>ReLU</mtext><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-674EA7 sa-12-13"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝐳</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mspace width="0.1667em"></mspace><mrow class="sym sym-674EA7 sa-27-28"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝐳</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></div></div></div></b-eq>
+  <b-code lang="python" data-b="y3l4d"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"><span class="kw">from</span> torch <span class="kw">import</span> nn</div><div class="ln"></div><div class="ln"><span class="cc purple">z</span> = torch.tensor([-<span class="nu nn">2.0</span>, -<span class="nu nn">0.5</span>, <span class="nu nn">0.0</span>, <span class="nu nn">1.5</span>, <span class="nu nn">3.0</span>])</div><div class="ln"><span class="bi">print</span>(torch.relu(<span class="cc purple">z</span>))</div><div class="ln"><span class="bi">print</span>(nn.ReLU()(<span class="cc purple">z</span>))</div></div></b-code>
+  <b-out data-b="z8631"><div class="label">Output</div><pre><span class="ow">tensor</span>([<span class="nu nn">0.0000</span>, <span class="nu nn">0.0000</span>, <span class="nu nn">0.0000</span>, <span class="nu nn">1.5000</span>, <span class="nu nn">3.0000</span>])
+<span class="ow">tensor</span>([<span class="nu nn">0.0000</span>, <span class="nu nn">0.0000</span>, <span class="nu nn">0.0000</span>, <span class="nu nn">1.5000</span>, <span class="nu nn">3.0000</span>])</pre></b-out>
+  <p data-b="9ldbg"><span class="mono">nn.ReLU()</span> is the layer you put in an <span class="mono">nn.Sequential</span>, and <span class="mono">torch.relu(z)</span> and <span class="mono">F.relu(z)</span> are the same thing as a function. Without it, <b class="take">two linear layers in a row are just one linear layer</b>.</p></div><div class="card-def" data-card="torch-manual-seed"><h2 data-b="f8dxm">torch.manual_seed</h2>
+  <p data-b="wi86w">Sets the seed of torch's random number generator, so <span class="mono">torch.randn</span> and the rest give <b class="take">the same numbers every run</b>.</p>
+  <b-code lang="python" data-b="5f60n"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln">torch.manual_seed(<span class="nu nn">0</span>)</div><div class="ln"><span class="bi">print</span>(torch.randn(<span class="nu nn">3</span>))</div><div class="ln">torch.manual_seed(<span class="nu nn">0</span>)</div><div class="ln"><span class="bi">print</span>(torch.randn(<span class="nu nn">3</span>))  <span class="cm"># the same numbers again</span></div></div></b-code>
+  <b-out data-b="hn348"><div class="label">Output</div><pre><span class="ow">tensor</span>([ <span class="nu nn">1.5410</span>, <span class="nu nn">-0.2934</span>, <span class="nu nn">-2.1788</span>])
+<span class="ow">tensor</span>([ <span class="nu nn">1.5410</span>, <span class="nu nn">-0.2934</span>, <span class="nu nn">-2.1788</span>])</pre></b-out>
+  <p data-b="6xjpb">Call it once at the top. Same seed, same starting weights, results you can compare. It doesn't seed NumPy: that's <span class="mono">np.random.default_rng</span>.</p></div><div class="card-def" data-card="torch-randn"><h2 data-b="yw9f9">torch.randn</h2>
+  <p data-b="t6i3b">A tensor of random numbers from the <b class="def">standard normal</b>, <b-m tex="\mathcal{N}(0, 1)">\m<span class="c gold sym" data-at="2,3" data-k="a">a</span>t<span class="c gold sym" data-at="4,5" data-k="h">h</span>c<span class="c gold sym" data-at="6,7" data-k="a">a</span>l{N}(0, 1)</b-m>: mean <span class="num">0</span>, standard deviation <span class="num">1</span>. It's how weights start before training.</p>
+  <b-code lang="python" data-b="95x0d"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln">torch.manual_seed(<span class="nu nn">0</span>)</div><div class="ln">W = torch.randn(<span class="nu nn">3</span>, <span class="nu nn">4</span>)</div><div class="ln"><span class="bi">print</span>(W)</div><div class="ln"></div><div class="ln">many = torch.randn(100_000)</div><div class="ln"><span class="bi">print</span>(<span class="st">f"{many.mean():.3f} {many.std():.3f}"</span>)</div></div></b-code>
+  <b-out data-b="ednuw"><div class="label">Output</div><pre><span class="ow">tensor</span>([[ <span class="nu nn">1.5410</span>, <span class="nu nn">-0.2934</span>, <span class="nu nn">-2.1788</span>,  <span class="nu nn">0.5684</span>],
+        [<span class="nu nn">-1.0845</span>, <span class="nu nn">-1.3986</span>,  <span class="nu nn">0.4033</span>,  <span class="nu nn">0.8380</span>],
+        [<span class="nu nn">-0.7193</span>, <span class="nu nn">-0.4033</span>, <span class="nu nn">-0.5966</span>,  <span class="nu nn">0.1820</span>]])
+<span class="nu nn">-0.005</span> <span class="nu nn">0.999</span></pre></b-out>
+  <p data-b="c28k2">The arguments are the shape: <span class="mono">torch.randn(3, 4)</span> is a <span class="num">3 × 4</span> matrix. Call <span class="mono">torch.manual_seed</span> first to get <b class="take">the same numbers every run</b>.</p></div><div class="card-def" data-card="torch-tensor"><h2 data-b="sfvp5">torch.tensor</h2>
+  <p data-b="bt5tm">Makes a <b class="def">tensor</b> from a Python list (or a NumPy array), copying the numbers in. The shape comes from the nesting.</p>
+  <b-code lang="python" data-b="78zdb"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln"><span class="cc red">x</span> = torch.tensor([[<span class="nu nn">1</span>, <span class="nu nn">2</span>], [<span class="nu nn">3</span>, <span class="nu nn">4</span>]])</div><div class="ln"><span class="bi">print</span>(<span class="cc red">x</span>.shape, <span class="cc red">x</span>.dtype)</div><div class="ln"></div><div class="ln"><span class="cc red">x</span> = torch.tensor([[<span class="nu nn">1</span>, <span class="nu nn">2</span>], [<span class="nu nn">3</span>, <span class="nu nn">4</span>]], dtype=torch.float32)</div><div class="ln"><span class="bi">print</span>(<span class="cc red">x</span>.dtype)</div></div></b-code>
+  <b-out data-b="8e1z3"><div class="label">Output</div><pre>torch.Size([<span class="nu nn">2</span>, <span class="nu nn">2</span>]) torch.int64
+torch.float32</pre></b-out>
+  <p data-b="603tx"><b class="warn">Whole numbers make an integer tensor</b>, and an integer tensor can't have gradients. Write <span class="mono">1.0</span>, or pass <span class="mono">dtype=torch.float32</span>, for anything you'll train.</p></div><div class="card-def" data-card="torch-zeros"><h2 data-b="k7bp9">torch.zeros</h2>
+  <p data-b="ukcfl">A tensor of the shape you ask for, filled with <span class="num">0</span>. It's a starting value you'll fill in or add to.</p>
+  <b-code lang="python" data-b="kcqaa"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln"><span class="cc gold">h</span> = torch.zeros(<span class="nu nn">2</span>, <span class="nu nn">3</span>)  <span class="cm"># before the first step</span></div><div class="ln"><span class="bi">print</span>(<span class="cc gold">h</span>)</div><div class="ln"></div><div class="ln">total = torch.zeros(<span class="nu nn">3</span>)</div><div class="ln"><span class="ctl">for</span> <span class="cc red">x</span> <span class="kw">in</span> torch.tensor([[<span class="nu nn">1</span>., <span class="nu nn">2</span>., <span class="nu nn">3</span>.], [<span class="nu nn">4</span>., <span class="nu nn">5</span>., <span class="nu nn">6</span>.]]):</div><div class="ln">    total += <span class="cc red">x</span></div><div class="ln"><span class="bi">print</span>(total)</div></div></b-code>
+  <b-out data-b="ahzwi"><div class="label">Output</div><pre><span class="ow">tensor</span>([[<span class="nu nn">0.</span>, <span class="nu nn">0.</span>, <span class="nu nn">0.</span>],
+        [<span class="nu nn">0.</span>, <span class="nu nn">0.</span>, <span class="nu nn">0.</span>]])
+<span class="ow">tensor</span>([<span class="nu nn">5.</span>, <span class="nu nn">7.</span>, <span class="nu nn">9.</span>])</pre></b-out>
+  <p data-b="7pilk"><span class="mono">torch.ones</span> and <span class="mono">torch.full(shape, value)</span> work the same way, and <span class="mono">torch.zeros_like(x)</span> copies <span class="mono">x</span>'s shape.</p></div></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 </main>
 <script>(function(){function z(){var W=Math.min(window.innerWidth,document.documentElement.clientWidth||1e9,screen.width||1e9);var w=Math.min(1,(W-32)/576);document.documentElement.style.setProperty('--zoom',w)}z();window.addEventListener('resize',z)})();document.addEventListener('click',function(e){[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){if(!d.contains(e.target))d.open=false})});document.addEventListener('keydown',function(e){if(e.key==='Escape')[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){d.open=false})});[].forEach.call(document.querySelectorAll('.navbar .toc a'),function(a){a.addEventListener('click',function(){a.closest('details').open=false})});addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='eai-embed-height'||!(d.height>100))return;[].forEach.call(document.querySelectorAll('b-embed iframe'),function(f){if(f.contentWindow===e.source)f.style.height=Math.min(d.height,2400)+'px'})});(function(){var fs=[].slice.call(document.querySelectorAll('iframe[data-frame]'));if(!fs.length)return;var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.src=e.target.getAttribute('data-frame');io.unobserve(e.target)}})},{rootMargin:'600px'});fs.forEach(function(f){io.observe(f)})})();function eaiLiveFig(fig){var u=fig.getAttribute('viz');if(fig._viz||!u||!/^https?:\/\//.test(u))return;fig._viz=1;fig.classList.add('viz');var io=new IntersectionObserver(function(es){if(!es.some(function(e){return e.isIntersecting}))return;io.disconnect();var f=document.createElement('iframe');f.className='vizf';f.title=fig.getAttribute('alt')||'Interactive figure';f.setAttribute('scrolling','no');f.src=u+(u.indexOf('?')<0?'?':'&')+'embed=fig&theme=light';var a=document.createElement('a');a.className='vizl';a.href=u;a.target='_blank';a.rel='noopener';a.textContent='Live · open the full tool ↗';addEventListener('message',function on(e){if(e.source!==f.contentWindow||!e.data||e.data.type!=='eai-ready')return;removeEventListener('message',on);fig.classList.add('viz-on')});fig.appendChild(f);fig.appendChild(a)},{rootMargin:'300px'});io.observe(fig)};[].forEach.call(document.querySelectorAll('b-fig[viz]'),eaiLiveFig);
+(function (defs, root, others, cards) {
+  // cards (2026-12-05, list #7: tools/agent/cards.py): {imports, cards: [{id, title, terms, calls}]}, each card's
+  // HTML in the page already (div.card-defs > [data-card], Book.addCards): a term's or a library call's tap shows it
+  defs = defs || {}; others = others || {}; cards = cards || { imports: {}, cards: [] };
+  var cardOf = {};   // a term key ("a|b") -> its card
+  (cards.cards || []).forEach(function (c) { if (c.terms && c.terms.length) cardOf[c.terms.join('|')] = c; });
+  var keys = Object.keys(cardOf).concat(Object.keys(defs).filter(function (t) { return !(t in cardOf); }), Object.keys(others).filter(function (t) { return !(t in defs) && !(t in cardOf); }));
+  if (!keys.length && !(cards.cards || []).length) return;
+  function re(t) {
+    var alts = t.split('|').map(function (a) { return a.trim(); }).filter(Boolean).map(function (a) {
+      var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'); };
+      if (/y$/.test(a)) return esc(a.slice(0, -1)) + '(?:y|ies|ys)';
+      return esc(a) + (/[A-Za-z]$/.test(a) ? '(?:s|es)?' : '');
+    });
+    if (!alts.length) return null;
+    var exact = t.split('|').some(function (a) { return /[A-Z].*[A-Z]|^\s*[A-Z]{2,}|\d/.test(a); });
+    try { return new RegExp('(?<![\\w-])(?:' + alts.join('|') + ')(?![\\w-])', exact ? 'g' : 'gi'); } catch (e) { return null; }
+  }
+  var regs = keys.sort(function (a, b) { return b.length - a.length; }).map(function (t) { return [t, re(t)]; }).filter(function (x) { return x[1]; });
+  // a call in code: the dotted name under the tap, through the chapter's imports (as cards.py names)
+  function callCard(text, at) {
+    var r = /(\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)/g, m;
+    while ((m = r.exec(text))) {
+      if (at < m.index || at > m.index + m[0].length) continue;
+      var raw = m[0], prev = text.charAt(m.index - 1);
+      if (/[\w]/.test(prev)) return null;
+      var parts = raw.replace(/^\./, '').split('.'), full;
+      if (raw.charAt(0) !== '.' && prev !== '.' && cards.imports[parts[0]]) full = [cards.imports[parts[0]]].concat(parts.slice(1)).join('.');
+      else if (parts.length > 1 || raw.charAt(0) === '.' || prev === '.') full = '.' + parts[parts.length - 1];
+      if (!full) return null;
+      var hit = (cards.cards || []).filter(function (c) { return (c.calls || []).indexOf(full) >= 0; });
+      return hit.length === 1 || (hit.length && full.charAt(0) !== '.') ? hit[0] : null;
+    }
+    return null;
+  }
+  var card = null;
+  function close() { if (card) { card.remove(); card = null; } }
+  function caret(x, y) {
+    if (document.caretPositionFromPoint) { var c = document.caretPositionFromPoint(x, y); return c && { node: c.offsetNode, at: c.offset }; }
+    if (document.caretRangeFromPoint) { var r = document.caretRangeFromPoint(x, y); return r && { node: r.startContainer, at: r.startOffset }; }
+    return null;
+  }
+  function title(t) { t = t.split('|')[0].trim(); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function place(e) {
+    document.body.appendChild(card);
+    var bw = card.offsetWidth, x = Math.max(4, Math.min(e.pageX - bw / 2, document.documentElement.scrollWidth - bw - 4));
+    card.style.left = x + 'px'; card.style.top = (e.pageY + 14) + 'px';
+    e.stopPropagation();
+  }
+  function showCard(c, e) {
+    var src = document.querySelector('.card-defs [data-card="' + c.id + '"]'); if (!src) return false;
+    card = document.createElement('div');
+    card.className = 'term-card card-shown web-only'; card.setAttribute('role', 'note'); card.setAttribute('aria-label', c.title);
+    card.style.cssText = 'position:absolute;z-index:50;width:min(460px,calc(100vw - 16px));max-height:70vh;overflow:auto;padding:10px 14px;background:#fff;border:1.5px solid #DCB439;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.22);text-align:left';
+    card.innerHTML = src.innerHTML;
+    place(e);
+    return true;
+  }
+  function textAt(block, c) {   // the block's text and the caret's offset in it
+    var w = document.createTreeWalker(block, NodeFilter.SHOW_TEXT), n, off = 0, at = -1, text = '';
+    while ((n = w.nextNode())) { if (n === c.node) at = off + c.at; text += n.data; off += n.data.length; }
+    return at < 0 ? null : { text: text, at: at };
+  }
+  (root || document).addEventListener('click', function (e) {
+    var had = !!card; close();
+    var t = e.target;
+    if (!t.closest) return;
+    var code = t.closest('b-code');
+    if (code && (cards.cards || []).length) {   // a library call's card (a tap elsewhere in the cell does as before)
+      var cc = caret(e.clientX, e.clientY); if (!cc || !cc.node || cc.node.nodeType !== 3 || !code.contains(cc.node)) return;
+      var ct = textAt(code, cc); if (!ct) return;
+      var hit = callCard(ct.text, ct.at);
+      if (hit && showCard(hit, e)) e.preventDefault();
+      return;
+    }
+    if (t.closest('a, button, summary, input, textarea, b-code, b-out, u.fill, [data-fill], .eqfill, .eq, svg, .navbar, [contenteditable="true"], .term-card')) return;
+    var block = t.closest('p, li, td, th, h1, h2, h3, h4, figcaption, dd, dt'); if (!block) return;
+    var c = caret(e.clientX, e.clientY); if (!c || !c.node || c.node.nodeType !== 3 || !block.contains(c.node)) return;
+    var tx = textAt(block, c); if (!tx) return;
+    var text = tx.text, at = tx.at;
+    for (var i = 0; i < regs.length; i++) {
+      var r = regs[i][1], m; r.lastIndex = 0;
+      while ((m = r.exec(text))) {
+        if (at >= m.index && at <= m.index + m[0].length && (at < m.index + m[0].length || at > m.index)) {
+          var k = regs[i][0];
+          if (cardOf[k] && showCard(cardOf[k], e)) return;
+          card = document.createElement('div');
+          card.className = 'term-card web-only';
+          card.setAttribute('role', 'note');
+          card.style.cssText = 'position:absolute;z-index:50;max-width:340px;padding:8px 12px;background:#FFFBEE;border:1px solid #DCB439;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);font:15px/1.35 -apple-system,Helvetica,Arial,sans-serif;color:#222;text-align:left';
+          var o = k in defs ? null : others[k];
+          if (!o && !(k in defs)) { card = null; return; }
+          var h = document.createElement('b'); h.style.color = '#002B5B'; h.textContent = title(k);
+          card.appendChild(h); card.appendChild(document.createElement('br')); card.appendChild(document.createTextNode(o ? o.text : defs[k]));
+          if (o) {
+            var from = document.createElement(o.href ? 'a' : 'i'); from.textContent = (o.chapter ? 'Chapter ' + o.chapter + ' · ' : '') + o.title;
+            if (o.href) from.href = o.href;
+            from.style.cssText = 'display:block;margin-top:4px;font-style:italic;font-size:13px;color:#666';
+            card.appendChild(from);
+          }
+          place(e);
+          return;
+        }
+        if (!m[0].length) r.lastIndex++;
+      }
+    }
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  document.addEventListener('click', function (e) { if (card && !card.contains(e.target) && root && !root.contains(e.target)) close(); }, true);   // (a click off the chapter too)
+
+  // A dotted line under what has a card (2026-12-05, list #7, as Bill's Editor draws it: BookCore TermTap.cardLines):
+  // a carded call in code, a carded term's mention in a mark ({def}, {name}, {ex}…; not plain text or a heading), in
+  // the words' own colour; never printed. A mouse resting on one shows its card; moving off takes it away.
+  var cardRegs = regs.filter(function (x) { return cardOf[x[0]]; });
+  if (!(cards.cards || []).length) return;
+  if (!document.getElementById('has-card-style')) {
+    var st = document.createElement('style'); st.id = 'has-card-style';
+    st.textContent = '.has-card{text-decoration:underline dotted;text-decoration-thickness:.09em;text-underline-offset:.22em;cursor:pointer}@media print{.has-card{text-decoration:none}}html[data-exporting] .has-card{text-decoration:none}';
+    document.head.appendChild(st);
+  }
+  function wrap(el, ranges) {   // each range of el's text in span.has-card (split across the text nodes it covers)
+    if (!ranges.length) return;
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, off = 0, nodes = [];
+    while ((n = w.nextNode())) { nodes.push([n, off]); off += n.data.length; }
+    nodes.reverse().forEach(function (x) {
+      var node = x[0], start = x[1], end = start + node.data.length;
+      ranges.slice().reverse().forEach(function (r) {
+        var a = Math.max(r[0], start), b = Math.min(r[1], end);
+        if (a >= b) return;
+        var mid = node.splitText(a - start); mid.splitText(b - a);
+        var sp = document.createElement('span'); sp.className = 'has-card';
+        mid.parentNode.insertBefore(sp, mid); sp.appendChild(mid);
+      });
+    });
+  }
+  var MARKS = 'b.def, b.name, b.ex, b.take, b.warn, b.gray, b.purple, b.orange, span.card';   // (span.card: words linked to their card, not coloured)
+  function lines(scope) {
+    scope.querySelectorAll(MARKS).forEach(function (el) {
+      if (el.dataset.cl || el.closest('h1, h2, h3, h4, h5, .term-card, .card-defs, .glossary, b-code, .has-card') || el.querySelector(MARKS)) return;
+      el.dataset.cl = '1';
+      var text = el.textContent, rs = [];
+      cardRegs.forEach(function (x) {
+        var r = x[1], m; r.lastIndex = 0;
+        while ((m = r.exec(text))) {
+          var a = m.index, b = a + m[0].length;
+          if (b > a && !rs.some(function (q) { return a < q[1] && q[0] < b; })) rs.push([a, b]);
+          if (!m[0].length) r.lastIndex++;
+        }
+      });
+      wrap(el, rs.sort(function (p, q) { return p[0] - q[0]; }));
+    });
+    scope.querySelectorAll('b-code').forEach(function (el) {
+      if (el.dataset.cl || el.closest('.term-card, .card-defs, .glossary')) return;
+      el.dataset.cl = '1';
+      var text = el.textContent, r = /(\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)/g, m, rs = [];
+      while ((m = r.exec(text))) if (callCard(text, m.index + 1)) rs.push([m.index, m.index + m[0].length]);
+      wrap(el, rs);
+    });
+  }
+  var scope = root || document.body, busy = false, again = null;
+  function run() { busy = true; try { lines(scope); } finally { busy = false; } }
+  run();
+  if (window.MutationObserver) new MutationObserver(function () {   // pages drawn again (a view switched, an edit)
+    if (busy) return;
+    clearTimeout(again); again = setTimeout(run, 120);
+  }).observe(scope, { childList: true, subtree: true });
+  var hover = null, hoverCard = null;
+  scope.addEventListener('mouseover', function (e) {
+    var el = e.target.closest && e.target.closest('.has-card'); if (!el || card) return;
+    clearTimeout(hover);
+    hover = setTimeout(function () {
+      if (card) return;
+      var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window }));
+      hoverCard = card;
+    }, 450);
+  });
+  scope.addEventListener('mouseout', function (e) {
+    var el = e.target.closest && e.target.closest('.has-card'); if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+    clearTimeout(hover);
+    if (card && card === hoverCard && !(e.relatedTarget && card.contains(e.relatedTarget))) close();
+    hoverCard = null;
+  });
+})({}, null, {}, {"imports":{"torch":"torch","pd":"pandas","nn":"torch.nn","F":"torch.nn.functional"},"cards":[{"id":"forward-pass","title":"Forward pass","terms":["forward pass"],"calls":[]},{"id":"nn-linear","title":"nn.Linear","terms":[],"calls":["torch.nn.Linear"]},{"id":"pd-read-csv","title":"pd.read_csv","terms":[],"calls":["pandas.read_csv"]},{"id":"relu","title":"ReLU","terms":[],"calls":["torch.nn.ReLU","torch.relu","torch.nn.functional.relu"]},{"id":"torch-manual-seed","title":"torch.manual_seed","terms":[],"calls":["torch.manual_seed"]},{"id":"torch-randn","title":"torch.randn","terms":[],"calls":["torch.randn"]},{"id":"torch-tensor","title":"torch.tensor","terms":[],"calls":["torch.tensor"]},{"id":"torch-zeros","title":"torch.zeros","terms":[],"calls":["torch.zeros"]}]});
 // "Try it: drag the points" — a linear soft-margin SVM (SMO) re-solved while you drag.
 // Same data, colours and marks as the street figure: +1 blue circles, -1 gold triangles,
 // boundary and street purple, support vectors (alpha > 0) ringed red.
@@ -4490,15 +4802,16 @@ var EAI_CC = {"X":"red","x":"red","W1":"blue","W2":"blue","weight":"blue","b1":"
 var EAI_TOKDEF = null;
 var EAI_TOK = {};
 var EAI_WEB = "ai2ai/backprop";
-function eaiColab(bid, web, solutions, w) {
+function eaiColab(bid, web, solutions, w, molab) {
   var SITE = 'https://ai.williamtheisen.com/', GH = 'https://colab.research.google.com/github/wtheisen/ai-landing-page/blob/main/';
   web = String(web || '').replace(/^\/+|\/+$/g, '');
   var cache = eaiColab.cache = eaiColab.cache || {}, book = web.split('/')[0];
   cache[book] = cache[book] || fetch(SITE + book + '/notebooks.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { cache[book] = null; return {}; });
   return cache[book].then(function (m) {
     var hit = null; Object.keys(m || {}).forEach(function (k) { var e = m[k]; if (e && e.web === web && e.files) hit = e; });
-    var f = hit && (hit.files.filter(function (x) { return x.role === (solutions ? 'solutions' : 'student'); })[0] || hit.files[0]);
-    var url = f ? GH + f.path + (bid ? '#scrollTo=' + bid : '') : null;
+    var list = hit && (molab ? hit.marimo : hit.files) || [];
+    var f = list.filter(function (x) { return x.role === (solutions ? 'solutions' : 'student'); })[0] || list[0];
+    var url = !f ? null : molab ? f.url || 'https://molab.marimo.io/github/wtheisen/ai-landing-page/blob/main/' + f.path : GH + f.path + (bid ? '#scrollTo=' + bid : '');
     if (w) { if (url) w.location.href = url; else w.close(); }
     return url;
   });
@@ -4682,16 +4995,19 @@ function eaiRunCode() {
     var out = block.nextElementSibling && block.nextElementSibling.tagName === 'B-OUT' ? block.nextElementSibling : null;
     if (!out) { out = document.createElement('b-out'); out.className = 'run-new'; out.innerHTML = '<div class="label">Output</div><pre></pre>'; block.after(out); }
     var bar = document.createElement('span'); bar.className = 'run-bar run-colab web-only';
-    bar.innerHTML = '<span class="run-status"></span><span class="colab-tag" title="Needs a GPU, packages or a model the browser can\'t run">Colab only</span><button type="button" data-a="colab">Open in Colab ↗</button>';
+    bar.innerHTML = '<span class="run-status"></span><span class="colab-tag" title="Needs a GPU, packages or a model the browser can\'t run">Colab only</span><button type="button" data-a="colab">Open in Colab ↗</button><button type="button" data-a="molab" hidden>Open in molab ↗</button>';
     out.querySelector('.label').appendChild(bar);
     var web = window.EAI_WEB || (window.Book && Book.meta && (Book.meta.web || (Book.chapter ? 'ai2ai/' + Book.chapter : ''))) || '';
     var sol = eaiColab.teacher(), status = bar.querySelector('.run-status');
     eaiColab(null, web, sol);   // the manifest, fetched ahead of the tap
     bar.querySelector('[data-a=colab]').title = sol ? 'The Solutions notebook in Colab, at this cell' : 'This chapter\'s notebook in Colab, at this cell';
+    var mb = bar.querySelector('[data-a=molab]');   // the marimo copy (molab, GPU), once the site has one
+    mb.title = sol ? 'The Solutions notebook in molab (marimo)' : 'This chapter\'s notebook in molab (marimo)';
+    eaiColab(null, web, sol, null, true).then(function (u) { if (u) mb.hidden = false; });
     bar.addEventListener('click', function (e) {
-      if (!e.target.closest || !e.target.closest('[data-a=colab]')) return;
+      var btn = e.target.closest && e.target.closest('[data-a=colab],[data-a=molab]'); if (!btn) return;
       var w = window.open('about:blank', '_blank');
-      eaiColab(block.getAttribute('data-b'), web, sol, w).then(function (u) {
+      eaiColab(block.getAttribute('data-b'), web, sol, w, btn.getAttribute('data-a') === 'molab').then(function (u) {
         status.textContent = u ? '' : (sol ? 'No notebook yet: Make notebook on the editor home' : 'The notebook isn\'t out yet');
         if (u && !w) location.href = u;   // no new window allowed (the iPad app): go there
       });

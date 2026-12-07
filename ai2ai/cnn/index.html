@@ -55,11 +55,19 @@ h3 { font-size: 18pt; line-height: 1.15; color: var(--navy); margin-bottom: -6pt
 .cover { padding: 36pt 24pt 40pt; justify-content: space-between; }
 .cover > b-fig { width: 100%; margin-top: 10pt; }
 .cover-text { display: flex; flex-direction: column; gap: 10pt; }
-.cover .kicker { font-size: 13pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; color: var(--navy); }
-.cover h1 { font-size: 42pt; line-height: 1.02; color: var(--navy); margin: 0; }
-.cover .rule { width: 72pt; height: 5pt; background: var(--gold); border-radius: 1pt; }
-.cover .byline { font-size: 11pt; line-height: 1.45; color: var(--ink-muted); }
-.cover .foot { display: none; }
+:is(.cover, .divider) .kicker { font-size: 13pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; color: var(--navy); }
+/* a Reading page that starts a section: its number and name in the margin above its title (no room taken) (book.js sections, SlideLayout) */
+.sec-label { display: none; }
+.book[data-view="reading"] .page > .sec-label { display: block; position: absolute; top: 5pt; left: 24pt; right: 24pt; font-size: 9pt; line-height: 1.22; font-weight: 700; color: var(--gold); }
+/* the slides' kicker: "Lecture" for "Chapter" (book.js lectureKickers), its own text hidden */
+.kick-lec { display: none; }
+.book[data-view="slides"] .cover .kicker:has(> .kick-lec) { font-size: 0; letter-spacing: 0; }
+.book[data-view="slides"] .cover .kicker > .kick-lec { display: inline; font-size: 13pt; letter-spacing: 2pt; }
+.book[data-view="slides"] .cover.text .kicker > .kick-lec { font-size: 12pt; letter-spacing: 0; }
+:is(.cover, .divider) h1 { font-size: 42pt; line-height: 1.02; color: var(--navy); margin: 0; }
+:is(.cover, .divider) .rule { width: 72pt; height: 5pt; background: var(--gold); border-radius: 1pt; }
+:is(.cover, .divider) .byline { font-size: 11pt; line-height: 1.45; color: var(--ink-muted); }
+:is(.cover, .divider) .foot { display: none; }
 
 /* ---------- emphasis roles (bold + colour, no underline) ---------- */
 b.def { color: var(--yellow-text); }
@@ -191,6 +199,8 @@ b-toc a span:last-child { font-variant-numeric: tabular-nums; color: var(--navy)
 .tbl tr:has(+ tr.toks) td { border-bottom: none; padding-bottom: 1pt; }
 .tbl tr.toks td { padding-top: 0; } .tbl tr.toks p.tiles { margin: 0; }
 .tbl.num td:not(:first-child), .tbl.num th:not(:first-child) { text-align: right; }
+/* rule=: a gold line under a row (SlideLayout.table: between a CNN's convolution layers and its classifier) */
+table tr.rule > :is(td, th) { border-bottom: 3pt solid var(--gold) !important; }
 
 /* figures */
 figure { margin: 0; }
@@ -752,6 +762,14 @@ b-out.run-new .run-bar .run-status { font-size: 7.5pt; }
 /* out="below" on a b-code puts its output under it on a slide too, across the full width (Eric, 2026-11-01) */
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"]:has(+ b-out:not(.run-new)) { grid-column: 1 / -1 !important; border-radius: 4px 4px 0 0; }
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"] + b-out:not(.run-new) { grid-column: 1 / -1 !important; margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; }
+/* a title slide between parts (class divider): its picture at the top, the cover's text at the bottom, as the cover's
+   (SlideLayout.coverLayout); a section's kicker reads "Section 2" (span.kick-sec, data-rt) for the file's words */
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider { display: flex; flex-direction: column; justify-content: flex-start; padding: 46pt 24pt 40pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider > .cover-text { flex: none; margin-top: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider > b-fig { align-self: center; min-height: 0; flex: 0 1 auto; }
+.kick-sec { display: none; }
+.book:is([data-view="slides"], [data-view="workbook"]) .divider .kicker:has(> .kick-sec) { font-size: 0; letter-spacing: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .divider .kicker > .kick-sec { display: inline; font-size: 13pt; letter-spacing: 2pt; }
 /* cw="N" on a b-code sets how much of the slide's width (N%, 20-80 in steps of 5) the code takes beside its output.
    A slide with one switches to a 20-track grid: every block still spans it all, each code/output pair splits it (no cw = 65%). */
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; }
@@ -978,7 +996,7 @@ svg.al-clone { z-index: 1; }
   </svg>
   
   <div class="cover-text" data-b="xekwc">
-    <div class="kicker">Unit 02 · Chapter 4</div>
+    <div class="kicker">Unit 02 · Chapter 4<span class="kick-lec" data-rt="">Unit 02 · Lecture 4</span></div>
     <h1>Convolutional Neural Networks</h1>
     <div class="rule"></div>
     <div class="byline">CSE 30124 · Introduction to Artificial Intelligence<br>William Theisen · University of Notre Dame</div>
@@ -1107,7 +1125,7 @@ svg.al-clone { z-index: 1; }
 
 
 
-<section class="page" id="images" data-view="reading" data-topic="images" data-part="Images" style="">
+<section class="page" id="images" data-view="reading" data-topic="images" data-part="Images" style=""><div class="sec-label" data-rt="">Section 1: Images</div>
   <h2 data-b="gc6fu">Images as Inputs</h2>
   <p data-b="kmiye">In the last two chapters our networks took a handful of numbers from each game's box score and told us whether Notre Dame won, and backpropagation found their weights. Nothing about a network says its inputs have to come from football. A photo is a grid of numbers too, three of them at every pixel for how much red, green and blue there is.</p>
   <b-fig src="fig/cifar-grid.svg" alt="Ten CIFAR-10 photos of each class, one class per row: airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck" style="width: 72%; --ar: 1.270;" data-b="wrmui"><svg xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 384 302.4" xmlns="http://www.w3.org/2000/svg" version="1.1">
@@ -3073,7 +3091,7 @@ iVBORw0KGgoAAAANSUhEUgAAAEoAAABKCAYAAAAc0MJxAAAOj0lEQVR4Xu1cy47cxhVtNotsNvs9o3lZ
 </b-fig>
   <p data-b="jhxig">Pictured above is <b class="name">CIFAR-10</b>, <span class="num">60,000</span> tiny color photos, <span class="num">32</span> × <span class="num">32</span> pixels each, of <span class="num">10</span> kinds of thing from airplanes to trucks. We train on <span class="num">50,000</span> of them and keep the other <span class="num">10,000</span> aside as unseen photos.</p>
   <p data-b="c86dj">The simplest way to give a photo to a feed-forward network is to <b class="def">flatten</b> it, reading the pixels off row by row (all three colors of each) into one long list of <b-m tex="32 × 32 × 3 = 3,072">32 × 32 × 3 = 3,072</b-m> inputs.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Images</span><span>02</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 1: Images</span><span>02</span></div></section>
 
 <section class="page" id="ffn-photos" data-view="reading" data-topic="images why-cnn">
   <h2 data-b="ak535">Feed-Forward Networks on Photos</h2>
@@ -3083,7 +3101,7 @@ iVBORw0KGgoAAAANSUhEUgAAAEoAAABKCAYAAAAc0MJxAAAOj0lEQVR4Xu1cy47cxhVtNotsNvs9o3lZ
 <span class="nu nn">1707274</span></pre></b-out>
   <p data-b="xgm5s">That's <span class="num">1,707,274</span> weights, <span class="num">1,573,376</span> of them in the first layer alone, where every one of the <span class="num">3,072</span> inputs connects to every one of the <span class="num">512</span> neurons. Trained for <span class="num">10</span> epochs, it gets <b class="take">49.5% of the unseen photos right</b>. Guessing would get <span class="num">10%</span>, so it has learned something.</p>
   <p data-b="n9v0o">Unfortunately, the same kind of network gets <span class="num">97.3%</span> of sklearn's <span class="num">8</span> × <span class="num">8</span> handwritten digits right. Small, centered, grey digits are easy, photos of cats and dogs taken from every angle <b class="warn">are not</b>.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Images</span><span>03</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 1: Images</span><span>03</span></div></section>
 
 <section class="page" id="spatial" data-view="reading" data-topic="images why-cnn" style="--gap: 22pt;">
   <h2 data-b="wowgm">Spatial Structure</h2>
@@ -3204,16 +3222,16 @@ L 304.018605 16.8
 </svg>
 </b-fig>
   <p data-b="n7dz3">Pictured on the right is our airplane after the shuffle, unreadable to us. The feed-forward network gets <span class="num">48.8%</span> of the shuffled photos right, about what it got before (<span class="num">49.5%</span>). To a fully connected network <b class="take">a photo is just 3,072 unrelated numbers</b>, so scrambling them costs it nothing.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Images</span><span>04</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 1: Images</span><span>04</span></div></section>
 
 <section class="page" id="spatial-cost" data-view="reading" data-topic="images why-cnn" style="--gap: 22pt;">
   <h2 data-b="hijis">Spatial Structure, Continued</h2>
   <p data-b="o790e">Unfortunately, that's also why it struggles. An edge is an edge wherever it is in a photo, but weights learned for an edge in one corner say nothing about the same edge anywhere else, so <b class="warn">every pattern has to be learned again at every place it could appear</b>.</p>
   <p data-b="ldvuv">It's also expensive. Our first layer already has <span class="num">1,573,376</span> weights for a <span class="num">32</span> × <span class="num">32</span> photo. A <span class="num">12</span>-megapixel photo off your phone has <span class="num">36,578,304</span> inputs, and the same <span class="num">512</span> neurons would need about <span class="num">18.7</span> billion weights, for one layer.</p>
   <p data-b="v6ie8">What we'd like instead is a model that looks at <b class="take">a small neighborhood of pixels at a time</b>, and uses the same weights wherever that neighborhood happens to be.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Images</span><span>05</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 1: Images</span><span>05</span></div></section>
 
-<section class="page" id="filters" data-view="reading" data-topic="filters" data-part="Convolution" style="--gap: 12.1pt;">
+<section class="page" id="filters" data-view="reading" data-topic="filters" data-part="Convolution" style="--gap: 12.1pt;"><div class="sec-label" data-rt="">Section 2: Convolution</div>
   <h2 data-b="ep0iz">Filters</h2>
   <p data-b="qkvle">So take a <span class="num">3</span> × <span class="num">3</span> grid of weights, lay it over a <span class="num">3</span> × <span class="num">3</span> patch of the photo, multiply each pixel by the weight on top of it, and add up the nine products. To keep the numbers simple we'll use the airplane in grey for now (the average of its three colors, from <span class="num">0</span> for black to <span class="num">255</span> for white).</p>
   <svg class="draw" viewBox="0 0 384 120" role="img" aria-label="The airplane in grey with one 3 by 3 patch outlined in gold where sky meets the wing, that patch (222 255 251, 64 127 175, 3 0 13) times the grid 1 1 1, 0 0 0, −1 −1 −1, equals 712" style="width: 382.5pt" data-b="lj08f">
@@ -4336,7 +4354,7 @@ L 304.018605 16.8
   </svg>
   <p data-b="g9j3n">This grid has <span class="num">1</span>s along the top, <span class="num">0</span>s through the middle and <span class="num">−1</span>s along the bottom, so it adds up the top row of the patch and takes away the bottom row. The patch above sits where bright sky meets the plane's dark wing, so it gets a big positive number (<b-m tex="222 + 255 + 251 − 3 − 0 − 13 = 712">222 + 255 + 251 − 3 − 0 − 13 = 712</b-m>). A patch of plain sky would get about <span class="num">0</span>, and one with the dark part on top would come out negative.</p>
   <p data-b="ugbt4">A small matrix of weights encoding some pattern we're looking for in an image is called a <b class="def">filter</b> or a kernel (the words are interchangeable). This one is a horizontal edge filter, it looks for places where the photo gets darker as we move down.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Convolution</span><span>06</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 2: Convolution</span><span>06</span></div></section>
 
 <section class="page" id="convolution" data-view="reading" data-topic="convolution" style="--gap: 22pt;">
   <h2 data-b="p3772">Convolution</h2>
@@ -4345,7 +4363,7 @@ L 304.018605 16.8
   <b-out data-b="ie0ds"><div class="label">Output</div><pre>torch.Size([<span class="nu nn">30</span>, <span class="nu nn">30</span>])
 <span class="ow">tensor</span>([<span class="nu nn">369</span>, <span class="nu nn">528</span>, <span class="nu nn">658</span>, <span class="nu nn">712</span>, <span class="nu nn">685</span>, <span class="nu nn">558</span>])</pre></b-out>
   <p data-b="k5jrw">The <span class="num">712</span> from the last page is in row <span class="num">11</span>, in a run of big numbers along the top of the wing.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Convolution</span><span>07</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 2: Convolution</span><span>07</span></div></section>
 
 <section class="page" id="cross-correlation" data-view="reading" data-topic="convolution" style="--gap: 22pt;">
   <h2 data-b="q863e">Cross-Correlation</h2>
@@ -4355,7 +4373,7 @@ L 304.018605 16.8
   <div class="eq-ml" data-rt="" style="zoom: 0.699;"><div class="eqml" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">cross-correlation: what CNNs actually compute</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-1"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#DCB439;">𝐒</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi mathvariant="normal">i</mi><mo separator="true">,</mo><mi mathvariant="normal">j</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mrow class="sym sym-1155CC sa-11-12"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐈</mi></mrow></mrow><mo>⋆</mo><mrow class="sym sym-674EA7 sa-19-20"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝐊</mi></mrow></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi mathvariant="normal">i</mi><mo separator="true">,</mo><mi mathvariant="normal">j</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msub><mo movablelimits="false">∑</mo><mi mathvariant="normal">m</mi></msub><msub><mo movablelimits="false">∑</mo><mi mathvariant="normal">n</mi></msub><mrow class="sym sym-1155CC sa-47-48"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝐈</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi mathvariant="normal">i</mi><mo>+</mo><mi mathvariant="normal">m</mi><mo separator="true">,</mo><mspace width="0.1667em"></mspace><mi mathvariant="normal">j</mi><mo>+</mo><mi mathvariant="normal">n</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="0.1667em"></mspace><mrow class="sym sym-674EA7 sa-67-68"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#674EA7;">𝐊</mi></mrow></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi mathvariant="normal">m</mi><mo separator="true">,</mo><mi mathvariant="normal">n</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></div></div></div></b-eq>
   <p data-b="n104v">CNNs are named after a mathematical operation called a convolution, in which two functions are combined to create a third. A true convolution flips the kernel before sliding it (<b-m tex="I(i − m, j − n)"><span class="c blue sym" data-at="0,1" data-k="I">I</span>(i − m, j − n)</b-m> instead of <b-m tex="I(i + m, j + n)"><span class="c blue sym" data-at="0,1" data-k="I">I</span>(i + m, j + n)</b-m>), and what we've done, without the flip, is called <b class="def">cross-correlation</b>. In practice nearly every library computes cross-correlation and calls it convolution. Since the kernel's weights are learned, a network that needed a flipped kernel would simply learn it flipped.</p>
   
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Convolution</span><span>08</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 2: Convolution</span><span>08</span></div></section>
 
 <section class="page" id="feature-maps" data-view="reading" data-topic="filters convolution" style="--gap: 22pt;">
   <h2 data-b="l9n0f">Feature Maps</h2>
@@ -4518,7 +4536,7 @@ L 376.32 20.111111
 </b-fig>
   <p data-b="cifga">The grid a filter makes is called a <b class="def">feature map</b>, one number for every position, saying how strongly the patch there matches the filter's pattern. Pictured above, the horizontal edge filter lights up (gold) along the top of the plane, where sky sits above the dark wing, and goes negative (purple) along its underside, where the dark is above the light. Its most negative value, <span class="num">−712</span>, is two rows below its largest.</p>
   <p data-b="rpe4k">Turning the filter on its side gives a vertical edge filter, with <span class="num">1</span>s down the left and <span class="num">−1</span>s down the right. Its map has little to say about the plane, whose edges are mostly flat, but picks out the columns of the building underneath. <b class="take">Different filters find different patterns in the same image</b>, so a layer of a CNN usually applies several filters and keeps every map.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Convolution</span><span>09</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 2: Convolution</span><span>09</span></div></section>
 
 <section class="page" id="output-size" data-view="reading" data-topic="output-size padding" style="--gap: 15.6pt;">
   <h2 data-b="zsfc0">Output Size and Padding</h2>
@@ -4639,7 +4657,7 @@ L 376.32 20.111111
   </svg>
   <p data-b="ef97x">Pictured above is a smaller case, a <span class="num">4</span> × <span class="num">4</span> image holding the numbers <span class="num">1</span> to <span class="num">16</span>. The kernel fits in only four places, so the output is <span class="num">2</span> × <span class="num">2</span>. Each output also gets a <b class="def">bias</b> of <span class="num">5</span> added, the same job the bias did in our neurons. The top left output is <b-m tex="5·6 − 2 − 5 − 7 − 10 + 5 = 11">5·6 − 2 − 5 − 7 − 10 + 5 = 11</b-m>.</p>
   <p data-b="g9xur">Shrinking is often a nuisance. Ten layers of <span class="num">3</span> × <span class="num">3</span> filters would take our photo down to <span class="num">12</span> × <span class="num">12</span>, and pixels on the border get looked at fewer times than pixels in the middle. The usual fix is <b class="def">padding</b>, a ring of zeros around the image before the filter slides over it. With one ring our photo becomes <span class="num">34</span> × <span class="num">34</span>, the filter fits in <span class="num">32</span> places across, and the feature map comes out the same size as the photo.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Convolution</span><span>10</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 2: Convolution</span><span>10</span></div></section>
 
 <section class="page" id="stride" data-view="reading" data-topic="stride output-size" style="--gap: 12.3pt;">
   <h2 data-b="boccg">Stride</h2>
@@ -4738,14 +4756,14 @@ L 376.32 20.111111
     <eq-row label="size" note="rounded down">o = \left\lfloor \frac{n + 2p - k}{s} \right\rfloor + 1</eq-row>
   <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n">[4.1]</div><div class="eqml-e"><div class="eqml-note">rounded down</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mi mathvariant="normal">o</mi><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="true">⌊</mo><mfrac><mrow><mi mathvariant="normal">n</mi><mo>+</mo><mn>2</mn><mi mathvariant="normal">p</mi><mo>−</mo><mi mathvariant="normal">k</mi></mrow><mi mathvariant="normal">s</mi></mfrac><mo fence="true" form="postfix" stretchy="true">⌋</mo></mrow><mo>+</mo><mn>1</mn></mrow></math></div></div></div></b-eq>
   <p data-b="vky3q">For our photo with padding <span class="num">1</span> and stride <span class="num">1</span> that's <b-m tex="(32 + 2 − 3)/1 + 1 = 32">(32 + 2 − 3)/1 + 1 = 32</b-m>. With stride <span class="num">2</span>, <b-m tex="(32 + 2 − 3)/2 = 15.5">(32 + 2 − 3)/2 = 15.5</b-m>, which rounds down to <span class="num">15</span> (the filter can't make half a stop), so the output is <span class="num">16</span> × <span class="num">16</span>. A bigger stride is a cheap way to shrink a map, at the price of <b class="warn">skipping over positions where a pattern might have matched</b>.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Convolution</span><span>11</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 2: Convolution</span><span>11</span></div></section>
 
 <section class="page" id="channels" data-view="reading" data-topic="filters convolution" style="--gap: 22pt;">
   <h2 data-b="ugpig">Channels</h2>
   <p data-b="dyirk">So far our filter has only looked at the grey photo. A real photo has three numbers at every pixel, so it's really three <span class="num">32</span> × <span class="num">32</span> grids stacked up, one each for red, green and blue, called <b class="def">channels</b>.</p>
   <p data-b="waf8n">A filter for a color photo is <b-m tex="3 × 3 × 3">3 × 3 × 3</b-m>, a <span class="num">3</span> × <span class="num">3</span> grid of weights for each channel. At each stop it multiplies all <span class="num">27</span> pixel values by their weights and adds them up, plus a bias, so it still gives one number per position and one feature map. Because it sees all three colors at once, it can look for <b class="take">color patterns as well as light and dark ones</b>, like a red edge against a blue sky.</p>
   <p data-b="fkmz6">The same goes for later layers. A layer with <span class="num">32</span> filters makes <span class="num">32</span> feature maps, which together are a <b-m tex="32 × 32 × 32">32 × 32 × 32</b-m> stack with <span class="num">32</span> channels, and a filter in the next layer is <b-m tex="3 × 3 × 32">3 × 3 × 32</b-m>, looking at a patch of every map at once.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Convolution</span><span>12</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 2: Convolution</span><span>12</span></div></section>
 
 <section class="page" id="learned-filters" data-view="reading" data-topic="learned-filters" style="--gap: 11.7pt;">
   <h2 data-b="h0xrc">Learned Filters</h2>
@@ -4761,9 +4779,9 @@ L 376.32 20.111111
     </tbody>
   </table>
   <p data-b="caiwm">Sharing weights across positions like this is called <b class="def">weight sharing</b>, and here it means about <span class="num">112,000</span> times fewer weights. It also means a filter that has learned to find an edge will <b class="take">find it wherever it is</b>, because the same filter is tried everywhere.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Convolution</span><span>13</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 2: Convolution</span><span>13</span></div></section>
 
-<section class="page" id="pooling" data-view="reading" data-topic="pooling" data-part="Pooling" style="">
+<section class="page" id="pooling" data-view="reading" data-topic="pooling" data-part="Pooling" style=""><div class="sec-label" data-rt="">Section 3: Pooling</div>
   <h2 data-b="ey70y">Pooling</h2>
   <p data-b="s6dtm">Finding an edge wherever it is still leaves the feature map saying where it was. Move the photo one pixel right and its maps move one pixel right too, so the next layer sees its numbers in different places. <b class="def">Pooling</b>, or downsampling, summarizes small neighborhoods of a feature map so that a filter can match even if what we're looking for isn't perfectly aligned. The most common version keeps the largest number in each <span class="num">2</span> × <span class="num">2</span> window, halving the map both ways.</p>
   <b-fig src="fig/cifar-pool.svg" alt="The airplane photo and the same photo moved one pixel right, one learned filter's feature map of each (tracing the plane's underside), and those maps after 2 by 2 max pooling: the map changed 26 percent, the pooled map 18 percent" style="width: 78%; --ar: 1.839;" data-b="zxe27"><svg xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 384 208.8" xmlns="http://www.w3.org/2000/svg" version="1.1">
@@ -5057,7 +5075,7 @@ L 362.279756 108.379019
 </svg>
 </b-fig>
   <p data-b="f4gjh">Pictured above is one of the filters from the CNN we'll train at the end of this chapter, on the photo and on the photo moved one pixel right. Its feature map changed by <span class="num">26%</span> (adding up how far every number moved), its pooled map by <span class="num">18%</span>. Over all <span class="num">32</span> of the first layer's filters it's <span class="num">37%</span> against <span class="num">25%</span>, so <b class="take">pooling softens a small shift but doesn't remove it</b>, since a feature that crosses into the next window still moves.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Pooling</span><span>14</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 3: Pooling</span><span>14</span></div></section>
 
 <section class="page" id="pool-types" data-view="reading" data-topic="pooling-types" style="--gap: 22pt;">
   <h2 data-b="gtb7j">Max and Average Pooling</h2>
@@ -5068,9 +5086,9 @@ L 362.279756 108.379019
   <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n">[4.2]</div><div class="eqml-e"><div class="eqml-note">max pooling</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow><mi mathvariant="normal">max</mi><mo>⁡</mo></mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>712</mn><mo separator="true">,</mo><mn>685</mn><mo separator="true">,</mo><mn>80</mn><mo separator="true">,</mo><mn>217</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mn>712</mn></mrow></math></div><div class="eqml-n">[4.3]</div><div class="eqml-e"><div class="eqml-note">average pooling</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mstyle displaystyle="false" scriptlevel="0"><mfrac><mn>1</mn><mn>4</mn></mfrac></mstyle><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>712</mn><mo>+</mo><mn>685</mn><mo>+</mo><mn>80</mn><mo>+</mo><mn>217</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mn>423.5</mn></mrow></math></div></div></div></b-eq>
   <p data-b="ci59t">The <span class="num">712</span> says "there's an edge in here", which is what we wanted to know. The <span class="num">423.5</span> says the same thing more quietly, watered down by the patches that didn't match as well. Networks that use max pooling tend to perform better than those using average pooling, so <b class="take">when people speak of pooling they usually mean max pooling</b>.</p>
   <p data-b="hoqe6">Either way, pooling has no weights, so there's nothing to learn. It also cuts every map to a quarter of its size, which makes every later layer about four times cheaper.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Pooling</span><span>15</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 3: Pooling</span><span>15</span></div></section>
 
-<section class="page" id="receptive" data-view="reading" data-topic="hierarchy" data-part="CNNs" style="--gap: 22pt;">
+<section class="page" id="receptive" data-view="reading" data-topic="hierarchy" data-part="CNNs" style="--gap: 22pt;"><div class="sec-label" data-rt="">Section 4: CNNs</div>
   <h2 data-b="fafaj">Receptive Fields</h2>
   <p data-b="g3y50">A single <span class="num">3</span> × <span class="num">3</span> filter only ever sees nine pixels, enough for an edge but not for a wing, let alone a plane. So we stack them, filters on the photo, then pooling, then a second set of filters on the pooled maps. Each cell of a pooled map summarizes a <span class="num">4</span> × <span class="num">4</span> patch of the photo, so a <span class="num">3</span> × <span class="num">3</span> filter on the pooled map sees an <span class="num">8</span> × <span class="num">8</span> patch.</p>
   <b-fig src="fig/receptive-photo.svg" alt="The airplane in grey with three nested boxes on the wing: gold 3 by 3 (one layer-1 filter), purple 4 by 4 (one cell after the pool) and navy 8 by 8 (one layer-2 filter)" data-b="ep7ws" style="--ar: 2.259;"><svg xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 384 170" xmlns="http://www.w3.org/2000/svg" version="1.1">
@@ -5180,7 +5198,7 @@ L 191.04 3.4
 </svg>
 </b-fig>
   <p data-b="sh5se">The patch of the image that one output can see is called its <b class="def">receptive field</b>, and it grows with every layer. Another round of filters and pooling would take it to <span class="num">18</span> × <span class="num">18</span>, more than half the photo.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · CNNs</span><span>16</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 4: CNNs</span><span>16</span></div></section>
 
 <section class="page" id="hierarchy" data-view="reading" data-topic="hierarchy" style="--gap: 22pt;">
   <h2 data-b="kaump">Hierarchical Filters</h2>
@@ -8967,13 +8985,13 @@ L 368.2908 183.9528
 </svg>
 </b-fig>
   <p data-b="h0gdx">Layer <span class="num">1</span>'s units, seeing <span class="num">3</span> × <span class="num">3</span> patches, respond to edges at different angles and to single colors. Layer <span class="num">2</span>'s, seeing <span class="num">8</span> × <span class="num">8</span> patches, respond to <b class="take">corners, diagonal strokes, stripes and patches of red</b>. Nobody designed either set.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · CNNs</span><span>17</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 4: CNNs</span><span>17</span></div></section>
 
 <section class="page" id="brain-hierarchy" data-view="reading" data-topic="hierarchy biology" style="--gap: 22pt;">
   <h2 data-b="q1tjv">Hierarchies in the Brain</h2>
   <p data-b="eq2og">The idea of a hierarchy comes from biology. In <span class="num">1959</span> Lettvin, Maturana, McCulloch and Pitts reported cells in a frog's eye that respond to small dark moving spots (bug detectors, more or less), and the same year Hubel and Wiesel found cells in a cat's visual cortex that respond to an edge at one angle in one small part of the visual field. Something like the top of the hierarchy turned up in <span class="num">2005</span>, when Quiroga and colleagues recorded single neurons in epilepsy patients and found one that responded to photos of Jennifer Aniston and very little else.</p>
   <p data-b="kfo3o">Hubel and Wiesel's cells are the bottom of the hierarchy, each one looking at a small patch, and Quiroga's neuron is somewhere near the top, responding to one person across many different photos of her. A CNN is built the same way, <b class="take">small patches first, bigger and more specific things later</b>.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · CNNs</span><span>18</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 4: CNNs</span><span>18</span></div></section>
 
 <section class="page" id="neocognitron" data-view="reading" data-topic="hierarchy biology" style="">
   <h2 data-b="zisd5">The Neocognitron</h2>
@@ -9255,7 +9273,7 @@ L 376.32 13.579775
     <text x="192.0" y="142.0" font-size="7.0" fill="#666666" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">S for simple, C for complex, after Hubel and Wiesel</text>
   </svg>
   <p data-b="yedjf">It learned its filters without labels. LeCun and colleagues trained the design with backpropagation in <span class="num">1989</span>, to read zip codes, which is <b class="take">more or less the CNN of this chapter</b>.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · CNNs</span><span>19</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 4: CNNs</span><span>19</span></div></section>
 
 <section class="page" id="architecture" data-view="reading" data-topic="architecture">
   <h2 data-b="dky2r">CNN Architecture</h2>
@@ -9278,7 +9296,7 @@ L 376.32 13.579775
     </tbody>
   </table>
   <p data-b="jute3">Notice that the second layer's filters are <b-m tex="3 × 3 × 32">3 × 3 × 32</b-m>, a <span class="num">3</span> × <span class="num">3</span> patch of all <span class="num">32</span> maps at once, so each has <span class="num">288</span> weights and a bias.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · CNNs</span><span>20</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 4: CNNs</span><span>20</span></div></section>
 
 <section class="page" id="pytorch" data-view="reading" data-topic="architecture" style="--gap: 22pt;">
   <h2 data-b="pmr0d">CNNs in PyTorch</h2>
@@ -9287,7 +9305,7 @@ L 376.32 13.579775
   <b-out data-b="siify"><div class="label">Output</div><pre>torch.Size([<span class="nu nn">5</span>, <span class="nu nn">10</span>])
 <span class="nu nn">2250954</span></pre></b-out>
   <p data-b="erp1v">That's more weights than our feed-forward network (<span class="num">1,707,274</span>), so the CNN isn't small. <span class="num">2,231,562</span> of its weights (<span class="num">99%</span>) are in the fully connected layers at the end, and its two convolutional layers have only <span class="num">19,392</span> between them. The filters are cheap, it's <b class="warn">the flattened maps that are expensive</b>.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · CNNs</span><span>21</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 4: CNNs</span><span>21</span></div></section>
 
 <section class="page" id="im2col" data-view="reading" data-topic="efficiency">
   <h2 data-b="k4z67">Convolution as Matrix Multiplication</h2>
@@ -9297,16 +9315,16 @@ L 376.32 13.579775
 <span class="ow">tensor</span>([<span class="nu nn">-144</span>, <span class="nu nn">-150</span>, <span class="nu nn">-163</span>, <span class="nu nn">-150</span>, <span class="nu nn">-148</span>, <span class="nu nn">-180</span>])</pre></b-out>
   <p data-b="zpama">The <span class="num">900</span> × <span class="num">9</span> patch matrix times the <span class="num">9</span> × <span class="num">2</span> filter matrix gives both maps, the first matching our loops. This is called <b class="def">im2col</b> ("image to columns"), and PyTorch's <span class="mono">F.unfold</span> does the cutting out. With it the same CNN trained in about <span class="num">5</span> minutes, since PyTorch (and even more so a GPU) does one big matrix multiplication very fast.</p>
   
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · CNNs</span><span>22</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 4: CNNs</span><span>22</span></div></section>
 
 <section class="page" id="gemm" data-view="reading" data-topic="efficiency">
   <h2 data-b="cw6ur">GEMM</h2>
   <p data-b="zvfli">Matrix multiplication is one of the most common operations in scientific computing, so it has its own name, <b class="name">GEMM</b> (GEneral Matrix Multiply), after the routine in the BLAS libraries that nearly every numerical program calls. People have spent decades tuning it for every processor. A multiplication <b class="take">uses each number many times</b>, so a good library keeps numbers in the processor's fastest memory while it reuses them, and does many multiply-adds at once.</p>
   <p data-b="z8t7s">Our loops get none of that. Running all 32 filters of our CNN's first layer over the airplane photo took about <span class="num">0.35</span> seconds with the loops in Python, and about <span class="num">0.06</span> milliseconds as one GEMM, roughly <span class="num">6,000</span> times faster (on the computer this chapter was written on). GPUs widen the gap further (recent NVIDIA cards have <b class="name">tensor cores</b> that do almost nothing but small matrix multiplications).</p>
   <p data-b="i6h6u">A linear layer is already a GEMM, and im2col turns a convolution into one too, so <b class="take">nearly all the work of training a CNN ends up as GEMMs</b>. Unfortunately im2col pays for it in memory. Every pixel lands in up to <span class="num">9</span> rows of the patch matrix, so for the airplane's three colors it holds <span class="num">24,300</span> numbers where the photo had <span class="num">3,072</span>. Libraries like NVIDIA's cuDNN get around this with an "implicit GEMM", which cuts out each patch only when the multiplication needs it.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · CNNs</span><span>23</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 4: CNNs</span><span>23</span></div></section>
 
-<section class="page" id="training" data-view="reading" data-topic="training learned-filters" data-part="Training" style="">
+<section class="page" id="training" data-view="reading" data-topic="training learned-filters" data-part="Training" style=""><div class="sec-label" data-rt="">Section 5: Training</div>
   <h2 data-b="pty8d">Training a CNN</h2>
   <p data-b="wrzx2">Training a CNN works like training any other network, softmax, cross-entropy and backpropagation. The one new piece is a filter's gradient. Each filter weight <b-m tex="K(m, n)"><span class="c purple sym" data-at="0,1" data-k="K">K</span>(m, n)</b-m> was used at every position, so its gradient adds up what it contributed at all of them:</p>
   <b-eq data-b="i30f3" class=""><a id="eq-∂K" data-rt=""></a>
@@ -9694,7 +9712,7 @@ L 268.38125 146.016406
 </svg>
 </b-fig>
   <p data-b="a8lex">The CNN gets <b class="take">71.1% of the unseen photos right</b>, against <span class="num">49.5%</span> for the feed-forward network, and after one epoch it's already past anything the feed-forward network reaches. Unfortunately it also gets <span class="num">97.8%</span> of its training photos right, and its unseen accuracy peaked at <span class="num">71.9%</span> in epoch <span class="num">7</span>, so it's <b class="warn">starting to memorize</b>.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Training</span><span>24</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 5: Training</span><span>24</span></div></section>
 
 <section class="page" id="layout" data-view="reading" data-topic="training why-cnn" style="--gap: 16pt;">
   <h2 data-b="jr6vb">The Layout Matters</h2>
@@ -9711,7 +9729,7 @@ L 268.38125 146.016406
   </table>
   <p data-b="zyfii">With its pixels shuffled the CNN does about as well as the feed-forward network. <b class="take">The CNN's whole advantage is where each pixel is</b>. Its filters look at neighboring pixels, and once the neighbors are scattered there's nothing for them to find.</p>
   <p data-b="ry3jk">Unfortunately the layout cuts both ways. Move every unseen photo one pixel right (with a black stripe down the left) and the CNN drops to <span class="num">54.1%</span>. The pools only forgive a shift that stays inside a window, the fully connected layers at the end still care where things are, and the network <b class="warn">has never seen a moved photo</b>. The usual fix is to show it some. Training on extra copies of each photo, moved, flipped or rotated a little, is called <b class="def">data augmentation</b>, and almost every CNN trained on real photos uses it.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Training</span><span>25</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 5: Training</span><span>25</span></div></section>
 
 <section class="page" id="what-learned" data-view="reading" data-topic="training learned-filters" style="--gap: 22pt;">
   <h2 data-b="vw2vh">What Our CNN Learned</h2>
@@ -11313,21 +11331,25 @@ L 377.088 136.58
 </svg>
 </b-fig>
   <p data-b="evo99">Pictured above are our CNN's <span class="num">32</span> first-layer filters (each <b-m tex="3 × 3 × 3">3 × 3 × 3</b-m>, drawn with its three colors added up) and what seven of them make of the airplane. Nobody told them to look for edges, but most of them <b class="take">find an edge at some angle</b>, along the top or underside of the plane or the building's columns.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Training</span><span>26</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 5: Training</span><span>26</span></div></section>
 
 <section class="page" id="cnns-and-the-visual-cortex" data-view="reading" data-topic="learned-filters biology" style="--gap: 22pt;">
   <h2 data-b="ik5q0">CNNs and the Visual Cortex</h2>
   <p data-b="pl4sf">Our filters are only <span class="num">3</span> × <span class="num">3</span>, too small to look like much. Bigger networks on real photos are more interesting. AlexNet, trained on <span class="num">1.2</span> million photos in <span class="num">2012</span>, learned <span class="num">96</span> first-layer filters, and they came out looking a lot like V1's simple cells: <b class="take">edges at every angle and thickness</b>, plus a few blobs of color. Nobody told the network that's what eyes do.</p>
   <p data-b="a1heb">The resemblance carries on up the hierarchy. Yamins et al. (<span class="num">2014</span>) trained CNNs to recognize objects and compared them with recordings from monkeys looking at the same photos. The networks' middle layers predicted neurons in V4, their top layers predicted neurons in IT, and the networks that were better at the task matched the brain better.</p>
   <p data-b="e3fm0">So the CNN went full circle. It was built to copy the visual cortex, then trained only to recognize things, and <b class="take">ended up working a lot like the thing it copied</b>.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Training</span><span>27</span></div></section>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 5: Training</span><span>27</span></div></section>
 
-<section class="page" id="vision" data-view="reading" data-topic="computer-vision why-cnn" data-part="Computer vision" style="--gap: 22pt;">
+<section class="page" id="vision" data-view="reading" data-topic="computer-vision why-cnn" data-part="Computer vision" style="--gap: 22pt;"><div class="sec-label" data-rt="">Section 6: Computer vision</div>
   <h2 data-b="b1iw6">Computer Vision</h2>
   <p data-b="tvcf1">Prior to <span class="num">2020</span> and the paper "An Image is Worth 16x16 Words" (which cut images into <span class="num">16</span> × <span class="num">16</span> patches and fed them to a transformer), basically all of <b class="name">computer vision</b> was done with CNNs. They're still widely used, and they do much more than classify, from finding and outlining objects in a photo to estimating depth and sharpening blurry images.</p>
   <p data-b="faj41">Unfortunately, a CNN expects its input to be a grid of a fixed size. A sentence isn't one. Its words come one after another, there can be any number of them, and what each one means depends on the words that came before it.</p>
-<div class="foot" data-rt=""><span>Convolutional Neural Networks · Computer vision</span><span>28</span></div></section>
-<div class="card-defs" aria-hidden="true"><div class="card-def" data-card="nn-linear"><h2 data-b="om4u1">nn.Linear</h2>
+<div class="foot" data-rt=""><span>Convolutional Neural Networks · Section 6: Computer vision</span><span>28</span></div></section>
+<div class="card-defs" aria-hidden="true"><div class="card-def" data-card="average-pooling"><h2 data-b="wnrty">Average pooling</h2>
+  <p data-b="zlmmg"><b class="def">Average pooling</b>: a pooling layer that slides a window over each feature map and keeps the average of the values under it. With a <span class="num">2</span>×<span class="num">2</span> window and a stride of <span class="num">2</span>, the map shrinks to a quarter of its size.</p>
+  <p data-b="lwe80">Every value in the window counts a little, so the result is a smoothed, smaller copy of the feature map.</p></div><div class="card-def" data-card="max-pooling"><h2 data-b="swqf6">Max pooling</h2>
+  <p data-b="g6sme"><b class="def">Max pooling</b>: a pooling layer that slides a window over each feature map and keeps only the largest value under it. With a <span class="num">2</span>×<span class="num">2</span> window and a stride of <span class="num">2</span>, the map shrinks to a quarter of its size.</p>
+  <p data-b="t2cd3">It keeps a filter's strongest response in each region, so a feature still shows up if it moves over by a pixel or two.</p></div><div class="card-def" data-card="nn-linear"><h2 data-b="om4u1">nn.Linear</h2>
   <p data-b="ufrn0">A <b class="def">linear layer</b>: every input times a weight, plus a bias. <span class="mono">nn.Linear(4, 2)</span> takes in <span class="num">4</span> numbers and gives back <span class="num">2</span>, with its weights already set to small random numbers.</p>
   <b-eq data-b="qerex" class="">
     <eq-row note="Ω and b are learned">\yhat = x\,\Omega^{T} + b</eq-row>
@@ -11376,6 +11398,8 @@ torch.float32</pre></b-out>
         [<span class="nu nn">0.</span>, <span class="nu nn">0.</span>, <span class="nu nn">0.</span>]])
 <span class="ow">tensor</span>([<span class="nu nn">5.</span>, <span class="nu nn">7.</span>, <span class="nu nn">9.</span>])</pre></b-out>
   <p data-b="7pilk"><span class="mono">torch.ones</span> and <span class="mono">torch.full(shape, value)</span> work the same way, and <span class="mono">torch.zeros_like(x)</span> copies <span class="mono">x</span>'s shape.</p></div></div>
+
+
 
 
 
@@ -11575,7 +11599,7 @@ torch.float32</pre></b-out>
     if (card && card === hoverCard && !(e.relatedTarget && card.contains(e.relatedTarget))) close();
     hoverCard = null;
   });
-})({}, null, {}, {"imports":{"torch":"torch","nn":"torch.nn","np":"numpy","F":"torch.nn.functional","load_digits":"sklearn.datasets.load_digits","train_test_split":"sklearn.model_selection.train_test_split","optim":"torch.optim"},"cards":[{"id":"nn-linear","title":"nn.Linear","terms":[],"calls":["torch.nn.Linear"]},{"id":"relu","title":"ReLU","terms":[],"calls":["torch.nn.ReLU","torch.relu","torch.nn.functional.relu"]},{"id":"softmax","title":"Softmax","terms":[],"calls":["torch.softmax","torch.nn.functional.softmax"]},{"id":"torch-manual-seed","title":"torch.manual_seed","terms":[],"calls":["torch.manual_seed"]},{"id":"torch-randn","title":"torch.randn","terms":[],"calls":["torch.randn"]},{"id":"torch-tensor","title":"torch.tensor","terms":[],"calls":["torch.tensor"]},{"id":"torch-zeros","title":"torch.zeros","terms":[],"calls":["torch.zeros"]}]});
+})({}, null, {}, {"imports":{"torch":"torch","nn":"torch.nn","np":"numpy","F":"torch.nn.functional","load_digits":"sklearn.datasets.load_digits","train_test_split":"sklearn.model_selection.train_test_split","optim":"torch.optim"},"cards":[{"id":"average-pooling","title":"Average pooling","terms":["average pooling"],"calls":[]},{"id":"max-pooling","title":"Max pooling","terms":["max pooling"],"calls":[]},{"id":"nn-linear","title":"nn.Linear","terms":[],"calls":["torch.nn.Linear"]},{"id":"relu","title":"ReLU","terms":[],"calls":["torch.nn.ReLU","torch.relu","torch.nn.functional.relu"]},{"id":"softmax","title":"Softmax","terms":[],"calls":["torch.softmax","torch.nn.functional.softmax"]},{"id":"torch-manual-seed","title":"torch.manual_seed","terms":[],"calls":["torch.manual_seed"]},{"id":"torch-randn","title":"torch.randn","terms":[],"calls":["torch.randn"]},{"id":"torch-tensor","title":"torch.tensor","terms":[],"calls":["torch.tensor"]},{"id":"torch-zeros","title":"torch.zeros","terms":[],"calls":["torch.zeros"]}]});
 // "Try it: drag the points" — a linear soft-margin SVM (SMO) re-solved while you drag.
 // Same data, colours and marks as the street figure: +1 blue circles, -1 gold triangles,
 // boundary and street purple, support vectors (alpha > 0) ringed red.

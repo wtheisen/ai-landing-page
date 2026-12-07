@@ -55,11 +55,19 @@ h3 { font-size: 18pt; line-height: 1.15; color: var(--navy); margin-bottom: -6pt
 .cover { padding: 36pt 24pt 40pt; justify-content: space-between; }
 .cover > b-fig { width: 100%; margin-top: 10pt; }
 .cover-text { display: flex; flex-direction: column; gap: 10pt; }
-.cover .kicker { font-size: 13pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; color: var(--navy); }
-.cover h1 { font-size: 42pt; line-height: 1.02; color: var(--navy); margin: 0; }
-.cover .rule { width: 72pt; height: 5pt; background: var(--gold); border-radius: 1pt; }
-.cover .byline { font-size: 11pt; line-height: 1.45; color: var(--ink-muted); }
-.cover .foot { display: none; }
+:is(.cover, .divider) .kicker { font-size: 13pt; font-weight: 700; letter-spacing: 2pt; text-transform: uppercase; color: var(--navy); }
+/* a Reading page that starts a section: its number and name in the margin above its title (no room taken) (book.js sections, SlideLayout) */
+.sec-label { display: none; }
+.book[data-view="reading"] .page > .sec-label { display: block; position: absolute; top: 5pt; left: 24pt; right: 24pt; font-size: 9pt; line-height: 1.22; font-weight: 700; color: var(--gold); }
+/* the slides' kicker: "Lecture" for "Chapter" (book.js lectureKickers), its own text hidden */
+.kick-lec { display: none; }
+.book[data-view="slides"] .cover .kicker:has(> .kick-lec) { font-size: 0; letter-spacing: 0; }
+.book[data-view="slides"] .cover .kicker > .kick-lec { display: inline; font-size: 13pt; letter-spacing: 2pt; }
+.book[data-view="slides"] .cover.text .kicker > .kick-lec { font-size: 12pt; letter-spacing: 0; }
+:is(.cover, .divider) h1 { font-size: 42pt; line-height: 1.02; color: var(--navy); margin: 0; }
+:is(.cover, .divider) .rule { width: 72pt; height: 5pt; background: var(--gold); border-radius: 1pt; }
+:is(.cover, .divider) .byline { font-size: 11pt; line-height: 1.45; color: var(--ink-muted); }
+:is(.cover, .divider) .foot { display: none; }
 
 /* ---------- emphasis roles (bold + colour, no underline) ---------- */
 b.def { color: var(--yellow-text); }
@@ -191,6 +199,8 @@ b-toc a span:last-child { font-variant-numeric: tabular-nums; color: var(--navy)
 .tbl tr:has(+ tr.toks) td { border-bottom: none; padding-bottom: 1pt; }
 .tbl tr.toks td { padding-top: 0; } .tbl tr.toks p.tiles { margin: 0; }
 .tbl.num td:not(:first-child), .tbl.num th:not(:first-child) { text-align: right; }
+/* rule=: a gold line under a row (SlideLayout.table: between a CNN's convolution layers and its classifier) */
+table tr.rule > :is(td, th) { border-bottom: 3pt solid var(--gold) !important; }
 
 /* figures */
 figure { margin: 0; }
@@ -288,7 +298,7 @@ b-out pre { margin: 0; padding: 4pt 7pt; font-family: var(--font-mono); font-siz
 .print-only { display: none; }
 .web-only { }
 
-/* ---------- print: one 6x9 sheet per page ---------- */
+/* ---------- print: one 6x9 sheet per page (the Reading's; the Workbook's sheets are letter, as the export sets) ---------- */
 @page { size: 6in 9in; margin: 0; }
 @media print {
   body { background: #fff; }
@@ -323,6 +333,7 @@ b-out .label { display: flex; flex-wrap: wrap; align-items: center; column-gap: 
 .run-bar .run-status { color: var(--ink-muted); font-size: 7.5pt; }
 .run-bar .colab-tag { font: 700 7.5pt var(--font-mono); color: #B06000; border: 1px dashed #E37400; border-radius: 3px; padding: 0 4pt; }   /* Colab-only code (2026-11-15) */
 .run-bar button[data-a="colab"] { color: #B06000; border-color: #E37400; }
+.run-bar button[data-a="molab"] { color: #1C6E5A; border-color: #2A9D7F; }   /* the marimo copy in molab (2026-12-04) */
 .run-editor { display: block; width: 100%; box-sizing: border-box; font-family: var(--font-mono); font-size: 9.4pt; line-height: 1.4; padding: 5pt 7pt; border: 1px solid var(--blue-text); border-radius: 4px; resize: vertical; tab-size: 4; }
 .view b-out pre { max-height: 14em; overflow: auto; }
 b-out pre.run-err { color: var(--red-text); }
@@ -338,7 +349,7 @@ b-answers { display: flex; }
 
 /* ---------- drawings: an <svg class="draw"> block in the text flow, or one page-sized overlay per page ---------- */
 svg.draw { display: block; width: 100%; height: auto; align-self: center; overflow: visible; }
-/* a drawing given a size (in pt) never runs wider than its column: a drawing sized on a slide fits the 6 × 9 Workbook (2026-10-29) */
+/* a drawing given a size (in pt) never runs wider than its column: a drawing sized on a slide fits the Reading's 6 × 9 page (2026-10-29) */
 svg.draw:not(.overlay):not([style*="absolute"]) { max-width: 100%; }
 svg.draw[data-align="left"]:not(.overlay) { align-self: flex-start; margin-left: 0 !important; margin-right: auto !important; }   /* Eric 2026-11-01: drawings align like figures */
 svg.draw[data-align="right"]:not(.overlay) { align-self: flex-end; margin-left: auto !important; margin-right: 0 !important; }
@@ -751,6 +762,14 @@ b-out.run-new .run-bar .run-status { font-size: 7.5pt; }
 /* out="below" on a b-code puts its output under it on a slide too, across the full width (Eric, 2026-11-01) */
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"]:has(+ b-out:not(.run-new)) { grid-column: 1 / -1 !important; border-radius: 4px 4px 0 0; }
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover) > b-code[out="below"] + b-out:not(.run-new) { grid-column: 1 / -1 !important; margin-left: 0 !important; margin-top: calc(-1 * var(--gap, 10pt)) !important; border-top: 0; border-radius: 0 0 4px 4px; }
+/* a title slide between parts (class divider): its picture at the top, the cover's text at the bottom, as the cover's
+   (SlideLayout.coverLayout); a section's kicker reads "Section 2" (span.kick-sec, data-rt) for the file's words */
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider { display: flex; flex-direction: column; justify-content: flex-start; padding: 46pt 24pt 40pt; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider > .cover-text { flex: none; margin-top: auto; }
+.book:is([data-view="slides"], [data-view="workbook"]) .page.divider > b-fig { align-self: center; min-height: 0; flex: 0 1 auto; }
+.kick-sec { display: none; }
+.book:is([data-view="slides"], [data-view="workbook"]) .divider .kicker:has(> .kick-sec) { font-size: 0; letter-spacing: 0; }
+.book:is([data-view="slides"], [data-view="workbook"]) .divider .kicker > .kick-sec { display: inline; font-size: 13pt; letter-spacing: 2pt; }
 /* cw="N" on a b-code sets how much of the slide's width (N%, 20-80 in steps of 5) the code takes beside its output.
    A slide with one switches to a 20-track grid: every block still spans it all, each code/output pair splits it (no cw = 65%). */
 .book:is([data-view="slides"], [data-view="workbook"]) .page:not(.cover):has(> b-code[cw] + b-out:not(.run-new)) { grid-template-columns: repeat(20, minmax(0, 1fr)); column-gap: 0; }
@@ -841,7 +860,7 @@ div.wbox > b-eq.wstart { position: absolute; top: 0; left: 0; border: 0; backgro
 b-out[wrap] pre, .book[data-view] b-out[wrap] pre { white-space: pre-wrap !important; overflow-x: hidden !important; overflow-wrap: break-word; }
 b-out[wrap] .otk { white-space: pre; overflow-wrap: normal; }
 
-/* Saved plots under an Output (b-out figs, 2026-11-10) on a 6 × 9 Workbook page: no taller than 120pt, so a plot
+/* Saved plots under an Output (b-out figs, 2026-11-10) on a Workbook page (then 6 × 9): no taller than 120pt, so a plot
    saved for a slide doesn't push the page over (rnn p-043pd: 647 of 622 at full column width) */
 .book[data-view="workbook"] b-out > .run-figs img { max-height: 120pt; width: auto; }
 
@@ -849,6 +868,17 @@ b-out[wrap] .otk { white-space: pre; overflow-wrap: normal; }
 svg.draw[data-ed-al]:not(.ed-sel) > :not(defs):not(marker) { visibility: hidden; }
 .page:has(> svg.draw.ed-sel[data-ed-al]) > svg.al-clone { display: none; }
 svg.al-clone { z-index: 1; }
+
+/* definition cards (2026-12-05, list #7: Book.addCards, termsInstall): the cards' HTML waits hidden; a tap shows a copy */
+.card-defs { display: none !important; }
+.term-card.card-shown { font: 15px/1.4 Arial, Helvetica, sans-serif; color: #222; }
+.term-card.card-shown > * { margin: 0 0 8px; }
+.term-card.card-shown > :last-child { margin-bottom: 0; }
+.term-card.card-shown h2 { font-size: 18px; color: var(--navy, #002B5B); }
+.term-card.card-shown img, .term-card.card-shown svg { max-width: 100%; height: auto; }
+.page.glossary .gl-card > * { margin: 0 0 6pt; }
+.page.glossary .gl-card + .gl-card { margin-top: 10pt; }
+@media print { .term-card, .card-defs { display: none !important; } }
 
 @page { size: 10in 7.5in; margin: 0; }</style>
 </head>
@@ -965,14 +995,14 @@ svg.al-clone { z-index: 1; }
   </svg>
   
   <div class="cover-text" data-b="f0v2n">
-    <div class="kicker">Unit 02 · Chapter 5</div>
+    <div class="kicker">Unit 02 · Chapter 5<span class="kick-lec" data-rt="">Unit 02 · Lecture 5</span></div>
     <h1>Recurrent Neural Networks</h1>
     <div class="rule"></div>
     <div class="byline">CSE 30124 · Introduction to Artificial Intelligence<br>William Theisen · University of Notre Dame</div>
   </div>
 <div class="foot" data-rt=""><span>Recurrent Neural Networks</span><span>01</span></div></section>
 
-<section class="page" id="lec-sofar" data-view="slides workbook" data-topic="sequence-data" data-part="Sequence Data" style="--gap: 22pt;">
+<section class="page divider sec-auto" id="sec-lec-sofar" data-rt="" data-view="slides"><div class="cover-text"><div class="kicker">Section 1</div><h1>Sequence Data</h1><div class="rule"></div></div><div class="foot" data-rt=""><span>Recurrent Neural Networks</span><span>02</span></div></section><section class="page" id="lec-sofar" data-view="slides workbook" data-topic="sequence-data" data-part="Sequence Data" style="--gap: 22pt;">
   <h2 data-b="qkl0i">So Far</h2>
   <p data-b="fp4hd">So far we've seen networks that take in <b class="name">single samples</b> that lack <u class="fill">context</u></p>
   <b-fig src="fig/photos-words.svg" alt="Four CIFAR-10 photos labeled airplane, cat, ship and truck, and the same four shuffled with the same labels; below, the words cheer cheer for old notre dame, and the same words shuffled into notre cheer for cheer dame old" data-b="yp8lc" style="--ar: 2.883;"><svg xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 384 133.2" xmlns="http://www.w3.org/2000/svg" version="1.1">
@@ -1387,7 +1417,7 @@ z
 </svg>
 </b-fig>
   <p data-b="rvg8t">When our CNN labels a photo, <b class="warn">it doesn't matter what photo came before it or comes after</b>. This is not the case for <u class="fill">sequence data</u> like language</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Sequence Data</span><span>02</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 1: Sequence Data</span><span>03</span></div></section>
 
 <section class="page" id="lec-seq" data-view="slides workbook" data-topic="sequence-data" style="--gap: 22pt;">
   <h2 data-b="vaibs">Sequence Data</h2>
@@ -1445,9 +1475,9 @@ z
   </svg>
   <p data-b="c6jk7">How do we handle data where the <b class="def">order</b> of what we're seeing <b class="def">matters</b>? How do we <u class="fill">maintain context</u> over time?</p>
   
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Sequence Data</span><span>03</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 1: Sequence Data</span><span>04</span></div></section>
 
-<section class="page" id="lec-language" data-view="slides workbook" data-topic="nlp" data-part="Tokenization" style="--gap: 17.8pt;">
+<section class="page divider sec-auto" id="sec-lec-language" data-rt="" data-view="slides"><div class="cover-text"><div class="kicker">Section 2</div><h1>Tokenization</h1><div class="rule"></div></div><div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 1: Sequence Data</span><span>05</span></div></section><section class="page" id="lec-language" data-view="slides workbook" data-topic="nlp" data-part="Tokenization" style="--gap: 17.8pt;">
   <h2 data-b="rnbzu">Language as Input</h2>
   <p data-b="nq2xu"><b class="warn">Computers understand only numbers</b> so we need to somehow <u class="fill">convert text into numbers</u> in such a way as to <b class="take">enable computer understanding. </b>We call this subfield of <b class="def">AI</b>: <u class="fill">Natural Language Processing</u> <b class="def">(NLP)</b></p>
   
@@ -1822,7 +1852,7 @@ z
 </svg>
 </b-fig>
   <p data-align="center" data-b="z9j4r"><b class="def">NLP</b> starts with two preprocessing steps: <u class="fill">tokenization</u> and <u class="fill">embedding</u></p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Tokenization</span><span>04</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 2: Tokenization</span><span>06</span></div></section>
 
 <section class="page" id="lec-tokenization" data-view="slides workbook" data-topic="tokenization" style="--gap: 22pt;">
   <h2 data-b="y9oow">Tokenization</h2>
@@ -1833,7 +1863,7 @@ z
 [<span class="otid" data-f="purple">0</span>, <span class="otid" data-f="purple">0</span>, <span class="otid" data-f="green">1</span>, <span class="otid" data-f="yellow">2</span>, <span class="otid" data-f="red">3</span>, <span class="otid" data-f="blue">4</span>, <span class="otid" data-f="purple">5</span>, <span class="otid" data-f="green">6</span>, <span class="otid" data-f="yellow">7</span>]</pre></b-out>
   
   
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Tokenization</span><span>05</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 2: Tokenization</span><span>07</span></div></section>
 
 <section class="page" id="lec-levels" data-view="slides workbook" data-topic="tokenization-levels" style="--gap: 22pt;">
   <h2 data-b="hpeje">Tokenization Levels</h2>
@@ -1857,7 +1887,7 @@ z
   
   <p data-b="sttb7">é isn't one of our <span class="num">25</span> characters, but it is <span class="num">2</span> of the <span class="num">256</span> <b class="def">bytes</b></p>
   <p data-b="nfq6w">We want to <b class="take">keep the vocabulary small</b> and <b class="take">keep tokenized sequences short</b></p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Tokenization</span><span>06</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 2: Tokenization</span><span>08</span></div></section>
 
 <section class="page" id="lec-subword" data-view="slides workbook" data-topic="tokenization-levels" style="--gap: 22pt;">
   <h2 data-b="cpsv0">Subword Tokenizers</h2>
@@ -1871,7 +1901,7 @@ z
   
   <p data-b="qn9sd">GPT-4o has about <span class="num">200,000</span> <b class="def">tokens</b>, so almost every word is a token of its own, with its space. "Cheer" at the start of a line is <span class="num">2</span> pieces, <span class="tkw"><b-tok v="gpt4o" t="Che" data-f="purple" title="GPT-4o o200k_base (partial): &quot;Che&quot; = 21294"><span class="tk-t">Che</span><span class="tk-id">21294</span></b-tok><b-tok v="gpt4o" t="er" data-f="blue" title="GPT-4o o200k_base (partial): &quot;er&quot; = 259"><span class="tk-t">er</span><span class="tk-id">259</span></b-tok></span>, but <b-tok v="gpt4o" t=" cheer" data-f="red" title="GPT-4o o200k_base (partial): &quot; cheer&quot; = 38313"><span class="tk-t"> cheer</span><span class="tk-id">38313</span></b-tok> after a space is one.</p>
   <p data-b="n31tp">This implies that <b-tok v="march" t="cheer" data-f="purple" title="Victory March words: &quot;cheer&quot; = 0"><span class="tk-t">cheer</span><span class="tk-id">0</span></b-tok> at the start of a sentence is pretty rare, but it appears enough within sentences to deserve its own <b class="def">token</b>.</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Tokenization</span><span>07</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 2: Tokenization</span><span>09</span></div></section>
 
 <section class="page" id="lec-tok-exercise" data-view="slides workbook" data-topic="tokenization-levels" style="--gap: 22pt;">
   <h2 data-b="s197j">Tokenization (exercise) - <a href="https://platform.openai.com/tokenizer"><b class="def">Openai tokenizer</b></a></h2>
@@ -1881,7 +1911,7 @@ z
   <p data-b="g3fvr">The sentence I typed in, as <b class="name">GPT-4o</b>'s tokenizer (<span class="mono">o200k_base</span>) splits it, each token's ID under it:</p>
   <p data-b="tk7wq"></p><p class="tiles tokids"><b-tok v="gpt4o" t="Wow" data-f="red" title="GPT-4o o200k_base (partial): &quot;Wow&quot; = 45143"><span class="tk-t">Wow</span><span class="tk-id">45143</span></b-tok><b-tok v="gpt4o" t=" I" data-f="yellow" title="GPT-4o o200k_base (partial): &quot; I&quot; = 357"><span class="tk-t"> I</span><span class="tk-id">357</span></b-tok><b-tok v="gpt4o" t=" love" data-f="yellow" title="GPT-4o o200k_base (partial): &quot; love&quot; = 3047"><span class="tk-t"> love</span><span class="tk-id">3047</span></b-tok><b-tok v="gpt4o" t=" introduction" data-f="purple" title="GPT-4o o200k_base (partial): &quot; introduction&quot; = 22575"><span class="tk-t"> introduction</span><span class="tk-id">22575</span></b-tok><b-tok v="gpt4o" t=" to" data-f="green" title="GPT-4o o200k_base (partial): &quot; to&quot; = 316"><span class="tk-t"> to</span><span class="tk-id">316</span></b-tok><b-tok v="gpt4o" t=" artificial" data-f="blue" title="GPT-4o o200k_base (partial): &quot; artificial&quot; = 27034"><span class="tk-t"> artificial</span><span class="tk-id">27034</span></b-tok><b-tok v="gpt4o" t=" intelligence" data-f="purple" title="GPT-4o o200k_base (partial): &quot; intelligence&quot; = 22990"><span class="tk-t"> intelligence</span><span class="tk-id">22990</span></b-tok><b-tok v="gpt4o" t=" professor" data-f="yellow" title="GPT-4o o200k_base (partial): &quot; professor&quot; = 21642"><span class="tk-t"> professor</span><span class="tk-id">21642</span></b-tok><b-tok v="gpt4o" t=" bill" data-f="red" title="GPT-4o o200k_base (partial): &quot; bill&quot; = 6713"><span class="tk-t"> bill</span><span class="tk-id">6713</span></b-tok><b-tok v="gpt4o" t=" is" data-f="yellow" title="GPT-4o o200k_base (partial): &quot; is&quot; = 382"><span class="tk-t"> is</span><span class="tk-id">382</span></b-tok><b-tok v="gpt4o" t=" so" data-f="red" title="GPT-4o o200k_base (partial): &quot; so&quot; = 813"><span class="tk-t"> so</span><span class="tk-id">813</span></b-tok><b-tok v="gpt4o" t=" cool" data-f="yellow" title="GPT-4o o200k_base (partial): &quot; cool&quot; = 8157"><span class="tk-t"> cool</span><span class="tk-id">8157</span></b-tok><b-tok v="gpt4o" t=" and" data-f="green" title="GPT-4o o200k_base (partial): &quot; and&quot; = 326"><span class="tk-t"> and</span><span class="tk-id">326</span></b-tok><b-tok v="gpt4o" t=" not" data-f="purple" title="GPT-4o o200k_base (partial): &quot; not&quot; = 625"><span class="tk-t"> not</span><span class="tk-id">625</span></b-tok><b-tok v="gpt4o" t=" mean" data-f="blue" title="GPT-4o o200k_base (partial): &quot; mean&quot; = 4774"><span class="tk-t"> mean</span><span class="tk-id">4774</span></b-tok><b-tok v="gpt4o" t=" and" data-f="green" title="GPT-4o o200k_base (partial): &quot; and&quot; = 326"><span class="tk-t"> and</span><span class="tk-id">326</span></b-tok><b-tok v="gpt4o" t=" i" data-f="purple" title="GPT-4o o200k_base (partial): &quot; i&quot; = 575"><span class="tk-t"> i</span><span class="tk-id">575</span></b-tok><b-tok v="gpt4o" t=" can't" data-f="purple" title="GPT-4o o200k_base (partial): &quot; can't&quot; = 8535"><span class="tk-t"> can't</span><span class="tk-id">8535</span></b-tok><b-tok v="gpt4o" t=" wait" data-f="red" title="GPT-4o o200k_base (partial): &quot; wait&quot; = 5238"><span class="tk-t"> wait</span><span class="tk-id">5238</span></b-tok><b-tok v="gpt4o" t=" to" data-f="green" title="GPT-4o o200k_base (partial): &quot; to&quot; = 316"><span class="tk-t"> to</span><span class="tk-id">316</span></b-tok><b-tok v="gpt4o" t=" give" data-f="blue" title="GPT-4o o200k_base (partial): &quot; give&quot; = 3644"><span class="tk-t"> give</span><span class="tk-id">3644</span></b-tok><b-tok v="gpt4o" t=" him" data-f="purple" title="GPT-4o o200k_base (partial): &quot; him&quot; = 2395"><span class="tk-t"> him</span><span class="tk-id">2395</span></b-tok><b-tok v="gpt4o" t=" a" data-f="green" title="GPT-4o o200k_base (partial): &quot; a&quot; = 261"><span class="tk-t"> a</span><span class="tk-id">261</span></b-tok><b-tok v="gpt4o" t=" good" data-f="blue" title="GPT-4o o200k_base (partial): &quot; good&quot; = 1899"><span class="tk-t"> good</span><span class="tk-id">1899</span></b-tok><b-tok v="gpt4o" t=" cif" data-f="red" title="GPT-4o o200k_base (partial): &quot; cif&quot; = 53458"><span class="tk-t"> cif</span><span class="tk-id">53458</span></b-tok><b-tok v="gpt4o" t=" so" data-f="red" title="GPT-4o o200k_base (partial): &quot; so&quot; = 813"><span class="tk-t"> so</span><span class="tk-id">813</span></b-tok><b-tok v="gpt4o" t=" he" data-f="green" title="GPT-4o o200k_base (partial): &quot; he&quot; = 501"><span class="tk-t"> he</span><span class="tk-id">501</span></b-tok><b-tok v="gpt4o" t=" doesn't" data-f="purple" title="GPT-4o o200k_base (partial): &quot; doesn't&quot; = 8740"><span class="tk-t"> doesn't</span><span class="tk-id">8740</span></b-tok><b-tok v="gpt4o" t=" get" data-f="yellow" title="GPT-4o o200k_base (partial): &quot; get&quot; = 717"><span class="tk-t"> get</span><span class="tk-id">717</span></b-tok><b-tok v="gpt4o" t=" fired" data-f="purple" title="GPT-4o o200k_base (partial): &quot; fired&quot; = 32950"><span class="tk-t"> fired</span><span class="tk-id">32950</span></b-tok><b-tok v="gpt4o" t="!" data-f="purple" title="GPT-4o o200k_base (partial): &quot;!&quot; = 0"><span class="tk-t">!</span><span class="tk-id">0</span></b-tok></p><p></p>
   <p class="small" data-b="tk7wr"><span class="num">154</span> characters, <span class="num">31</span> tokens: most words are one token with the space in front of it, and <span class="mono">"!"</span> is token <span class="num">0</span>.</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Tokenization</span><span>08</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 2: Tokenization</span><span>10</span></div></section>
 
 
 
@@ -1908,7 +1938,7 @@ z
       <tr><td>🍀</td><td><span class="mono">240 159 141 128</span></td><td><span class="mono">f0 9f 8d 80</span></td><td><span class="mono">11110000 10011111 10001101 10000000</span></td></tr>
     </tbody>
   </table>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Tokenization</span><span>09</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 2: Tokenization</span><span>11</span></div></section>
 
 <section class="page" id="lec-bytes-code" data-view="slides" data-topic="tokenization-levels" style="--gap: 22pt;">
   <h2 data-b="j2vtz">Text as Bytes in Python</h2>
@@ -1921,7 +1951,7 @@ z
 [<span class="otid" data-f="yellow">'0b1000011'</span>, <span class="otid" data-f="purple">'0b1101000'</span>, <span class="otid" data-f="green">'0b1100101'</span>, <span class="otid" data-f="green">'0b1100101'</span>, <span class="otid" data-f="blue">'0b1110010'</span>, <span class="otid" data-f="blue">'0b101100'</span>, <span class="otid" data-f="yellow">'0b100000'</span>, <span class="otid" data-f="blue">'0b1100011'</span>, <span class="otid" data-f="yellow">'0b1100001'</span>, <span class="otid" data-f="yellow">'0b1100110'</span>, <span class="otid" data-f="purple">'0b11000011'</span>, <span class="otid" data-f="blue">'0b10101001'</span>, <span class="otid" data-f="yellow">'0b100000'</span>, <span class="otid" data-f="purple">'0b11110000'</span>, <span class="otid" data-f="blue">'0b10011111'</span>, <span class="otid" data-f="green">'0b10001101'</span>, <span class="otid" data-f="red">'0b10000000'</span>]</pre></b-out>
   
   
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Tokenization</span><span>10</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 2: Tokenization</span><span>12</span></div></section>
 
 <section class="page s-tight" id="lec-bytes-bpe" data-view="slides workbook" data-topic="tokenization-levels">
   <h2 data-b="aeuj1">Subword Tokenization Algorithm: Byte-Level BPE</h2>
@@ -1947,9 +1977,9 @@ z
     </tbody>
   </table>
   <p data-b="ztixf"><span class="num">136</span> <b class="def">bytes</b>, <span class="num">109</span> <b class="def">tokens</b> after <span class="num">6</span> merges. GPT-4o keeps going to about <span class="num">200,000</span> tokens</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Tokenization</span><span>11</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 2: Tokenization</span><span>13</span></div></section>
 
-<section class="page" id="lec-gaining" data-view="slides workbook" data-topic="tokenization embeddings" data-part="Word Embeddings">
+<section class="page divider sec-auto" id="sec-lec-gaining" data-rt="" data-view="slides"><div class="cover-text"><div class="kicker">Section 3</div><h1>Word Embeddings</h1><div class="rule"></div></div><div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 2: Tokenization</span><span>14</span></div></section><section class="page" id="lec-gaining" data-view="slides workbook" data-topic="tokenization embeddings" data-part="Word Embeddings">
   <h2 data-b="xgxh9">Token IDs</h2>
   <p data-b="sbnuv">A token's place in the <b class="def">vocabulary</b> (in order of first appearance) is its <b class="def">token ID</b></p>
   <p class="tiles tokids" data-align="center" data-b="x3pn8"><b-tok v="march" t="cheer" data-f="purple" title="Victory March words: &quot;cheer&quot; = 0"><span class="tk-t">cheer</span><span class="tk-id">0</span></b-tok> <b-tok v="march" t="cheer" data-f="purple" title="Victory March words: &quot;cheer&quot; = 0"><span class="tk-t">cheer</span><span class="tk-id">0</span></b-tok> <b-tok v="march" t="for" data-f="green" title="Victory March words: &quot;for&quot; = 1"><span class="tk-t">for</span><span class="tk-id">1</span></b-tok> <b-tok v="march" t="old" data-f="yellow" title="Victory March words: &quot;old&quot; = 2"><span class="tk-t">old</span><span class="tk-id">2</span></b-tok> <b-tok v="march" t="notre" data-f="red" title="Victory March words: &quot;notre&quot; = 3"><span class="tk-t">notre</span><span class="tk-id">3</span></b-tok> <b-tok v="march" t="dame" data-f="blue" title="Victory March words: &quot;dame&quot; = 4"><span class="tk-t">dame</span><span class="tk-id">4</span></b-tok><br><b-tok v="march" t="wake" data-f="purple" title="Victory March words: &quot;wake&quot; = 5"><span class="tk-t">wake</span><span class="tk-id">5</span></b-tok> <b-tok v="march" t="up" data-f="green" title="Victory March words: &quot;up&quot; = 6"><span class="tk-t">up</span><span class="tk-id">6</span></b-tok> <b-tok v="march" t="the" data-f="yellow" title="Victory March words: &quot;the&quot; = 7"><span class="tk-t">the</span><span class="tk-id">7</span></b-tok> <b-tok v="march" t="echoes" data-f="red" title="Victory March words: &quot;echoes&quot; = 8"><span class="tk-t">echoes</span><span class="tk-id">8</span></b-tok> <b-tok v="march" t="cheering" data-f="blue" title="Victory March words: &quot;cheering&quot; = 9"><span class="tk-t">cheering</span><span class="tk-id">9</span></b-tok> <b-tok v="march" t="her" data-f="green" title="Victory March words: &quot;her&quot; = 10"><span class="tk-t">her</span><span class="tk-id">10</span></b-tok> <b-tok v="march" t="name" data-f="purple" title="Victory March words: &quot;name&quot; = 11"><span class="tk-t">name</span><span class="tk-id">11</span></b-tok><br><b-tok v="march" t="send" data-f="yellow" title="Victory March words: &quot;send&quot; = 12"><span class="tk-t">send</span><span class="tk-id">12</span></b-tok> <b-tok v="march" t="a" data-f="red" title="Victory March words: &quot;a&quot; = 13"><span class="tk-t">a</span><span class="tk-id">13</span></b-tok> <b-tok v="march" t="volley" data-f="blue" title="Victory March words: &quot;volley&quot; = 14"><span class="tk-t">volley</span><span class="tk-id">14</span></b-tok> <b-tok v="march" t="cheer" data-f="purple" title="Victory March words: &quot;cheer&quot; = 0"><span class="tk-t">cheer</span><span class="tk-id">0</span></b-tok> <b-tok v="march" t="on" data-f="green" title="Victory March words: &quot;on&quot; = 15"><span class="tk-t">on</span><span class="tk-id">15</span></b-tok> <b-tok v="march" t="high" data-f="purple" title="Victory March words: &quot;high&quot; = 16"><span class="tk-t">high</span><span class="tk-id">16</span></b-tok><br><b-tok v="march" t="shake" data-f="yellow" title="Victory March words: &quot;shake&quot; = 17"><span class="tk-t">shake</span><span class="tk-id">17</span></b-tok> <b-tok v="march" t="down" data-f="red" title="Victory March words: &quot;down&quot; = 18"><span class="tk-t">down</span><span class="tk-id">18</span></b-tok> <b-tok v="march" t="the" data-f="yellow" title="Victory March words: &quot;the&quot; = 7"><span class="tk-t">the</span><span class="tk-id">7</span></b-tok> <b-tok v="march" t="thunder" data-f="blue" title="Victory March words: &quot;thunder&quot; = 19"><span class="tk-t">thunder</span><span class="tk-id">19</span></b-tok> <b-tok v="march" t="from" data-f="purple" title="Victory March words: &quot;from&quot; = 20"><span class="tk-t">from</span><span class="tk-id">20</span></b-tok> <b-tok v="march" t="the" data-f="yellow" title="Victory March words: &quot;the&quot; = 7"><span class="tk-t">the</span><span class="tk-id">7</span></b-tok> <b-tok v="march" t="sky" data-f="green" title="Victory March words: &quot;sky&quot; = 21"><span class="tk-t">sky</span><span class="tk-id">21</span></b-tok></p>
@@ -1976,7 +2006,7 @@ z
   <p data-align="center" data-b="d2rmz">Are we actually gaining anything from this?</p>
   <p data-align="center" data-b="fwg0k"><b class="warn">The numbers say nothing about meaning of the words</b></p>
   <p data-align="center" data-b="ag5ss"><b-tok v="march" t="thunder" ids="on" data-f="blue" title="Victory March words: &quot;thunder&quot; = 19"><span class="tk-t">thunder</span><span class="tk-id">19</span></b-tok> isn't more like <b-tok v="march" t="sky" ids="on" data-f="green" title="Victory March words: &quot;sky&quot; = 21"><span class="tk-t">sky</span><span class="tk-id">21</span></b-tok> than <b-tok v="march" t="cheer" ids="on" data-f="purple" title="Victory March words: &quot;cheer&quot; = 0"><span class="tk-t">cheer</span><span class="tk-id">0</span></b-tok></p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Word Embeddings</span><span>12</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 3: Word Embeddings</span><span>15</span></div></section>
 
 <section class="page" id="lec-embeddings" data-view="slides workbook" data-topic="embeddings" style="--gap: 22pt;">
   <h2 data-b="htplb">Word Embeddings</h2>
@@ -1998,7 +2028,7 @@ z
   
   
   <p data-b="qlyfb">This gives us a <b class="ex"><span class="mono">feature vector</span></b> for each <b class="def">token</b>, similar to the <span class="num">4,096</span> features our <b class="def">CNN</b> made for each photo. The <b class="def">embedding</b> is like the <u class="fill">"definition"</u> of a token</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Word Embeddings</span><span>13</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 3: Word Embeddings</span><span>16</span></div></section>
 
 <section class="page" id="lec-cooc" data-view="slides" data-topic="embeddings" style="--gap: 22pt;">
   <h2 data-b="os5aa">GloVe Embeddings</h2>
@@ -2010,7 +2040,7 @@ z
 <span class="otk" data-f="blue"><span class="oq">'</span>thunder<span class="oq">'</span></span> <span class="otk" data-f="green"><span class="oq">'</span>sky<span class="oq">'</span></span>      <span class="nu nn">0.34</span></pre></b-out>
   
   
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Word Embeddings</span><span>14</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 3: Word Embeddings</span><span>17</span></div></section>
 
 <section class="page" id="lec-embeddings-2" data-view="slides workbook" data-topic="embeddings" style="">
   <h2 data-b="uqzov">Word Embeddings</h2>
@@ -2789,7 +2819,7 @@ z
   
   <p data-align="center" data-b="uy740"><span class="note"><b class="gray">NOTE:</b> In this plot we use <b class="name">PCA</b> to view our <b class="def">embeddings</b> in 2 dimensions but <span class="mono"><b class="ex">GloVe</b></span> embeddings are actually <b class="warn"><span class="mono">&lt;1, 300&gt;</span></b> for each <b class="def">token</b></span></p>
   
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Word Embeddings</span><span>15</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 3: Word Embeddings</span><span>18</span></div></section>
 
 
 
@@ -3116,7 +3146,7 @@ L 143.584865 2.1
 </svg>
 </b-fig>
   
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Word Embeddings</span><span>16</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 3: Word Embeddings</span><span>19</span></div></section>
 
 
 
@@ -3127,14 +3157,14 @@ L 143.584865 2.1
 <span class="olab">engineer</span>      <span class="nu nn">-0.56</span>
 <span class="olab">teacher</span>        <span class="nu nn">1.20</span>
 <span class="olab">nurse</span>          <span class="nu nn">1.86</span></pre><div class="run-figs"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAvgAAAE7CAYAAACotvVkAAAAOnRFWHRTb2Z0d2FyZQBNYXRwbG90bGliIHZlcnNpb24zLjExLjIsIGh0dHBzOi8vbWF0cGxvdGxpYi5vcmcvgI3uAAAAAAlwSFlzAAASdAAAEnQB3mYfeAAALw1JREFUeF7t3QmYjfX///H3MIzdkC07g8QQSmUda/YlJZGyJSpU3xBlCe2kCC2oSSQVUspSFIoQEkrW7Nky9m24/9f787/u8ztnZpgz4xwz8/F8XNe5mPvc2zmfc2Ze9+d+3587xHEcRwAAAABYIZ0VrwIAAACAQcAHAAAALELABwAAACxCwAcAAAAsQsAHAAAALELABwAAACxCwAcAAAAsQsAHAAAALELABwAAACwSatFrSbNiYmJkyZIlUqRIEQkLC0uzrwMAAACBd/78edmzZ49ERUVJeHh4ohsg4KcCGu5bt26dCvYEAAAAqdVXX30lrVq1SnT3CPipgPbcK220UqVKpYI9Avyjn9n9+/dLwYIFOUgFACBItm3bZv7OupkxMQT8VMAty9FwX758+VSwR4B/Vq9eLbGxsVKoUCE+uwAABJm/pdxcZAsAAABYhIAPAAAAWISADwAAAFiEgA8AAABYhIAPAAAAWISADwAAAFiEgA8AAABYhIAPAAAAWIQbXd3AQiI73sCvHoHQOaqQFM+XJRCrAgAAAUIPPgAAAGARAj4AAABgEQI+AAAAYBECPgAAAGARAj4AAABgEQI+AAAAYBECPgAAAGARAj4AAABgEQI+AAAAYBECPgAAAGARAj4AAABgEQI+AAAAYBECPgAAAGARAj4AAABgEQI+AAAAYJHrFvD37t0rCxYskC+//FIOHTp0Xd/CdevWydy5cwO6zWXLlsmSJUs86zx79qx5bbt27QrodgAAAICkuC4Bf8KECVKiRAm59957pWfPnrJ58+ak7KNfzp07J1OnTpWtW7fGm//999+XRx991K/1+GvYsGEydOhQz+xHjx6Vtm3byo8//ujvKgAAAICAuy4Bf+DAgfLggw/K6dOn5ciRI1K7du2Av5CYmBh5+OGHZdGiRQFfNwAAAJBWBD3gaznOiRMnpFq1ahISEpJW3hcAAAAgTQpqwH/nnXekcePG5o0ZNWqU3H333aaMxbVmzRrzfI4cOSRr1qymZ3/x4sXx3kit39fe+bx580qmTJmkYsWK8uGHH3rm07KcZs2amZ/feOMNsx19TJo0yWddmzZtkvr165ttFShQQJ577jm5ePGizzxaThQVFSX58uWTsLAwueWWW8w6L1++nCYbGAAAADeW0GC+3LvuusvUxutFrjVq1DDBOWfOnGaTOq1WrVpSuHBhE6A1TI8bN07uuece+e6778y/6r///jPL6lmA559/3sw/ffp06datmyn36d+/v9x0003y0EMPydq1az3bUVWqVPG8vDNnzkijRo3kkUcekSeffNLUyut2df0TJ070zDdz5kypWbOmPPbYY5IhQwZT8jNgwAA5deqUDB8+PJhvFwAAAHDNghrw77zzTilYsKAJ4RrSvS901br89OnTy88//2x6y9UDDzwgZcqUkWeffVY2bNhgpo0ePVp2795tRqxxa/e1nl8PAF588UXp3r275M6dWzp06GCWi7sd18mTJ2Xw4MHSr18/M6lNmzZm+2PGjDHLlS1b1kyPW8Ov+xQaGipjx44120uX7tpOemjJ0uHDh30abtu2bdfckAAAAIC6trSaTBcuXDA96Pfdd58n3CstnencubNs3LhR9u3bZ6bNnz9fypcv73NhrtbyP/HEE2ZoyqVLl/q9F9rr700PDpQO3+ltz549pidfe/bfe+89s53jx4+bA41rpSVAkZGRPo/WrVtf62oBAAAAI6g9+FeipTUa8kuWLBlvloiICDNNA36hQoVk//79cscdd1x1Pn9onb/29HvToTvdbbl69+4t48ePN/X+RYsWNaVDOgSm0lGArpUemHhfh6C0B5+QDwAAgEBIkYCfMWPGKwZmrXVXGqyVzptQsI47X2K0F14vlPUusXHX627r66+/NtcB6EPr9F16Qa/2/juOk9hmEqXlSG5JEgAAABBoKVKikydPHsmfP7+sWrUq3utZuXKlubhVa/GVlrP88ccfcv78eZ95dT6l5TtK6+lVbGxsgu+Rjpaj6/G2evVqzzaUXqSr5T9u6Y4rof0EAAAAUqMUCfiqS5cu8tNPP8mMGTM874sOkfn555+bi2gzZ87smU9LeoYMGeKZT0tadNjNcuXKmZF6VK5cucwyv/322xV72nVYTB3VR+mNsXSdOgJP8+bNzbQiRYqYZb3r+vXi3o8++ig1th0AAAAQT4oFfB3Rpk6dOtK+fXsznKWOW68j42iPvI6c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KiTvvvuuDB48WOrXr+9ZpwZtXedHH33kmTZx4kQzbfv27dK8eXMTxLNnz2727+jRo/Hes08++UTKly9vQrg+9GzAihUr4s23cuVKqVevnplH96lkyZI+21UzZsww216/fr20bNnSzKv7DgAAAKSEZAX83bt3y9133y2bNm2SCRMmyA8//CCPPfaYvPzyy9K3b1/P6zhz5oz8/fff5rmDBw+aYP3BBx/I3r17pVWrVqan3TV+/Hj53//+ZwL1/Pnz5c0335S3335boqOjTXB36QGErtM7uOv/dVqzZs3k1ltvldmzZ5sDg7lz50qvXr183tdRo0ZJp06dTKjX52fNmiUZM2Y0BxH6ely//PKLREVFmYt6p02bZmr+GzRoIF27dpUPP/zQM9+xY8fMtu+9917Jly+fmfeNN95IibYEAAAAkleiM2jQIFNus2zZMsmTJ495GzUga+nNiBEjZMCAASbsusqVKyeff/6552ftyX/ggQdk+fLlUrt2bROidbmaNWvK9OnTPfPVqFFDIiIipGDBgn41lYbv/v37m3lbtGghBw4ckHHjxsmUKVPMvh06dMjs+xNPPGGmuxo1amR64V955RUT0JWecdCDBT14cUuK7rnnHomJiZEhQ4ZIly5dTHmPS88cjB07NtH91H04fPiwz3zbtm1LdDkAAADAH8nqwf/mm2+kbt26Zv0aVvWhwVV7xbVXftWqVT7bbteunc/Pt99+u/n5n3/+Mf9u3rzZ9PC3b9/eZ74iRYqY0O+vhLajPf579uwxq1i4cKGcP3/ehP8jR4549vvkyZNSvXp102uv9AzDunXrzHzHjx/3eY21atWSffv2ya5du3x266GHHvJrN/WMR2RkpM+jdevWfi0LAAAAJCbJF9meOHHC9GJ/8cUX5pGQ//77z2ey1tV70zp8pSU8yu3RTqh2XXvvtd7fH4ltR0uLVOPGjRNcndbtK3c+Paugjyu9xuLFi3ueKly4sD+7aM4etG3b1mde7cEn5AMAACAQkhzw3dFhunXrJq+99tpVg7K/3GCd0AWxCU1LLncUHL2gtlSpUvFW45bcuPO59foJCQ8P95mcPn16v3ZLS5e8y5cAAACAQEpWwK9QoYL8+uuvkjt37kSHovSHjmijvfrff/+9qaN3aemMbidnzpz+rCZRd9xxh5lnzZo15iLhK9FrBnTUHN32s88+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Tp08n1ed98knn3ROnz4d73M8cuRIn+U//fRTJ2vWrD6f12zZsjlTpkzxmW/ixIlmnhkzZjj58+f3fF5z5crlLFq0yK6GAyxFiQ6AG1p0dLTpWdceS+1lv++++2TYsGHSokULadCggZl2+PBhqV69ujz11FNy4sQJz/ulPfpff/216ZU/d+6cbN++XapUqSLt27c3y8XVv39/mT17tulFXbNmjXawSK9evW7o998W9erVk5CQEFm0aJHnJf3www+md3zx4sWmrdXvv/8uR48elfr165uftZe/WbNm5nOlPeXuZyNdunTSvHnzeJ+jb775xvSqaw+8fu569uwp48ePl0aNGvl8jlu3bi3PP/+87Nmzx7M/efLkkWnTpklMTIz5vOoZgcaNG0u3bt1kx44d8Zqib9++MmnSJLOPesZAzxz06NHDnG0AkMpZeuACAInS3vRy5co5ly5d8ulN1d7LOnXq+Cy/YMECM33x4sVXXe+2bdvMfNpb6vLuwfemZwp03jNnzlx1nUgbKlas6Nx7771mZ2NjY50cOXI4w4cPN228bt06M33UqFFO+vTpnZiYGPPz1KlTzfN6BsCb+3nTswAu7cEvUKCAc/bsWc80PdOky8f9HK9fvz7e5zAhJ06ccNKlS+eMHj3a87Tbg//+++/7LKI/67Z27tyZNhoEuIFRgw/ghlatWjXTW+oqWrSo+W+NGjV83hd3uvZ6urRXdtasWTJ37lwzXXtW3Z5a755TV61atXzWWbJkSfOzLluqVKkbuh1soL34ekZIe7hXr15teuW7du0qH3/8senZ1+s49N877rhDcubMaV7yqlWrzL9Nmzb1eQsaNmwoYWFhnuddWgefKVMmz896/UjWrFmv+Dn2/ryq+fPnm8+s1unr2QKln/+kfF737t1rzhYASL0o0QFwQ4t7kat7YeOVpsfGxnrer+7du0u7du1MuYOGOy3vadOmjXlew35celGjN3db3utE2qVlN1r+snbtWlOeU7ZsWSlUqJCZrj9fvHjRlOG45TlKL87VwB73s6HlPlpSo897S+iibP0c+fN5HTRokDRp0sSUnEVFRZnP6/33328u3OXzCtiFHnwASAatgZ48ebKp1x8yZIhnDToSz9NPP52MNSKt09CsYVt76fWh13AoDfTak6/hXkeo8Q742gOvB4ga5N1efaVnAQ4dOmSeDwStox81apQ8/vjjMmHCBM8qdXqfPn0CsQkAqQg9+ACQDHqhpNJeWm9z5sxJxtpgA+2F1/IbvRB2xYoVniBft25dOXPmjLz88sumt14v2HbVrFnT/FfLZrzpxdva4x+3VCy59MBCS3Lifl51O25ZGQB7EPABIBl0rHwd9157RXWEEQ38WmutP+PGpb3zv/zyiym7qlOnjnkjdPSZihUrmtF0NLB719DraE3ly5c3I9ZoyNfymXnz5pme9mLFikmHDh0C8mbqPui4+Np7ryP56ChPM2fOlH79+pkSHQB2IeADQDJoSPvkk09k586dcuutt5p66cGDB5uQjxuXW34T96ZQ7nTv8hyVIUMGE+grVKhgauL15ld6wa3eZGrhwoUBvRGafl71xmyVK1c2pT96EDFu3Lh49f8A0r4QHUEo7b8MAEgZWj+9detWc6dPLX/wHpEHSAod8UYfGvKDNUqNlv1s2bJFLl26ZA5M9QADgH0I+AAAAIBFKNEBAAAALELABwAAACxCwAcAAAAsQsAHAAAALELABwAAACxCwAcAAAAsQsAHAAAALELABwAAACxCwAcAAAAsQsAHAAAALELABwAAACxCwAcAAAAsQsAHAAAALELABwAAACzy/wCSwuNJHYYVEQAAAABJRU5ErkJggg==" alt="Plot from the code above"></div></b-out>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · Word Embeddings</span><span>17</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 3: Word Embeddings</span><span>20</span></div></section>
 
-<section class="page" id="lec-hand-embed" data-view="slides" data-topic="rnn-equations rnn-pytorch" data-part="RNN from Scratch" style="--gap: 22pt;">
+<section class="page divider sec-auto" id="sec-lec-hand-embed" data-rt="" data-view="slides"><div class="cover-text"><div class="kicker">Section 4</div><h1>RNN from Scratch</h1><div class="rule"></div></div><div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 3: Word Embeddings</span><span>21</span></div></section><section class="page" id="lec-hand-embed" data-view="slides" data-topic="rnn-equations rnn-pytorch" data-part="RNN from Scratch" style="--gap: 22pt;">
   <h2 data-b="r8ams">Python RNN by Hand - Embedding Layer</h2>
   <p data-align="center" data-b="u0q8w">An embedding layer is just <u class="fill">a table lookup</u></p>
   <b-code lang="python" data-b="bw1qv"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln"><span class="kw">class</span> <span class="def">Embedding</span>:</div><div class="ln">    <span class="kw">def</span> <span class="def">__init__</span>(self, n_tokens, d):</div><div class="ln">        self.<span class="cc blue">E</span> = torch.randn(n_tokens, d) * <span class="nu nn">0.1</span></div><div class="ln"></div><div class="ln">    <span class="kw">def</span> <span class="def">forward</span>(self, ids):  <span class="cm"># (B, T) token IDs</span></div><div class="ln">        self.ids = ids       <span class="cm"># keep for backward</span></div><div class="ln">        <span class="ctl">return</span> self.<span class="cc blue">E</span>[ids]   <span class="cm"># (B, T, d): one row per ID</span></div></div></b-code>
   <p data-b="wpuxh">Basically all <b class="def">NLP models</b>, including <b class="ex"><span class="mono">LLMs</span></b> like <b class="name">Claude</b> and <b class="name">ChatGPT</b> share the same two preprocessing steps: <b class="def">tokenization</b> and <b class="def">embedding</b></p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNN from Scratch</span><span>18</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 4: RNN from Scratch</span><span>22</span></div></section>
 
 <section class="page" id="p-d9p5s" data-view="slides workbook" data-topic="sequence-data rnn">
   <h2 data-b="xwery"><b class="def">NLP</b> Tasks</h2>
@@ -3388,9 +3418,9 @@ L 143.584865 2.1
   
   
   <p data-b="syf57">Some <b class="def">tasks</b> we've seen so far are <b class="def">regression</b> and <b class="def">classification</b>, but <b class="def">NLP</b> has some new <b class="def">tasks</b> of its own.</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNN from Scratch</span><span>19</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 4: RNN from Scratch</span><span>23</span></div></section>
 
-<section class="page" id="lec-context" data-view="slides workbook" data-topic="sequence-data rnn" data-part="RNNs" style="--gap: 22pt;">
+<section class="page divider sec-auto" id="sec-lec-context" data-rt="" data-view="slides"><div class="cover-text"><div class="kicker">Section 5</div><h1>RNNs</h1><div class="rule"></div></div><div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 4: RNN from Scratch</span><span>24</span></div></section><section class="page" id="lec-context" data-view="slides workbook" data-topic="sequence-data rnn" data-part="RNNs" style="--gap: 22pt;">
   <h2 data-b="ymlv0"><b class="def">NLP</b> Task: <b class="def">Generation</b></h2>
   <p data-b="x4ern">All four of the <b class="def">NLP</b> tasks require <u class="fill">context</u>. If we are predicting the next token after the current one, after <b-tok v="march" t="notre" data-f="red" title="Victory March words: &quot;notre&quot; = 3"><span class="tk-t">notre</span><span class="tk-id">3</span></b-tok> always comes <b-tok v="march" t="dame" data-f="blue" title="Victory March words: &quot;dame&quot; = 4"><span class="tk-t">dame</span><span class="tk-id">4</span></b-tok>, but picking the next token after <b-tok v="march" t="the" data-f="yellow" title="Victory March words: &quot;the&quot; = 7"><span class="tk-t">the</span><span class="tk-id">7</span></b-tok> is harder</p>
   <svg class="draw" viewBox="0 0 384 104" role="img" aria-label="Left, one word of context: the, with arrows to echoes, thunder and sky, a third each. Right, two words of context: up the to echoes, down the to thunder, from the to sky" style="width: 670.5pt" data-b="os72a">
@@ -3464,7 +3494,7 @@ L 143.584865 2.1
     </g>
   </svg>
   <p data-b="s0d2l">We need a model that reads<u class="fill"> one token</u> at a time but also maintains the <u class="fill">context</u> of what we've seen so far over <b class="gray"><span class="mono">time</span></b></p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>20</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>25</span></div></section>
 
 
 
@@ -3692,7 +3722,7 @@ L 143.584865 2.1
   
   
   
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>21</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>26</span></div></section>
 
 
 
@@ -3833,14 +3863,14 @@ L 143.584865 2.1
     <line x1="192" y1="214" x2="192" y2="234.5" stroke="#DCB439" stroke-width="1.0" marker-end="url(#ahDCB439-ae61f)" data-a="rnn-cell-ae61f-yeq" data-b="rnn-cell-ae61f-y" data-a-at="b:0.500:2" data-b-at="t:0.500:2"></line>
   </svg>
   
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>22</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>27</span></div></section>
 
 <section class="page" id="lec-exam-fc" data-view="slides workbook" data-topic="rnn rnn-equations" style="--gap: 16.7pt;">
   <h2 data-b="qs2nd">Fully Connected Layers vs. RNNs (Old Exam Question)</h2>
-  <aside class="qc exam" data-qsrc="pp03-rnn-eq" data-b="cddas"><b>Old exam question:</b> Write the "equations" for a fully connected layer and an RNN. Explain the reasoning behind the difference between the two.<div class="ans ghost-only">Fully connected layer: <b-m tex="a = g(x Ω\T + b)">a = g(<span class="c red sym" data-at="6,7" data-k="x">x</span> <span class="c wblue sym" data-at="8,9" data-k="Ω"><span class="Om">ω</span></span><sup>T</sup> + <span class="c gray sym" data-at="14,15" data-k="b">b</span>)</b-m>. RNN: <b-m tex="c_{t} = g_1(x_{t} Ω_x\T + c_{t−1} Ω_c\T + b_c)"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>t</sub></span> = g<sub>1</sub>(<span class="c red sym" data-at="12,17" data-k="x">x<sub>t</sub></span> <span class="c wblue sym" data-at="18,21" data-k="Ω_x"><span class="Om">ω</span><sub>x</sub></span><sup>T</sup> + <span class="c gold sym" data-at="26,33" data-k="c">c<sub>t−1</sub></span> <span class="c wblue sym" data-at="34,37" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span><sup>T</sup> + <span class="c gray sym" data-at="42,45" data-k="b_c">b<sub>c</sub></span>)</b-m>, with output <b-m tex="y_{t} = g_2(c_{t} Ω_y\T + b_y)"><span class="c green sym" data-at="0,5" data-k="y">y<sub>t</sub></span> = g<sub>2</sub>(<span class="c gold sym" data-at="12,17" data-k="c">c<sub>t</sub></span> <span class="c wblue sym" data-at="18,21" data-k="Ω_y"><span class="Om">ω</span><sub>y</sub></span><sup>T</sup> + <span class="c gray sym" data-at="26,29" data-k="b_y">b<sub>y</sub></span>)</b-m>. The difference is the extra term <b-m tex="c_{t−1} Ω_c\T"><span class="c gold sym" data-at="0,7" data-k="c">c<sub>t−1</sub></span> <span class="c wblue sym" data-at="8,11" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span><sup>T</sup></b-m>: the RNN also takes in its own hidden state from the previous step, so its output at step <b-m tex="t">t</b-m> depends on every input before it, not just the current one. That's how it keeps context. The same weights are used at every step, so it can read sequences of any length.</div></aside>
+  <aside class="qc exam" data-qsrc="pp03-rnn-eq" data-b="cddas"><b>Old exam question:</b> Write the "equations" for a fully connected layer and an <b class="name">RNN</b>. Explain the reasoning behind the difference between the two.<div class="ans ghost-only">Fully connected layer: <b-m tex="a = g(x Ω\T + b)">a = g(<span class="c red sym" data-at="6,7" data-k="x">x</span> <span class="c wblue sym" data-at="8,9" data-k="Ω"><span class="Om">ω</span></span><sup>T</sup> + <span class="c gray sym" data-at="14,15" data-k="b">b</span>)</b-m>. <b class="name">RNN</b>: <b-m tex="c_{t} = g_1(x_{t} Ω_x\T + c_{t−1} Ω_c\T + b_c)"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>t</sub></span> = g<sub>1</sub>(<span class="c red sym" data-at="12,17" data-k="x">x<sub>t</sub></span> <span class="c wblue sym" data-at="18,21" data-k="Ω_x"><span class="Om">ω</span><sub>x</sub></span><sup>T</sup> + <span class="c gold sym" data-at="26,33" data-k="c">c<sub>t−1</sub></span> <span class="c wblue sym" data-at="34,37" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span><sup>T</sup> + <span class="c gray sym" data-at="42,45" data-k="b_c">b<sub>c</sub></span>)</b-m>, with output <b-m tex="y_{t} = g_2(c_{t} Ω_y\T + b_y)"><span class="c green sym" data-at="0,5" data-k="y">y<sub>t</sub></span> = g<sub>2</sub>(<span class="c gold sym" data-at="12,17" data-k="c">c<sub>t</sub></span> <span class="c wblue sym" data-at="18,21" data-k="Ω_y"><span class="Om">ω</span><sub>y</sub></span><sup>T</sup> + <span class="c gray sym" data-at="26,29" data-k="b_y">b<sub>y</sub></span>)</b-m>. The difference is the extra term <b-m tex="c_{t−1} Ω_c\T"><span class="c gold sym" data-at="0,7" data-k="c">c<sub>t−1</sub></span> <span class="c wblue sym" data-at="8,11" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span><sup>T</sup></b-m>: the <b class="name">RNN</b> also takes in its own hidden state from the previous step, so its output at step <b-m tex="t">t</b-m> depends on every input before it, not just the current one. That's how it keeps <b class="def">context</b>. The same <b class="def">weights</b> are used at every step, so it can read sequences of any length.</div></aside>
   
   <div class="wbox" style="height: 360pt" data-b="wibl5"></div>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>23</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>28</span></div></section>
 
 <section class="page" id="lec-tanh" data-view="slides workbook" data-topic="tanh" style="--gap: 22pt;">
   <h2 data-b="ov1jd">Activation Functions - <b class="def">tanh</b></h2>
@@ -4319,7 +4349,7 @@ L 380.16 124.5
 </b-fig>
   
   <p data-b="x0nx9">Why we use the <b class="def">tanh function</b> will become clear when we starting training <b class="name">RNNs</b> next lecture</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>24</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>29</span></div></section>
 
 <section class="page" id="lec-unrolled" data-view="slides workbook" data-topic="unrolling" style="--gap: 22pt;">
   <h2 data-b="g758b">Time After Time</h2>
@@ -4450,34 +4480,34 @@ L 380.16 124.5
   
   
   <p data-align="center" data-b="fxa8h">Unlike an <b class="ex">FFN</b>, this isn't four different layers: <br>every <b class="name">RNN</b> cell and <b class="name">output layer</b> shares<b class="take"> <u class="fill">the same weights</u></b>.</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>25</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>30</span></div></section>
 
 
 
 <section class="page" id="lec-exam-graph" data-view="slides workbook" data-topic="unrolling rnn-equations" style="--gap: 18.7pt;">
   <h2 data-b="qublq">RNNs (Old Exam Questions)</h2>
-  <aside class="qc exam" data-qsrc="pp03-rnn-graph" data-b="dllqf"><b>Old exam question:</b> Draw the computation graph for an <b class="name">RNN</b>, for the sentence "Good Luck", with a word level <b class="def">tokenizer</b>. Only output for the final <b class="def">token</b>.<div class="ans ghost-only">Two tokens, <b-m tex="x_{1}"><span class="c red sym" data-at="0,5" data-k="x">x<sub>1</sub></span></b-m> = "Good" and <b-m tex="x_{2}"><span class="c red sym" data-at="0,5" data-k="x">x<sub>2</sub></span></b-m> = "Luck" (each as its embedding), and two copies of the cell sharing <b-m tex="Ω_x"><span class="c wblue sym" data-at="0,3" data-k="Ω_x"><span class="Om">ω</span><sub>x</sub></span></b-m>, <b-m tex="Ω_c"><span class="c wblue sym" data-at="0,3" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span></b-m> and <b-m tex="b_c"><span class="c gray sym" data-at="0,3" data-k="b_c">b<sub>c</sub></span></b-m>. Start from <b-m tex="c_{0} = 0"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>0</sub></span> = 0</b-m>. Step 1: <b-m tex="c_{1} = g_1(x_{1} Ω_x\T + c_{0} Ω_c\T + b_c)"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>1</sub></span> = g<sub>1</sub>(<span class="c red sym" data-at="12,17" data-k="x">x<sub>1</sub></span> <span class="c wblue sym" data-at="18,21" data-k="Ω_x"><span class="Om">ω</span><sub>x</sub></span><sup>T</sup> + <span class="c gold sym" data-at="26,31" data-k="c">c<sub>0</sub></span> <span class="c wblue sym" data-at="32,35" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span><sup>T</sup> + <span class="c gray sym" data-at="40,43" data-k="b_c">b<sub>c</sub></span>)</b-m>, no output. Step 2: <b-m tex="c_{2} = g_1(x_{2} Ω_x\T + c_{1} Ω_c\T + b_c)"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>2</sub></span> = g<sub>1</sub>(<span class="c red sym" data-at="12,17" data-k="x">x<sub>2</sub></span> <span class="c wblue sym" data-at="18,21" data-k="Ω_x"><span class="Om">ω</span><sub>x</sub></span><sup>T</sup> + <span class="c gold sym" data-at="26,31" data-k="c">c<sub>1</sub></span> <span class="c wblue sym" data-at="32,35" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span><sup>T</sup> + <span class="c gray sym" data-at="40,43" data-k="b_c">b<sub>c</sub></span>)</b-m>, then the only output <b-m tex="ŷ = g_2(c_{2} Ω_y\T + b_y)"><span class="c gold sym" data-at="0,1" data-k="ŷ">ŷ</span> = g<sub>2</sub>(<span class="c gold sym" data-at="8,13" data-k="c">c<sub>2</sub></span> <span class="c wblue sym" data-at="14,17" data-k="Ω_y"><span class="Om">ω</span><sub>y</sub></span><sup>T</sup> + <span class="c gray sym" data-at="22,25" data-k="b_y">b<sub>y</sub></span>)</b-m>. Drawn: <b-m tex="c_{0}"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>0</sub></span></b-m> → cell 1 (with "Good" from below) → <b-m tex="c_{1}"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>1</sub></span></b-m> → cell 2 (with "Luck" from below) → <b-m tex="c_{2}"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>2</sub></span></b-m> → output layer → <b-m tex="ŷ"><span class="c gold sym" data-at="0,1" data-k="ŷ">ŷ</span></b-m>, with the shared weights feeding both cells.</div></aside>
+  <aside class="qc exam" data-qsrc="pp03-rnn-graph" data-b="dllqf"><b>Old exam question:</b> Draw the computation graph for an <b class="name">RNN</b>, for the sentence "Good Luck", with a word level <b class="def">tokenizer</b>. Only output for the final <b class="def">token</b>.<div class="ans ghost-only">Two <b class="def">tokens</b>, <b-m tex="x_{1}"><span class="c red sym" data-at="0,5" data-k="x">x<sub>1</sub></span></b-m> = "Good" and <b-m tex="x_{2}"><span class="c red sym" data-at="0,5" data-k="x">x<sub>2</sub></span></b-m> = "Luck" (each as its <b class="def">embedding</b>), and two copies of the cell sharing <b-m tex="Ω_x"><span class="c wblue sym" data-at="0,3" data-k="Ω_x"><span class="Om">ω</span><sub>x</sub></span></b-m>, <b-m tex="Ω_c"><span class="c wblue sym" data-at="0,3" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span></b-m> and <b-m tex="b_c"><span class="c gray sym" data-at="0,3" data-k="b_c">b<sub>c</sub></span></b-m>. Start from <b-m tex="c_{0} = 0"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>0</sub></span> = 0</b-m>. Step 1: <b-m tex="c_{1} = g_1(x_{1} Ω_x\T + c_{0} Ω_c\T + b_c)"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>1</sub></span> = g<sub>1</sub>(<span class="c red sym" data-at="12,17" data-k="x">x<sub>1</sub></span> <span class="c wblue sym" data-at="18,21" data-k="Ω_x"><span class="Om">ω</span><sub>x</sub></span><sup>T</sup> + <span class="c gold sym" data-at="26,31" data-k="c">c<sub>0</sub></span> <span class="c wblue sym" data-at="32,35" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span><sup>T</sup> + <span class="c gray sym" data-at="40,43" data-k="b_c">b<sub>c</sub></span>)</b-m>, no output. Step 2: <b-m tex="c_{2} = g_1(x_{2} Ω_x\T + c_{1} Ω_c\T + b_c)"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>2</sub></span> = g<sub>1</sub>(<span class="c red sym" data-at="12,17" data-k="x">x<sub>2</sub></span> <span class="c wblue sym" data-at="18,21" data-k="Ω_x"><span class="Om">ω</span><sub>x</sub></span><sup>T</sup> + <span class="c gold sym" data-at="26,31" data-k="c">c<sub>1</sub></span> <span class="c wblue sym" data-at="32,35" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span><sup>T</sup> + <span class="c gray sym" data-at="40,43" data-k="b_c">b<sub>c</sub></span>)</b-m>, then the only output <b-m tex="ŷ = g_2(c_{2} Ω_y\T + b_y)"><span class="c gold sym" data-at="0,1" data-k="ŷ">ŷ</span> = g<sub>2</sub>(<span class="c gold sym" data-at="8,13" data-k="c">c<sub>2</sub></span> <span class="c wblue sym" data-at="14,17" data-k="Ω_y"><span class="Om">ω</span><sub>y</sub></span><sup>T</sup> + <span class="c gray sym" data-at="22,25" data-k="b_y">b<sub>y</sub></span>)</b-m>. Drawn: <b-m tex="c_{0}"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>0</sub></span></b-m> → cell 1 (with "Good" from below) → <b-m tex="c_{1}"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>1</sub></span></b-m> → cell 2 (with "Luck" from below) → <b-m tex="c_{2}"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>2</sub></span></b-m> → output layer → <b-m tex="ŷ"><span class="c gold sym" data-at="0,1" data-k="ŷ">ŷ</span></b-m>, with the shared <b class="def">weights</b> feeding both cells.</div></aside>
   <div class="wbox" style="height: 358pt" data-b="u40pu"></div>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>26</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>31</span></div></section>
 
 <section class="page" id="lec-hand-step" data-view="slides" data-topic="rnn-equations rnn-pytorch" style="--gap: 14.8pt;">
   <h2 data-b="i6ble">Python RNN by Hand - Recurrent Layer</h2>
   <p data-align="center" data-b="veeq7">One <b class="def">step</b> is the <b class="name">RNN</b> equation: <b-m tex="c_{t} = tanh(x_{t} Ω_x\T + c_{t−1} Ω_c\T + b_c)"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>t</sub></span> = tanh(<span class="c red sym" data-at="13,18" data-k="x">x<sub>t</sub></span> <span class="c wblue sym" data-at="19,22" data-k="Ω_x"><span class="Om">ω</span><sub>x</sub></span><sup>T</sup> + <span class="c gold sym" data-at="27,34" data-k="c">c<sub>t−1</sub></span> <span class="c wblue sym" data-at="35,38" data-k="Ω_c"><span class="Om">ω</span><sub>c</sub></span><sup>T</sup> + <span class="c gray sym" data-at="43,46" data-k="b_c">b<sub>c</sub></span>)</b-m></p>
   <b-code lang="python" chain="" data-b="vobeq"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div><div>11</div><div>12</div><div>13</div><div>14</div><div>15</div><div>16</div><div>17</div><div>18</div><div>19</div></div><div class="src"><div class="ln"><span class="kw">class</span> <span class="def">RNNLayer</span>:</div><div class="ln">    <span class="kw">def</span> <span class="def">__init__</span>(self, n_in, n_h):</div><div class="ln">        self.<span class="cc blue">Wx</span> = torch.randn(n_h, n_in) / n_in**<span class="nu nn">0.5</span></div><div class="ln">        self.<span class="cc blue">Wc</span> = torch.randn(n_h, n_h) / n_h**<span class="nu nn">0.5</span></div><div class="ln">        self.<span class="cc gray">b</span> = torch.zeros(n_h)</div><div class="ln"></div><div class="ln">    <span class="kw">def</span> <span class="def">_step</span>(self, <span class="cc red">x_t</span>, <span class="cc gold">c_prev</span>):  <span class="cm"># one word, c_t</span></div><div class="ln">        <span class="ctl">return</span> torch.tanh(<span class="cc red">x_t</span> @ self.<span class="cc blue">Wx</span>.T + <span class="cc gold">c_prev</span> @ self.<span class="cc blue">Wc</span>.T + self.<span class="cc gray">b</span>)</div><div class="ln">        </div><div class="ln">    <span class="kw">def</span> <span class="def">forward</span>(self, X):  <span class="cm"># (B, T, n_in)</span></div><div class="ln">        B, T, _ = X.shape</div><div class="ln">        <span class="cc gold">c</span> = torch.zeros(B, self.<span class="cc blue">Wc</span>.shape[<span class="nu nn">0</span>])  <span class="cm"># c_0</span></div><div class="ln">        self.states = [<span class="cc gold">c</span>]  <span class="cm"># keep every c_t for BPTT</span></div><div class="ln">        </div><div class="ln">        <span class="ctl">for</span> t <span class="kw">in</span> <span class="bi">range</span>(T):  <span class="cm"># one token at a time</span></div><div class="ln">            <span class="cc gold">c</span> = self._step(X[:, t], <span class="cc gold">c</span>)  <span class="cm"># same weights, C is our "context"</span></div><div class="ln">            self.states.append(<span class="cc gold">c</span>)</div><div class="ln">            </div><div class="ln">        <span class="ctl">return</span> torch.stack(self.states[<span class="nu nn">1</span>:], dim=<span class="nu nn">1</span>)</div></div></b-code>
   <p data-align="center" data-b="z41vp">The <b class="ex"><span class="mono">forward pass</span></b> is <u class="fill">a loop over the tokens</u>, reusing the<b class="take"> same weights</b></p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>27</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>32</span></div></section>
 
 <section class="page" id="lec-exam-recurrent" data-view="slides workbook" data-topic="rnn unrolling" style="--gap: 22pt;">
   <h2 data-b="xryow">What Makes Them "Recurrent"? (Old Exam Question)</h2>
   <aside class="qc exam" data-qsrc="pp03-rnn-recurrent" data-b="xy6gk"><b>Old exam question:</b> Why do we call them recurrent neural networks? What makes them "recurrent"?<div class="ans ghost-only">The same cell is applied again at every step of the sequence, and its hidden state from one step is fed back in as an input at the next: <b-m tex="c_{t}"><span class="c gold sym" data-at="0,5" data-k="c">c<sub>t</sub></span></b-m> is computed from <b-m tex="c_{t−1}"><span class="c gold sym" data-at="0,7" data-k="c">c<sub>t−1</sub></span></b-m>, which was computed from <b-m tex="c_{t−2}"><span class="c gold sym" data-at="0,7" data-k="c">c<sub>t−2</sub></span></b-m>, and so on. That loop (a recurrence) is what makes them recurrent. Unrolled, it's one copy of the cell per token, all sharing the same weights.</div></aside>
   <div class="wbox" style="height: 340pt" data-b="qlksb"></div>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>28</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>33</span></div></section>
 
 <section class="page" id="lec-forward-setup" data-view="slides" data-topic="rnn-equations rnn" style="--gap: 22pt;">
   <h2 data-b="jm6bv">The Forward Pass</h2>
   <p data-b="z1at6">Our <b class="def">tokens</b>, a random <b class="def">embedding table</b> and <b class="def">output layer</b>, and our two weight matrices:</p>
   <b-code lang="python" data-b="nosjb"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div><div>11</div><div>12</div><div>13</div><div>14</div><div>15</div><div>16</div><div>17</div></div><div class="src"><div class="ln"><span class="kw">import</span> re</div><div class="ln"><span class="kw">import</span> numpy <span class="kw">as</span> np</div><div class="ln"><span class="kw">import</span> torch</div><div class="ln">text = <span class="st">"""Cheer, cheer for old Notre Dame,</span></div><div class="ln"><span class="st">Wake up the echoes cheering her name,</span></div><div class="ln"><span class="st">Send a volley cheer on high,</span></div><div class="ln"><span class="st">Shake down the thunder from the sky."""</span></div><div class="ln">tokens = re.sub(<span class="st">r"[^a-z ]"</span>, <span class="st">" "</span>, text.lower()).split()</div><div class="ln">vocab = <span class="ty">list</span>(<span class="ty">dict</span>.fromkeys(tokens))</div><div class="ln">ids = [vocab.index(t) <span class="ctl">for</span> t <span class="kw">in</span> tokens]</div><div class="ln">rng = np.random.default_rng(<span class="nu nn">0</span>)</div><div class="ln"><span class="cc blue">E</span> = torch.tensor(rng.normal(size=(<span class="nu nn">22</span>, <span class="nu nn">2</span>)).round(<span class="nu nn">1</span>),</div><div class="ln">                 dtype=torch.float32)  <span class="cm"># embeddings</span></div><div class="ln"><span class="cc blue">W_y</span> = torch.tensor(rng.normal(size=(<span class="nu nn">22</span>, <span class="nu nn">2</span>)).round(<span class="nu nn">1</span>),</div><div class="ln">                   dtype=torch.float32)  <span class="cm"># output layer</span></div><div class="ln"><span class="cc blue">W_x</span> = torch.tensor([[<span class="nu nn">1.0</span>, <span class="nu nn">0.5</span>], [-<span class="nu nn">0.5</span>, <span class="nu nn">1.0</span>]])</div><div class="ln"><span class="cc blue">W_c</span> = torch.tensor([[<span class="nu nn">0.5</span>, -<span class="nu nn">0.5</span>], [<span class="nu nn">0.5</span>, <span class="nu nn">0.5</span>]])</div></div></b-code>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>29</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>34</span></div></section>
 
 <section class="page" id="lec-forward" data-view="slides workbook" data-topic="rnn-equations rnn" style="--gap: 22pt;">
   <h2 data-b="gdsrs">The Forward Pass</h2>
@@ -4488,7 +4518,7 @@ L 380.16 124.5
 [<span class="otk" data-f="blue"><span class="oq">'</span>thunder<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>from<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>the<span class="oq">'</span></span>] <span class="ow">tensor</span>([<span class="nu nn">-0.9770</span>,  <span class="nu nn">0.2170</span>])</pre></b-out>
   
   <p data-align="center" data-b="nnjbn">The three <b-tok v="march" t="the" data-f="yellow" title="Victory March words: &quot;the&quot; = 7"><span class="tk-t">the</span><span class="tk-id">7</span></b-tok>s have different <b class="ex"><u class="fill">context</u></b>, so a later <b class="ex"><span class="mono">_step</span></b> can tell them apart</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>30</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>35</span></div></section>
 
 <section class="page" id="lec-hidden" data-view="slides workbook" data-topic="rnn-equations rnn" style="--gap: 22pt;">
   <h2 data-b="g33k1">Context of a Token</h2>
@@ -5249,7 +5279,7 @@ L 113.892344 12.290191
 </svg>
 </b-fig>
   <p data-align="center" data-b="hwt2h"><span class="note"><b class="gray">NOTE:</b> The <b class="def">context</b> of what we've seen so far is often called the <b class="def">hidden state</b></span></p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>31</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>36</span></div></section>
 
 
 
@@ -5261,15 +5291,15 @@ L 113.892344 12.290191
 <span class="ow">tensor</span>([<span class="nu nn">-0.9790</span>, <span class="nu nn">-0.3550</span>])
 <span class="ow">tensor</span>(<span class="nu nn">0.0900</span>)</pre></b-out>
   
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>32</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>37</span></div></section>
 
 <section class="page" id="lec-outputs" data-view="slides workbook" data-topic="rnn-equations">
   <h2 data-b="vsl81">Output from an RNN</h2>
-  <p data-b="yywt8">For our task of predicting the next <b class="def">token</b> in a sequence, the output from our <b class="name">RNNs</b> <b class="take">output layer</b> is a probability of every <b class="def">token</b> in our vocabulary being the next <b class="def">token</b></p>
+  <p data-b="yywt8">For our task of predicting the next <b class="def">token</b> in a sequence, the output from our <b class="name">RNNs</b> <b class="take">output layer</b> is a probability of every <b class="def">token</b> in our <b class="def">vocabulary</b> being the next <b class="def">token</b></p>
   
   <b-eq data-align="center" data-b="drrub" class="">
-    <eq-row note="the prediction at step t">\yhat_{t} = \text{softmax}\bp{c_{t} \Omega_{y}\T + b_y}</eq-row>
-  <div class="eq-ml" data-rt=""><div class="eqml flush" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">the prediction at step t</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-9"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mtext>ŷ</mtext><mi mathvariant="normal">𝐭</mi></msub></mrow></mrow><mo>=</mo><mtext>softmax</mtext><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mrow class="sym sym-DCB439 sa-30-35"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐜</mi><mi mathvariant="normal">𝐭</mi></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-36-46"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mi mathvariant="normal">𝐲</mi></msub></mrow></mrow><mrow><mi mathvariant="normal">T</mi><mspace></mspace></mrow></msup><mo>+</mo><mrow class="sym sym-666666 sa-51-54"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mi mathvariant="normal">𝐲</mi></msub></mrow></mrow><mo fence="true" form="postfix" stretchy="true">)</mo></mrow></mrow></math></div></div></div></b-eq>
+    <eq-row note="the prediction at step t">\yhat_{t} = \text{softmax}\bp{\lk{purple}{c_{t} \Omega_{y}\T + b_y}}</eq-row>
+  <div class="eq-ml" data-rt=""><div class="eqml flush" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">the prediction at step t</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-9"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mtext>ŷ</mtext><mi mathvariant="normal">𝐭</mi></msub></mrow></mrow><mo>=</mo><mtext>softmax</mtext><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mrow class="lk-purple"><mrow class="sym sym-DCB439 sa-42-47"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#DCB439;"><mi mathvariant="normal">𝐜</mi><mi mathvariant="normal">𝐭</mi></msub></mrow></mrow><msup><mrow class="sym sym-1155CC sa-48-58"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#1155CC;"><mi mathvariant="normal">𝛀</mi><mi mathvariant="normal">𝐲</mi></msub></mrow></mrow><mrow><mi mathvariant="normal">T</mi><mspace></mspace></mrow></msup><mo>+</mo><mrow class="sym sym-666666 sa-63-66"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><msub style="color:#666666;"><mi mathvariant="normal">𝐛</mi><mi mathvariant="normal">𝐲</mi></msub></mrow></mrow></mrow><mo fence="true" form="postfix" stretchy="true">)</mo></mrow></mrow></math></div></div></div></b-eq>
   <b-fig src="fig/next-word.svg" alt="Bars for the 22 words, tallest first: the at about 0.165, wake 0.123, from 0.115, then echoes (in green) at 0.090, falling to under 0.01 for the last few, with a dashed line at 1/22" data-b="aw3q4" style="--ar: 2.844;"><svg xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 384 135" xmlns="http://www.w3.org/2000/svg" version="1.1">
  <metadata>
   <rdf:rdf xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -5959,7 +5989,7 @@ L 380.16 86.4
 </b-fig>
   <p data-align="center" data-b="n5u20">After <b-tok v="march" t="wake" data-f="purple" title="Victory March words: &quot;wake&quot; = 5"><span class="tk-t">wake</span><span class="tk-id">5</span></b-tok> <b-tok v="march" t="up" data-f="green" title="Victory March words: &quot;up&quot; = 6"><span class="tk-t">up</span><span class="tk-id">6</span></b-tok> <b-tok v="march" t="the" data-f="yellow" title="Victory March words: &quot;the&quot; = 7"><span class="tk-t">the</span><span class="tk-id">7</span></b-tok>: <b-tok v="march" t="echoes" data-f="red" title="Victory March words: &quot;echoes&quot; = 8"><span class="tk-t">echoes</span><span class="tk-id">8</span></b-tok> gets <span class="num">0.090</span></p>
   <p data-align="center" data-push="" data-b="ci5lq">This is identical to how an <b class="ex"><span class="mono">LLM</span></b> like <b class="name">ChatGPT</b> or <b class="name">Claude</b> creates output too!</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>33</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>38</span></div></section>
 
 
 
@@ -7019,7 +7049,7 @@ z
 </svg>
 </b-fig>
   
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>34</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>39</span></div></section>
 
 
 
@@ -7027,7 +7057,7 @@ z
   <h2 data-b="hwgud">Python RNN by Hand - Linear <b class="take">Output</b> Layer and Network</h2>
   <p data-b="sneu0">We can use the same <span class="mono"><b class="ex">LinearLayer</b></span> and <span class="mono"><b class="ex">Network</b></span> as last time.</p>
   <b-code lang="python" chain="" data-b="xxbht"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div><div>11</div><div>12</div><div>13</div><div>14</div><div>15</div><div>16</div><div>17</div></div><div class="src"><div class="ln"><span class="kw">class</span> <span class="def">LinearLayer</span>:</div><div class="ln">    <span class="kw">def</span> <span class="def">__init__</span>(self, n_in, n_out):</div><div class="ln">        self.<span class="cc blue">W</span> = torch.randn(n_out, n_in) * (<span class="nu nn">2</span>/n_in)**<span class="nu nn">0.5</span></div><div class="ln">        self.<span class="cc gray">b</span> = torch.zeros(n_out)</div><div class="ln"></div><div class="ln">    <span class="kw">def</span> <span class="def">forward</span>(self, X):  <span class="cm"># every c_t at once</span></div><div class="ln">        self.X = X         <span class="cm"># keep for backward</span></div><div class="ln">        <span class="ctl">return</span> X @ self.<span class="cc blue">W</span>.T + self.<span class="cc gray">b</span></div><div class="ln"></div><div class="ln"><span class="kw">class</span> <span class="def">Network</span>:</div><div class="ln">    <span class="kw">def</span> <span class="def">__init__</span>(self, layers):</div><div class="ln">        self.layers = layers</div><div class="ln"></div><div class="ln">    <span class="kw">def</span> <span class="def">forward</span>(self, X):</div><div class="ln">        <span class="ctl">for</span> layer <span class="kw">in</span> self.layers:</div><div class="ln">            X = layer.forward(X)</div><div class="ln">        <span class="ctl">return</span> X  <span class="cm"># logits</span></div></div></b-code>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>35</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>40</span></div></section>
 
 <section class="page" id="lec-hand-run" data-view="slides" data-topic="rnn-equations rnn-pytorch" style="--gap: 17.1pt;">
   <h2 data-b="l5taa">Running Our RNN by Hand</h2>
@@ -7036,14 +7066,14 @@ z
 <span class="olab f-gold">hidden states:</span> <span class="nu f-gold">27</span>
 <span class="olab f-blue">weights:</span> <span class="nu f-blue">120</span></pre></b-out>
   <p data-align="center" data-b="pyizz">The number of weights <b class="take">doesn't depend on how long the input sequence is</b>.</p>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>36</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>41</span></div></section>
 
 <section class="page s-tight" id="lec-generation" data-view="slides workbook" data-topic="uses generation">
   <h2 data-b="vhsat">Text Generation</h2>
   <p data-b="s172u">Predict the next <b class="def">token</b>, then <u class="fill">feed it back in as the next input</u>. We call this process <b class="def">autoregressive</b> text generation</p>
   <b-code lang="python" out="below" chain="" data-b="mka8d"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div><div>11</div><div>12</div><div>13</div><div>14</div><div>15</div><div>16</div><div>17</div><div>18</div></div><div class="src"><div class="ln"><span class="kw">import</span> re</div><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln">song = <span class="st">"""Cheer, cheer for old Notre Dame,</span></div><div class="ln"><span class="st">Wake up the echoes cheering her name,</span></div><div class="ln"><span class="st">Send a volley cheer on high,</span></div><div class="ln"><span class="st">Shake down the"""</span></div><div class="ln"></div><div class="ln">split_song = re.sub(<span class="st">r"[^a-z ]"</span>, <span class="st">" "</span>, text.lower()).split() <span class="cm"># split song into tokens</span></div><div class="ln">num_new_tokens = <span class="nu nn">10</span> <span class="cm"># generate 3 new tokens</span></div><div class="ln"></div><div class="ln"><span class="ctl">for</span> t <span class="kw">in</span> <span class="bi">range</span>(num_new_tokens):</div><div class="ln">    <span class="cm"># get the token IDs for each token in our song</span></div><div class="ln">    X = torch.tensor([[vocab.index(token) <span class="ctl">for</span> token <span class="kw">in</span> split_song]])</div><div class="ln">    logits = model.forward(X) <span class="cm"># run our RNN on the token IDs to produce prediction logits</span></div><div class="ln">    split_song.append(vocab[logits[<span class="nu nn">0</span>, -<span class="nu nn">1</span>].argmax()]) <span class="cm"># append the most likely next token to the song</span></div><div class="ln"></div><div class="ln"><span class="bi">print</span>(split_song)  <span class="cm"># print original song with the 5 new predicted tokens on the end</span></div></div></b-code>
   <b-out wrap="" data-b="h7a5g"><div class="label">Output</div><pre>[<span class="otk" data-f="purple"><span class="oq">'</span>cheer<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>cheer<span class="oq">'</span></span>, <span class="otk" data-f="green"><span class="oq">'</span>for<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>old<span class="oq">'</span></span>, <span class="otk" data-f="red"><span class="oq">'</span>notre<span class="oq">'</span></span>, <span class="otk" data-f="blue"><span class="oq">'</span>dame<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>wake<span class="oq">'</span></span>, <span class="otk" data-f="green"><span class="oq">'</span>up<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>the<span class="oq">'</span></span>, <span class="otk" data-f="red"><span class="oq">'</span>echoes<span class="oq">'</span></span>, <span class="otk" data-f="blue"><span class="oq">'</span>cheering<span class="oq">'</span></span>, <span class="otk" data-f="green"><span class="oq">'</span>her<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>name<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>send<span class="oq">'</span></span>, <span class="otk" data-f="red"><span class="oq">'</span>a<span class="oq">'</span></span>, <span class="otk" data-f="blue"><span class="oq">'</span>volley<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>cheer<span class="oq">'</span></span>, <span class="otk" data-f="green"><span class="oq">'</span>on<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>high<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>shake<span class="oq">'</span></span>, <span class="otk" data-f="red"><span class="oq">'</span>down<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>the<span class="oq">'</span></span>, <span class="otk" data-f="blue"><span class="oq">'</span>thunder<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>from<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>the<span class="oq">'</span></span>, <span class="otk" data-f="green"><span class="oq">'</span>sky<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>the<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>name<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>the<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>name<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>the<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>name<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>the<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>name<span class="oq">'</span></span>, <span class="otk" data-f="yellow"><span class="oq">'</span>the<span class="oq">'</span></span>, <span class="otk" data-f="purple"><span class="oq">'</span>name<span class="oq">'</span></span>]</pre></b-out>
-<div class="foot" data-rt=""><span>Recurrent Neural Networks · RNNs</span><span>37</span></div></section>
+<div class="foot" data-rt=""><span>Recurrent Neural Networks · Section 5: RNNs</span><span>42</span></div></section>
 
 
 
@@ -7105,6 +7135,131 @@ z
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="card-defs" aria-hidden="true"><div class="card-def" data-card="context"><h2 data-b="fuxsh">Context</h2>
+  <p data-b="3pjhb"><b class="def">Context</b>: the retrieved text the model reads before it answers.</p>
+  <svg class="draw" viewBox="0 0 560 250" role="img" aria-label="The chat prompt the model reads: im_start user, Answer using the course schedule., Schedule: with two retrieved rows highlighted in green, the first Wednesday, December 9: Exam 02, then Question: When is Exam 02?, im_end, im_start assistant and an empty think block" data-b="jdmoi">
+    <defs></defs>
+    <rect x="20.0" y="10.0" width="520.0" height="230.0" rx="8.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"></rect>
+    <text x="44.0" y="34.0" font-size="11.0" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start">&lt;|im_start|&gt;user</text>
+    <text x="44.0" y="53.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Answer using the course schedule.</text>
+    <text x="44.0" y="91.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Schedule:</text>
+    <rect x="36.0" y="97.0" width="420.0" height="18.0" rx="3.0" fill="#D9EAD3" stroke="#93C47D" stroke-width="1.0"></rect>
+    <text x="44.0" y="110.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">- Wednesday, December 9: Exam 02</text>
+    <rect x="36.0" y="116.0" width="420.0" height="18.0" rx="3.0" fill="#D9EAD3" stroke="#93C47D" stroke-width="1.0"></rect>
+    <text x="44.0" y="129.0" font-size="11.0" fill="#000000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">- (the second closest row)</text>
+    <text x="44.0" y="167.0" font-size="11.0" fill="#CC0000" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start" font-weight="bold">Question: When is Exam 02?</text>
+    <text x="44.0" y="186.0" font-size="11.0" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start">&lt;|im_end|&gt;</text>
+    <text x="44.0" y="205.0" font-size="11.0" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start">&lt;|im_start|&gt;assistant</text>
+    <text x="44.0" y="224.0" font-size="11.0" fill="#666666" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="start">&lt;think&gt; &lt;/think&gt;</text>
+    <text x="528.0" y="108.0" font-size="10.0" fill="#6AA84F" font-family="Arial, Helvetica, sans-serif" text-anchor="end" font-weight="bold">retrieved</text>
+  </svg>
+  <p data-b="3b0hm"><b class="take">Context goes before the question</b>: the model reads left to right, so text placed earlier conditions the answer.</p></div><div class="card-def" data-card="forward-pass"><h2 data-b="piaqw">Forward pass</h2>
+  <p data-b="g46it"><b class="def">Forward pass</b>: one trip through all <span class="num">28</span> blocks, the model's whole <b class="def">budget</b> for <b class="take">one token</b>.</p>
+  <svg class="draw" viewBox="0 0 208 224" role="img" aria-label="Two copies of Qwen3-0.6B, each a stack of 28 blocks. One reads '... sat on' and writes ' the' (easy), the other reads '... at the farmers' market?' and writes the first digit of the answer (hard). The two cost the same: one pass through all 28 blocks, every one of the 596.0 M weights used once." data-b="y2u81">
+    <defs>
+      <marker id="ah000000-ds8jn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#000000"></path>
+      </marker>
+    </defs>
+    <g id="one-pass-ds8jn-s4" transform="translate(-316 -19)">
+      <rect x="320.0" y="205.0" width="200.0" height="34.0" rx="5.0" fill="#F4CCCC" stroke="#E06666" stroke-width="1.4"></rect>
+      <text x="420.0" y="221.0" font-size="10.5" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">... at the farmers' market?</text>
+      <text x="420.0" y="231.0" font-size="7.3" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">the text so far</text>
+    </g>
+    <g id="one-pass-ds8jn-s5" transform="translate(-316 -19)">
+      <rect x="330.0" y="62.0" width="180.0" height="126.0" rx="8.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"></rect>
+      <rect x="350.0" y="162.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="173.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 1</text>
+      <rect x="350.0" y="142.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="153.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 2</text>
+      <rect x="350.0" y="122.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="133.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 3</text>
+      <rect x="350.0" y="90.0" width="140.0" height="16.0" rx="4.0" fill="#C9DAF8" stroke="#6D9EEB" stroke-width="1.0"></rect>
+      <text x="420.0" y="101.5" font-size="8.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">block 28</text>
+      <text x="420.0" y="117.0" font-size="10.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">⋮</text>
+      <text x="420.0" y="79.0" font-size="10.0" fill="#000000" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-weight="bold">Qwen3-0.6B</text>
+    </g>
+    <line x1="104" y1="185" x2="104" y2="171" stroke="#000000" stroke-width="1.3" marker-end="url(#ah000000-ds8jn)" data-a="one-pass-ds8jn-s4" data-b="one-pass-ds8jn-s5" data-a-at="t:0.500:1" data-b-at="b:0.500:2"></line>
+    <g id="one-pass-ds8jn-s6" transform="translate(-316 -19)">
+      <rect x="390.0" y="23.0" width="60.0" height="30.0" rx="5.0" fill="#FFF2CC" stroke="#DCB439" stroke-width="1.4"></rect>
+      <text x="420.0" y="43.0" font-size="14.0" fill="#DCB439" font-family="Consolas, 'Inconsolata LGC', monospace" text-anchor="middle" font-weight="bold">1</text>
+    </g>
+    <text x="64" y="23" font-size="8.0" fill="#666666" font-family="Arial, Helvetica, sans-serif" text-anchor="end">first digit</text>
+    <line x1="104" y1="42" x2="104" y2="35" stroke="#000000" stroke-width="1.3" marker-end="url(#ah000000-ds8jn)" data-a="one-pass-ds8jn-s5" data-b="one-pass-ds8jn-s6" data-a-at="t:0.500:1" data-b-at="b:0.500:1"></line>
+    <text x="144" y="23" font-size="9.0" fill="#666666" font-family="Arial, Helvetica, sans-serif" text-anchor="start" font-weight="bold">hard</text>
+  </svg>
+  <p data-b="igxav"><b class="warn">An easy token and a hard one cost the same</b>: every one of the <span class="num">596.0</span>M weights, used once. More thinking tokens buy <b class="take">more passes</b>.</p></div><div class="card-def" data-card="nn-linear"><h2 data-b="om4u1">nn.Linear</h2>
+  <p data-b="ufrn0">A <b class="def">linear layer</b>: every input times a weight, plus a bias. <span class="mono">nn.Linear(4, 2)</span> takes in <span class="num">4</span> numbers and gives back <span class="num">2</span>, with its weights already set to small random numbers.</p>
+  <b-eq data-b="qerex" class="">
+    <eq-row note="Ω and b are learned">\yhat = x\,\Omega^{T} + b</eq-row>
+  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note"><span class="Om">ω</span> and b are learned</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mrow class="sym sym-DCB439 sa-0-5"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mtext style="color:#DCB439;">ŷ</mtext></mrow></mrow><mo>=</mo><mrow class="sym sym-CC0000 sa-8-9"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#CC0000;">𝐱</mi></mrow></mrow><mspace width="0.1667em"></mspace><msup><mrow class="sym sym-1155CC sa-11-17"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#1155CC;">𝛀</mi></mrow></mrow><mi mathvariant="normal">T</mi></msup><mo>+</mo><mrow class="sym sym-666666 sa-24-25"><mpadded width="0.1px"><mphantom><msub><mi mathvariant="normal">X</mi><mi mathvariant="normal">Q</mi></msub></mphantom></mpadded><mrow><mi style="color:#666666;">𝐛</mi></mrow></mrow></mrow></math></div></div></div></b-eq>
+  <b-code lang="python" data-b="1qs9d"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"><span class="kw">from</span> torch <span class="kw">import</span> nn</div><div class="ln"></div><div class="ln">layer = nn.Linear(<span class="nu nn">4</span>, <span class="nu nn">2</span>)</div><div class="ln"><span class="bi">print</span>(layer.<span class="cc blue">weight</span>.shape, layer.<span class="cc gray">bias</span>.shape)</div><div class="ln"></div><div class="ln"><span class="cc red">x</span> = torch.randn(<span class="nu nn">5</span>, <span class="nu nn">4</span>)  <span class="cm"># a batch of 5</span></div><div class="ln"><span class="bi">print</span>(layer(<span class="cc red">x</span>).shape)</div></div></b-code>
+  <b-out data-b="c4tvl"><div class="label">Output</div><pre>torch.Size([<span class="nu nn">2</span>, <span class="nu nn">4</span>]) torch.Size([<span class="nu nn">2</span>])
+torch.Size([<span class="nu nn">5</span>, <span class="nu nn">2</span>])</pre></b-out>
+  <p data-b="k8a5i">PyTorch stores the weights <b class="warn">the other way round</b>, as <span class="mono">[2, 4]</span> (one row per output), and flips them before multiplying. A whole batch goes through at once, along the last dimension, and <span class="mono">bias=False</span> drops <b-m tex="b"><span class="c gray sym" data-at="0,1" data-k="b">b</span></b-m>.</p></div><div class="card-def" data-card="np-random-default-rng"><h2 data-b="lshia">np.random.default_rng</h2>
+  <p data-b="0lo12">NumPy's random number generator, made from a seed. Ask it for numbers and it gives <b class="take">the same ones every run</b>, sharing no state with anything else.</p>
+  <b-code lang="python" data-b="6jc9e"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div><div class="src"><div class="ln"><span class="kw">import</span> numpy <span class="kw">as</span> np</div><div class="ln"></div><div class="ln">rng = np.random.default_rng(<span class="nu nn">0</span>)</div><div class="ln"><span class="bi">print</span>(rng.normal(size=(<span class="nu nn">2</span>, <span class="nu nn">3</span>)).round(<span class="nu nn">2</span>))</div><div class="ln"><span class="bi">print</span>(rng.integers(<span class="nu nn">0</span>, <span class="nu nn">10</span>, size=<span class="nu nn">5</span>))</div><div class="ln"><span class="bi">print</span>(rng.choice([<span class="st">"rock"</span>, <span class="st">"paper"</span>, <span class="st">"scissors"</span>]))</div></div></b-code>
+  <b-out data-b="keuxt"><div class="label">Output</div><pre>[[ <span class="nu nn">0.13</span> <span class="nu nn">-0.13</span>  <span class="nu nn">0.64</span>]
+ [ <span class="nu nn">0.1</span>  <span class="nu nn">-0.54</span>  <span class="nu nn">0.36</span>]]
+[<span class="nu nn">5</span> <span class="nu nn">6</span> <span class="nu nn">9</span> <span class="nu nn">7</span> <span class="nu nn">6</span>]
+paper</pre></b-out>
+  <p data-b="zgjie"><span class="mono">rng.normal</span> is the standard normal, <span class="mono">rng.integers(low, high)</span> leaves out <span class="mono">high</span>, and <span class="mono">rng.choice</span> picks from a list.</p></div><div class="card-def" data-card="softmax"><h2 data-b="miurg">Softmax</h2>
+  <p data-b="afj23">Turns a row of scores into <b class="def">probabilities</b>: all positive, and they sum to <span class="num">1</span>. Bigger scores get more of the total.</p>
+  <b-eq data-b="fzhm9" class="">
+    <eq-row note="each score, exponentiated, over the total of them all">\text{softmax}(z)_i = \frac{e^{z_i}}{\sum_j e^{z_j}}</eq-row>
+  <div class="eq-ml" data-rt=""><div class="eqml" role="math"><div class="eqml-n"></div><div class="eqml-e"><div class="eqml-note">each score, exponentiated, over the total of them all</div><math display="block" displaystyle="true" style="display:inline-block"><mrow><mtext>softmax</mtext><msub><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi mathvariant="normal">z</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mi mathvariant="normal">i</mi></msub><mo>=</mo><mfrac><msup><mi mathvariant="normal">e</mi><msub class="tml-sml-pad"><mi mathvariant="normal">z</mi><mi scriptlevel="2">i</mi></msub></msup><mrow><msub><mo movablelimits="false">∑</mo><mi mathvariant="normal">j</mi></msub><msup><mi mathvariant="normal">e</mi><msub class="tml-sml-pad"><mi mathvariant="normal">z</mi><mi scriptlevel="2">j</mi></msub></msup></mrow></mfrac></mrow></math></div></div></div></b-eq>
+  <b-code lang="python" data-b="zy03y"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln">z = torch.tensor([[<span class="nu nn">2.0</span>, <span class="nu nn">1.0</span>, <span class="nu nn">0.1</span>],</div><div class="ln">                  [<span class="nu nn">102.0</span>, <span class="nu nn">101.0</span>, <span class="nu nn">100.1</span>]])</div><div class="ln">probs = torch.softmax(z, dim=-<span class="nu nn">1</span>)</div><div class="ln"><span class="bi">print</span>(probs)</div><div class="ln"><span class="bi">print</span>(probs.sum(dim=-<span class="nu nn">1</span>))</div></div></b-code>
+  <b-out data-b="einwq"><div class="label">Output</div><pre><span class="ow">tensor</span>([[<span class="nu nn">0.6590</span>, <span class="nu nn">0.2424</span>, <span class="nu nn">0.0986</span>],
+        [<span class="nu nn">0.6590</span>, <span class="nu nn">0.2424</span>, <span class="nu nn">0.0986</span>]])
+<span class="ow">tensor</span>([<span class="nu nn">1.0000</span>, <span class="nu nn">1.0000</span>])</pre></b-out>
+  <p data-b="00zjm"><span class="mono">dim=-1</span> does each row on its own. The second row is the first plus <span class="num">100</span>, and it comes out the same: <b class="take">only the differences between scores matter</b>. <span class="mono">F.softmax</span> is the same function.</p></div><div class="card-def" data-card="torch-manual-seed"><h2 data-b="f8dxm">torch.manual_seed</h2>
+  <p data-b="wi86w">Sets the seed of torch's random number generator, so <span class="mono">torch.randn</span> and the rest give <b class="take">the same numbers every run</b>.</p>
+  <b-code lang="python" data-b="5f60n"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln">torch.manual_seed(<span class="nu nn">0</span>)</div><div class="ln"><span class="bi">print</span>(torch.randn(<span class="nu nn">3</span>))</div><div class="ln">torch.manual_seed(<span class="nu nn">0</span>)</div><div class="ln"><span class="bi">print</span>(torch.randn(<span class="nu nn">3</span>))  <span class="cm"># the same numbers again</span></div></div></b-code>
+  <b-out data-b="hn348"><div class="label">Output</div><pre><span class="ow">tensor</span>([ <span class="nu nn">1.5410</span>, <span class="nu nn">-0.2934</span>, <span class="nu nn">-2.1788</span>])
+<span class="ow">tensor</span>([ <span class="nu nn">1.5410</span>, <span class="nu nn">-0.2934</span>, <span class="nu nn">-2.1788</span>])</pre></b-out>
+  <p data-b="6xjpb">Call it once at the top. Same seed, same starting weights, results you can compare. It doesn't seed NumPy: that's <span class="mono">np.random.default_rng</span>.</p></div><div class="card-def" data-card="torch-no-grad"><h2 data-b="ugn62">torch.no_grad</h2>
+  <p data-b="43y7z">Turns off gradient tracking for the code inside it. Use it when you won't call <span class="mono">backward()</span>: evaluating, generating text, or updating weights by hand.</p>
+  <b-code lang="python" data-b="1jfjy"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln"><span class="cc blue">W</span> = torch.tensor(<span class="nu nn">2.0</span>, requires_grad=<span class="nu">True</span>)</div><div class="ln">y = <span class="cc blue">W</span> * <span class="nu nn">3</span></div><div class="ln"><span class="bi">print</span>(y.requires_grad)</div><div class="ln"></div><div class="ln"><span class="ctl">with</span> torch.no_grad():</div><div class="ln">    y = <span class="cc blue">W</span> * <span class="nu nn">3</span></div><div class="ln"><span class="bi">print</span>(y.requires_grad)</div></div></b-code>
+  <b-out data-b="5m3j5"><div class="label">Output</div><pre><span class="nu nn">True</span>
+<span class="nu nn">False</span></pre></b-out>
+  <p data-b="6r5gx">Inside it nothing is remembered for backprop, so it's <b class="take">faster and saves memory</b>. A hand-written update, <span class="mono">W -= lr * W.grad</span>, has to be inside one.</p></div><div class="card-def" data-card="torch-randn"><h2 data-b="yw9f9">torch.randn</h2>
+  <p data-b="t6i3b">A tensor of random numbers from the <b class="def">standard normal</b>, <b-m tex="\mathcal{N}(0, 1)">\math<span class="c gold sym" data-at="5,6" data-k="c">c</span>al{N}(0, 1)</b-m>: mean <span class="num">0</span>, standard deviation <span class="num">1</span>. It's how weights start before training.</p>
+  <b-code lang="python" data-b="95x0d"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln">torch.manual_seed(<span class="nu nn">0</span>)</div><div class="ln"><span class="cc blue">W</span> = torch.randn(<span class="nu nn">3</span>, <span class="nu nn">4</span>)</div><div class="ln"><span class="bi">print</span>(<span class="cc blue">W</span>)</div><div class="ln"></div><div class="ln">many = torch.randn(100_000)</div><div class="ln"><span class="bi">print</span>(<span class="st">f"{many.mean():.3f} {many.std():.3f}"</span>)</div></div></b-code>
+  <b-out data-b="ednuw"><div class="label">Output</div><pre><span class="ow">tensor</span>([[ <span class="nu nn">1.5410</span>, <span class="nu nn">-0.2934</span>, <span class="nu nn">-2.1788</span>,  <span class="nu nn">0.5684</span>],
+        [<span class="nu nn">-1.0845</span>, <span class="nu nn">-1.3986</span>,  <span class="nu nn">0.4033</span>,  <span class="nu nn">0.8380</span>],
+        [<span class="nu nn">-0.7193</span>, <span class="nu nn">-0.4033</span>, <span class="nu nn">-0.5966</span>,  <span class="nu nn">0.1820</span>]])
+<span class="nu nn">-0.005</span> <span class="nu nn">0.999</span></pre></b-out>
+  <p data-b="c28k2">The arguments are the shape: <span class="mono">torch.randn(3, 4)</span> is a <span class="num">3 × 4</span> matrix. Call <span class="mono">torch.manual_seed</span> first to get <b class="take">the same numbers every run</b>.</p></div><div class="card-def" data-card="torch-tensor"><h2 data-b="sfvp5">torch.tensor</h2>
+  <p data-b="bt5tm">Makes a <b class="def">tensor</b> from a Python list (or a NumPy array), copying the numbers in. The shape comes from the nesting.</p>
+  <b-code lang="python" data-b="78zdb"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln"><span class="cc red">x</span> = torch.tensor([[<span class="nu nn">1</span>, <span class="nu nn">2</span>], [<span class="nu nn">3</span>, <span class="nu nn">4</span>]])</div><div class="ln"><span class="bi">print</span>(<span class="cc red">x</span>.shape, <span class="cc red">x</span>.dtype)</div><div class="ln"></div><div class="ln"><span class="cc red">x</span> = torch.tensor([[<span class="nu nn">1</span>, <span class="nu nn">2</span>], [<span class="nu nn">3</span>, <span class="nu nn">4</span>]], dtype=torch.float32)</div><div class="ln"><span class="bi">print</span>(<span class="cc red">x</span>.dtype)</div></div></b-code>
+  <b-out data-b="8e1z3"><div class="label">Output</div><pre>torch.Size([<span class="nu nn">2</span>, <span class="nu nn">2</span>]) torch.int64
+torch.float32</pre></b-out>
+  <p data-b="603tx"><b class="warn">Whole numbers make an integer tensor</b>, and an integer tensor can't have gradients. Write <span class="mono">1.0</span>, or pass <span class="mono">dtype=torch.float32</span>, for anything you'll train.</p></div><div class="card-def" data-card="torch-zeros"><h2 data-b="k7bp9">torch.zeros</h2>
+  <p data-b="ukcfl">A tensor of the shape you ask for, filled with <span class="num">0</span>. It's a starting value you'll fill in or add to.</p>
+  <b-code lang="python" data-b="kcqaa"><div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div></div><div class="src"><div class="ln"><span class="kw">import</span> torch</div><div class="ln"></div><div class="ln">h = torch.zeros(<span class="nu nn">2</span>, <span class="nu nn">3</span>)  <span class="cm"># before the first step</span></div><div class="ln"><span class="bi">print</span>(h)</div><div class="ln"></div><div class="ln">total = torch.zeros(<span class="nu nn">3</span>)</div><div class="ln"><span class="ctl">for</span> <span class="cc red">x</span> <span class="kw">in</span> torch.tensor([[<span class="nu nn">1</span>., <span class="nu nn">2</span>., <span class="nu nn">3</span>.], [<span class="nu nn">4</span>., <span class="nu nn">5</span>., <span class="nu nn">6</span>.]]):</div><div class="ln">    total += <span class="cc red">x</span></div><div class="ln"><span class="bi">print</span>(total)</div></div></b-code>
+  <b-out data-b="ahzwi"><div class="label">Output</div><pre><span class="ow">tensor</span>([[<span class="nu nn">0.</span>, <span class="nu nn">0.</span>, <span class="nu nn">0.</span>],
+        [<span class="nu nn">0.</span>, <span class="nu nn">0.</span>, <span class="nu nn">0.</span>]])
+<span class="ow">tensor</span>([<span class="nu nn">5.</span>, <span class="nu nn">7.</span>, <span class="nu nn">9.</span>])</pre></b-out>
+  <p data-b="7pilk"><span class="mono">torch.ones</span> and <span class="mono">torch.full(shape, value)</span> work the same way, and <span class="mono">torch.zeros_like(x)</span> copies <span class="mono">x</span>'s shape.</p></div></div>
 
 
 
@@ -7127,6 +7282,190 @@ z
 
 </main>
 <script>(function(){function z(){var W=Math.min(window.innerWidth,document.documentElement.clientWidth||1e9,screen.width||1e9);var w=Math.min(1,(W-32)/960);document.documentElement.style.setProperty('--zoom',w)}z();window.addEventListener('resize',z)})();document.addEventListener('click',function(e){[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){if(!d.contains(e.target))d.open=false})});document.addEventListener('keydown',function(e){if(e.key==='Escape')[].forEach.call(document.querySelectorAll('.navbar details[open]'),function(d){d.open=false})});[].forEach.call(document.querySelectorAll('.navbar .toc a'),function(a){a.addEventListener('click',function(){a.closest('details').open=false})});document.addEventListener('click',function(e){var f=e.target.closest&&e.target.closest('u.fill,[data-fill],.eqfill');if(!f)return;var on=f.classList.toggle('shown'),d=f.id&&f.closest('svg');if(d)[].forEach.call(d.querySelectorAll('[data-rt-fill]'),function(a){if(a.getAttribute('data-rt-fill')===f.id)a.classList.toggle('shown',on)})});addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='eai-embed-height'||!(d.height>100))return;[].forEach.call(document.querySelectorAll('b-embed iframe'),function(f){if(f.contentWindow===e.source)f.style.height=Math.min(d.height,2400)+'px'})});(function(){var fs=[].slice.call(document.querySelectorAll('iframe[data-frame]'));if(!fs.length)return;var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.src=e.target.getAttribute('data-frame');io.unobserve(e.target)}})},{rootMargin:'600px'});fs.forEach(function(f){io.observe(f)})})();function eaiLiveFig(fig){var u=fig.getAttribute('viz');if(fig._viz||!u||!/^https?:\/\//.test(u))return;fig._viz=1;fig.classList.add('viz');var io=new IntersectionObserver(function(es){if(!es.some(function(e){return e.isIntersecting}))return;io.disconnect();var f=document.createElement('iframe');f.className='vizf';f.title=fig.getAttribute('alt')||'Interactive figure';f.setAttribute('scrolling','no');f.src=u+(u.indexOf('?')<0?'?':'&')+'embed=fig&theme=light';var a=document.createElement('a');a.className='vizl';a.href=u;a.target='_blank';a.rel='noopener';a.textContent='Live · open the full tool ↗';addEventListener('message',function on(e){if(e.source!==f.contentWindow||!e.data||e.data.type!=='eai-ready')return;removeEventListener('message',on);fig.classList.add('viz-on')});fig.appendChild(f);fig.appendChild(a)},{rootMargin:'300px'});io.observe(fig)};[].forEach.call(document.querySelectorAll('b-fig[viz]'),eaiLiveFig);
+(function (defs, root, others, cards) {
+  // cards (2026-12-05, list #7: tools/agent/cards.py): {imports, cards: [{id, title, terms, calls}]}, each card's
+  // HTML in the page already (div.card-defs > [data-card], Book.addCards): a term's or a library call's tap shows it
+  defs = defs || {}; others = others || {}; cards = cards || { imports: {}, cards: [] };
+  var cardOf = {};   // a term key ("a|b") -> its card
+  (cards.cards || []).forEach(function (c) { if (c.terms && c.terms.length) cardOf[c.terms.join('|')] = c; });
+  var keys = Object.keys(cardOf).concat(Object.keys(defs).filter(function (t) { return !(t in cardOf); }), Object.keys(others).filter(function (t) { return !(t in defs) && !(t in cardOf); }));
+  if (!keys.length && !(cards.cards || []).length) return;
+  function re(t) {
+    var alts = t.split('|').map(function (a) { return a.trim(); }).filter(Boolean).map(function (a) {
+      var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'); };
+      if (/y$/.test(a)) return esc(a.slice(0, -1)) + '(?:y|ies|ys)';
+      return esc(a) + (/[A-Za-z]$/.test(a) ? '(?:s|es)?' : '');
+    });
+    if (!alts.length) return null;
+    var exact = t.split('|').some(function (a) { return /[A-Z].*[A-Z]|^\s*[A-Z]{2,}|\d/.test(a); });
+    try { return new RegExp('(?<![\\w-])(?:' + alts.join('|') + ')(?![\\w-])', exact ? 'g' : 'gi'); } catch (e) { return null; }
+  }
+  var regs = keys.sort(function (a, b) { return b.length - a.length; }).map(function (t) { return [t, re(t)]; }).filter(function (x) { return x[1]; });
+  // a call in code: the dotted name under the tap, through the chapter's imports (as cards.py names)
+  function callCard(text, at) {
+    var r = /(\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)/g, m;
+    while ((m = r.exec(text))) {
+      if (at < m.index || at > m.index + m[0].length) continue;
+      var raw = m[0], prev = text.charAt(m.index - 1);
+      if (/[\w]/.test(prev)) return null;
+      var parts = raw.replace(/^\./, '').split('.'), full;
+      if (raw.charAt(0) !== '.' && prev !== '.' && cards.imports[parts[0]]) full = [cards.imports[parts[0]]].concat(parts.slice(1)).join('.');
+      else if (parts.length > 1 || raw.charAt(0) === '.' || prev === '.') full = '.' + parts[parts.length - 1];
+      if (!full) return null;
+      var hit = (cards.cards || []).filter(function (c) { return (c.calls || []).indexOf(full) >= 0; });
+      return hit.length === 1 || (hit.length && full.charAt(0) !== '.') ? hit[0] : null;
+    }
+    return null;
+  }
+  var card = null;
+  function close() { if (card) { card.remove(); card = null; } }
+  function caret(x, y) {
+    if (document.caretPositionFromPoint) { var c = document.caretPositionFromPoint(x, y); return c && { node: c.offsetNode, at: c.offset }; }
+    if (document.caretRangeFromPoint) { var r = document.caretRangeFromPoint(x, y); return r && { node: r.startContainer, at: r.startOffset }; }
+    return null;
+  }
+  function title(t) { t = t.split('|')[0].trim(); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function place(e) {
+    document.body.appendChild(card);
+    var bw = card.offsetWidth, x = Math.max(4, Math.min(e.pageX - bw / 2, document.documentElement.scrollWidth - bw - 4));
+    card.style.left = x + 'px'; card.style.top = (e.pageY + 14) + 'px';
+    e.stopPropagation();
+  }
+  function showCard(c, e) {
+    var src = document.querySelector('.card-defs [data-card="' + c.id + '"]'); if (!src) return false;
+    card = document.createElement('div');
+    card.className = 'term-card card-shown web-only'; card.setAttribute('role', 'note'); card.setAttribute('aria-label', c.title);
+    card.style.cssText = 'position:absolute;z-index:50;width:min(460px,calc(100vw - 16px));max-height:70vh;overflow:auto;padding:10px 14px;background:#fff;border:1.5px solid #DCB439;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.22);text-align:left';
+    card.innerHTML = src.innerHTML;
+    place(e);
+    return true;
+  }
+  function textAt(block, c) {   // the block's text and the caret's offset in it
+    var w = document.createTreeWalker(block, NodeFilter.SHOW_TEXT), n, off = 0, at = -1, text = '';
+    while ((n = w.nextNode())) { if (n === c.node) at = off + c.at; text += n.data; off += n.data.length; }
+    return at < 0 ? null : { text: text, at: at };
+  }
+  (root || document).addEventListener('click', function (e) {
+    var had = !!card; close();
+    var t = e.target;
+    if (!t.closest) return;
+    var code = t.closest('b-code');
+    if (code && (cards.cards || []).length) {   // a library call's card (a tap elsewhere in the cell does as before)
+      var cc = caret(e.clientX, e.clientY); if (!cc || !cc.node || cc.node.nodeType !== 3 || !code.contains(cc.node)) return;
+      var ct = textAt(code, cc); if (!ct) return;
+      var hit = callCard(ct.text, ct.at);
+      if (hit && showCard(hit, e)) e.preventDefault();
+      return;
+    }
+    if (t.closest('a, button, summary, input, textarea, b-code, b-out, u.fill, [data-fill], .eqfill, .eq, svg, .navbar, [contenteditable="true"], .term-card')) return;
+    var block = t.closest('p, li, td, th, h1, h2, h3, h4, figcaption, dd, dt'); if (!block) return;
+    var c = caret(e.clientX, e.clientY); if (!c || !c.node || c.node.nodeType !== 3 || !block.contains(c.node)) return;
+    var tx = textAt(block, c); if (!tx) return;
+    var text = tx.text, at = tx.at;
+    for (var i = 0; i < regs.length; i++) {
+      var r = regs[i][1], m; r.lastIndex = 0;
+      while ((m = r.exec(text))) {
+        if (at >= m.index && at <= m.index + m[0].length && (at < m.index + m[0].length || at > m.index)) {
+          var k = regs[i][0];
+          if (cardOf[k] && showCard(cardOf[k], e)) return;
+          card = document.createElement('div');
+          card.className = 'term-card web-only';
+          card.setAttribute('role', 'note');
+          card.style.cssText = 'position:absolute;z-index:50;max-width:340px;padding:8px 12px;background:#FFFBEE;border:1px solid #DCB439;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);font:15px/1.35 -apple-system,Helvetica,Arial,sans-serif;color:#222;text-align:left';
+          var o = k in defs ? null : others[k];
+          if (!o && !(k in defs)) { card = null; return; }
+          var h = document.createElement('b'); h.style.color = '#002B5B'; h.textContent = title(k);
+          card.appendChild(h); card.appendChild(document.createElement('br')); card.appendChild(document.createTextNode(o ? o.text : defs[k]));
+          if (o) {
+            var from = document.createElement(o.href ? 'a' : 'i'); from.textContent = (o.chapter ? 'Chapter ' + o.chapter + ' · ' : '') + o.title;
+            if (o.href) from.href = o.href;
+            from.style.cssText = 'display:block;margin-top:4px;font-style:italic;font-size:13px;color:#666';
+            card.appendChild(from);
+          }
+          place(e);
+          return;
+        }
+        if (!m[0].length) r.lastIndex++;
+      }
+    }
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  document.addEventListener('click', function (e) { if (card && !card.contains(e.target) && root && !root.contains(e.target)) close(); }, true);   // (a click off the chapter too)
+
+  // A dotted line under what has a card (2026-12-05, list #7, as Bill's Editor draws it: BookCore TermTap.cardLines):
+  // a carded call in code, a carded term's mention in a mark ({def}, {name}, {ex}…; not plain text or a heading), in
+  // the words' own colour; never printed. A mouse resting on one shows its card; moving off takes it away.
+  var cardRegs = regs.filter(function (x) { return cardOf[x[0]]; });
+  if (!(cards.cards || []).length) return;
+  if (!document.getElementById('has-card-style')) {
+    var st = document.createElement('style'); st.id = 'has-card-style';
+    st.textContent = '.has-card{text-decoration:underline dotted;text-decoration-thickness:.09em;text-underline-offset:.22em;cursor:pointer}@media print{.has-card{text-decoration:none}}html[data-exporting] .has-card{text-decoration:none}';
+    document.head.appendChild(st);
+  }
+  function wrap(el, ranges) {   // each range of el's text in span.has-card (split across the text nodes it covers)
+    if (!ranges.length) return;
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, off = 0, nodes = [];
+    while ((n = w.nextNode())) { nodes.push([n, off]); off += n.data.length; }
+    nodes.reverse().forEach(function (x) {
+      var node = x[0], start = x[1], end = start + node.data.length;
+      ranges.slice().reverse().forEach(function (r) {
+        var a = Math.max(r[0], start), b = Math.min(r[1], end);
+        if (a >= b) return;
+        var mid = node.splitText(a - start); mid.splitText(b - a);
+        var sp = document.createElement('span'); sp.className = 'has-card';
+        mid.parentNode.insertBefore(sp, mid); sp.appendChild(mid);
+      });
+    });
+  }
+  var MARKS = 'b.def, b.name, b.ex, b.take, b.warn, b.gray, b.purple, b.orange, span.card';   // (span.card: words linked to their card, not coloured)
+  function lines(scope) {
+    scope.querySelectorAll(MARKS).forEach(function (el) {
+      if (el.dataset.cl || el.closest('h1, h2, h3, h4, h5, .term-card, .card-defs, .glossary, b-code, .has-card') || el.querySelector(MARKS)) return;
+      el.dataset.cl = '1';
+      var text = el.textContent, rs = [];
+      cardRegs.forEach(function (x) {
+        var r = x[1], m; r.lastIndex = 0;
+        while ((m = r.exec(text))) {
+          var a = m.index, b = a + m[0].length;
+          if (b > a && !rs.some(function (q) { return a < q[1] && q[0] < b; })) rs.push([a, b]);
+          if (!m[0].length) r.lastIndex++;
+        }
+      });
+      wrap(el, rs.sort(function (p, q) { return p[0] - q[0]; }));
+    });
+    scope.querySelectorAll('b-code').forEach(function (el) {
+      if (el.dataset.cl || el.closest('.term-card, .card-defs, .glossary')) return;
+      el.dataset.cl = '1';
+      var text = el.textContent, r = /(\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)/g, m, rs = [];
+      while ((m = r.exec(text))) if (callCard(text, m.index + 1)) rs.push([m.index, m.index + m[0].length]);
+      wrap(el, rs);
+    });
+  }
+  var scope = root || document.body, busy = false, again = null;
+  function run() { busy = true; try { lines(scope); } finally { busy = false; } }
+  run();
+  if (window.MutationObserver) new MutationObserver(function () {   // pages drawn again (a view switched, an edit)
+    if (busy) return;
+    clearTimeout(again); again = setTimeout(run, 120);
+  }).observe(scope, { childList: true, subtree: true });
+  var hover = null, hoverCard = null;
+  scope.addEventListener('mouseover', function (e) {
+    var el = e.target.closest && e.target.closest('.has-card'); if (!el || card) return;
+    clearTimeout(hover);
+    hover = setTimeout(function () {
+      if (card) return;
+      var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window }));
+      hoverCard = card;
+    }, 450);
+  });
+  scope.addEventListener('mouseout', function (e) {
+    var el = e.target.closest && e.target.closest('.has-card'); if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+    clearTimeout(hover);
+    if (card && card === hoverCard && !(e.relatedTarget && card.contains(e.relatedTarget))) close();
+    hoverCard = null;
+  });
+})({}, null, {}, {"imports":{"re":"re","torch":"torch","np":"numpy","nn":"torch.nn","plt":"matplotlib.pyplot"},"cards":[{"id":"context","title":"Context","terms":["context"],"calls":[]},{"id":"forward-pass","title":"Forward pass","terms":["forward pass"],"calls":[]},{"id":"nn-linear","title":"nn.Linear","terms":[],"calls":["torch.nn.Linear"]},{"id":"np-random-default-rng","title":"np.random.default_rng","terms":[],"calls":["numpy.random.default_rng"]},{"id":"softmax","title":"Softmax","terms":[],"calls":["torch.softmax","torch.nn.functional.softmax"]},{"id":"torch-manual-seed","title":"torch.manual_seed","terms":[],"calls":["torch.manual_seed"]},{"id":"torch-no-grad","title":"torch.no_grad","terms":[],"calls":["torch.no_grad"]},{"id":"torch-randn","title":"torch.randn","terms":[],"calls":["torch.randn"]},{"id":"torch-tensor","title":"torch.tensor","terms":[],"calls":["torch.tensor"]},{"id":"torch-zeros","title":"torch.zeros","terms":[],"calls":["torch.zeros"]}]});
 // "Try it: drag the points" — a linear soft-margin SVM (SMO) re-solved while you drag.
 // Same data, colours and marks as the street figure: +1 blue circles, -1 gold triangles,
 // boundary and street purple, support vectors (alpha > 0) ringed red.
@@ -7255,15 +7594,16 @@ var EAI_CC = {"x":"red","y_hat":"gold","W_x":"blue","W_c":"blue","W_y":"blue","E
 var EAI_TOKDEF = "march";
 var EAI_TOK = {"march":{"map":{"cheer":[0,"purple"],"for":[1,"green"],"old":[2,"yellow"],"notre":[3,"red"],"dame":[4,"blue"],"wake":[5,"purple"],"up":[6,"green"],"the":[7,"yellow"],"echoes":[8,"red"],"cheering":[9,"blue"],"her":[10,"green"],"name":[11,"purple"],"send":[12,"yellow"],"a":[13,"red"],"volley":[14,"blue"],"on":[15,"green"],"high":[16,"purple"],"shake":[17,"yellow"],"down":[18,"red"],"thunder":[19,"blue"],"from":[20,"purple"],"sky":[21,"green"],"what":[22,"yellow"],"though":[23,"red"],"odds":[24,"blue"],"be":[25,"purple"],"great":[26,"green"],"or":[27,"yellow"],"small":[28,"red"],"will":[29,"blue"],"win":[30,"purple"],"over":[31,"green"],"all":[32,"yellow"],"while":[33,"red"],"loyal":[34,"blue"],"sons":[35,"purple"],"and":[36,"green"],"daughters":[37,"yellow"],"march":[38,"red"],"to":[39,"blue"],"victory":[40,"purple"],"mole":[41,"green"]},"byId":["purple","green","yellow","red","blue","purple","green","yellow","red","blue","green","purple","yellow","red","blue","green","purple","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green"],"n":42},"march-bpe":{"map":{"0":[48,"red"],"1":[49,"blue"],"2":[50,"purple"],"3":[51,"green"],"4":[52,"yellow"],"5":[53,"red"],"6":[54,"blue"],"7":[55,"purple"],"8":[56,"green"],"9":[57,"yellow"],"\u0000":[0,"purple"],"\u0001":[1,"green"],"\u0002":[2,"yellow"],"\u0003":[3,"red"],"\u0004":[4,"blue"],"\u0005":[5,"purple"],"\u0006":[6,"green"],"\u0007":[7,"yellow"],"\b":[8,"red"],"\t":[9,"blue"],"\n":[10,"purple"],"\u000b":[11,"green"],"\f":[12,"yellow"],"\r":[13,"red"],"\u000e":[14,"blue"],"\u000f":[15,"purple"],"\u0010":[16,"green"],"\u0011":[17,"yellow"],"\u0012":[18,"red"],"\u0013":[19,"blue"],"\u0014":[20,"purple"],"\u0015":[21,"green"],"\u0016":[22,"yellow"],"\u0017":[23,"red"],"\u0018":[24,"blue"],"\u0019":[25,"purple"],"\u001a":[26,"green"],"\u001b":[27,"yellow"],"\u001c":[28,"red"],"\u001d":[29,"blue"],"\u001e":[30,"purple"],"\u001f":[31,"green"]," ":[32,"yellow"],"!":[33,"red"],"\"":[34,"blue"],"#":[35,"purple"],"$":[36,"green"],"%":[37,"yellow"],"&":[38,"red"],"'":[39,"blue"],"(":[40,"purple"],")":[41,"green"],"*":[42,"yellow"],"+":[43,"red"],",":[44,"blue"],"-":[45,"purple"],".":[46,"green"],"/":[47,"yellow"],":":[58,"red"],";":[59,"blue"],"\u003c":[60,"purple"],"=":[61,"green"],">":[62,"yellow"],"?":[63,"red"],"@":[64,"blue"],"A":[65,"purple"],"B":[66,"green"],"C":[67,"yellow"],"D":[68,"red"],"E":[69,"blue"],"F":[70,"purple"],"G":[71,"green"],"H":[72,"yellow"],"I":[73,"red"],"J":[74,"blue"],"K":[75,"purple"],"L":[76,"green"],"M":[77,"yellow"],"N":[78,"red"],"O":[79,"blue"],"P":[80,"purple"],"Q":[81,"green"],"R":[82,"yellow"],"S":[83,"red"],"T":[84,"blue"],"U":[85,"purple"],"V":[86,"green"],"W":[87,"yellow"],"X":[88,"red"],"Y":[89,"blue"],"Z":[90,"purple"],"[":[91,"green"],"\\":[92,"yellow"],"]":[93,"red"],"^":[94,"blue"],"_":[95,"purple"],"`":[96,"green"],"a":[97,"yellow"],"b":[98,"red"],"c":[99,"blue"],"d":[100,"purple"],"e":[101,"green"],"f":[102,"yellow"],"g":[103,"red"],"h":[104,"purple"],"i":[105,"purple"],"j":[106,"green"],"k":[107,"yellow"],"l":[108,"red"],"m":[109,"blue"],"n":[110,"purple"],"o":[111,"green"],"p":[112,"yellow"],"q":[113,"red"],"r":[114,"blue"],"s":[115,"purple"],"t":[116,"green"],"u":[117,"yellow"],"v":[118,"red"],"w":[119,"blue"],"x":[120,"purple"],"y":[121,"green"],"z":[122,"yellow"],"{":[123,"red"],"|":[124,"blue"],"}":[125,"purple"],"~":[126,"green"],"":[127,"yellow"],"\\x80":[128,"red"],"\\x81":[129,"blue"],"\\x82":[130,"purple"],"\\x83":[131,"green"],"\\x84":[132,"yellow"],"\\x85":[133,"red"],"\\x86":[134,"blue"],"\\x87":[135,"purple"],"\\x88":[136,"green"],"\\x89":[137,"yellow"],"\\x8a":[138,"red"],"\\x8b":[139,"blue"],"\\x8c":[140,"purple"],"\\x8d":[141,"green"],"\\x8e":[142,"yellow"],"\\x8f":[143,"red"],"\\x90":[144,"blue"],"\\x91":[145,"purple"],"\\x92":[146,"green"],"\\x93":[147,"yellow"],"\\x94":[148,"red"],"\\x95":[149,"blue"],"\\x96":[150,"purple"],"\\x97":[151,"green"],"\\x98":[152,"yellow"],"\\x99":[153,"red"],"\\x9a":[154,"blue"],"\\x9b":[155,"purple"],"\\x9c":[156,"green"],"\\x9d":[157,"yellow"],"\\x9e":[158,"red"],"\\x9f":[159,"blue"],"\\xa0":[160,"purple"],"\\xa1":[161,"green"],"\\xa2":[162,"yellow"],"\\xa3":[163,"red"],"\\xa4":[164,"blue"],"\\xa5":[165,"purple"],"\\xa6":[166,"green"],"\\xa7":[167,"yellow"],"\\xa8":[168,"red"],"\\xa9":[169,"blue"],"\\xaa":[170,"purple"],"\\xab":[171,"green"],"\\xac":[172,"yellow"],"\\xad":[173,"red"],"\\xae":[174,"blue"],"\\xaf":[175,"purple"],"\\xb0":[176,"green"],"\\xb1":[177,"yellow"],"\\xb2":[178,"red"],"\\xb3":[179,"blue"],"\\xb4":[180,"purple"],"\\xb5":[181,"green"],"\\xb6":[182,"yellow"],"\\xb7":[183,"red"],"\\xb8":[184,"blue"],"\\xb9":[185,"purple"],"\\xba":[186,"green"],"\\xbb":[187,"yellow"],"\\xbc":[188,"red"],"\\xbd":[189,"blue"],"\\xbe":[190,"purple"],"\\xbf":[191,"green"],"\\xc0":[192,"yellow"],"\\xc1":[193,"red"],"\\xc2":[194,"blue"],"\\xc3":[195,"purple"],"\\xc4":[196,"green"],"\\xc5":[197,"yellow"],"\\xc6":[198,"red"],"\\xc7":[199,"blue"],"\\xc8":[200,"purple"],"\\xc9":[201,"green"],"\\xca":[202,"yellow"],"\\xcb":[203,"red"],"\\xcc":[204,"blue"],"\\xcd":[205,"purple"],"\\xce":[206,"green"],"\\xcf":[207,"yellow"],"\\xd0":[208,"red"],"\\xd1":[209,"blue"],"\\xd2":[210,"purple"],"\\xd3":[211,"green"],"\\xd4":[212,"yellow"],"\\xd5":[213,"red"],"\\xd6":[214,"blue"],"\\xd7":[215,"purple"],"\\xd8":[216,"green"],"\\xd9":[217,"yellow"],"\\xda":[218,"red"],"\\xdb":[219,"blue"],"\\xdc":[220,"purple"],"\\xdd":[221,"green"],"\\xde":[222,"yellow"],"\\xdf":[223,"red"],"\\xe0":[224,"blue"],"\\xe1":[225,"purple"],"\\xe2":[226,"green"],"\\xe3":[227,"yellow"],"\\xe4":[228,"red"],"\\xe5":[229,"blue"],"\\xe6":[230,"purple"],"\\xe7":[231,"green"],"\\xe8":[232,"yellow"],"\\xe9":[233,"red"],"\\xea":[234,"blue"],"\\xeb":[235,"purple"],"\\xec":[236,"green"],"\\xed":[237,"yellow"],"\\xee":[238,"red"],"\\xef":[239,"blue"],"\\xf0":[240,"purple"],"\\xf1":[241,"green"],"\\xf2":[242,"yellow"],"\\xf3":[243,"red"],"\\xf4":[244,"blue"],"\\xf5":[245,"purple"],"\\xf6":[246,"green"],"\\xf7":[247,"yellow"],"\\xf8":[248,"red"],"\\xf9":[249,"blue"],"\\xfa":[250,"purple"],"\\xfb":[251,"green"],"\\xfc":[252,"yellow"],"\\xfd":[253,"red"],"\\xfe":[254,"blue"],"\\xff":[255,"purple"],"he":[256,"green"],"er":[257,"yellow"],"heer":[258,"red"]," t":[259,"blue"]," c":[260,"purple"]," cheer":[261,"green"]},"byId":["purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","purple","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green","yellow","red","blue","purple","green"],"n":262}};
 var EAI_WEB = "ai2ai/rnn";
-function eaiColab(bid, web, solutions, w) {
+function eaiColab(bid, web, solutions, w, molab) {
   var SITE = 'https://ai.williamtheisen.com/', GH = 'https://colab.research.google.com/github/wtheisen/ai-landing-page/blob/main/';
   web = String(web || '').replace(/^\/+|\/+$/g, '');
   var cache = eaiColab.cache = eaiColab.cache || {}, book = web.split('/')[0];
   cache[book] = cache[book] || fetch(SITE + book + '/notebooks.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { cache[book] = null; return {}; });
   return cache[book].then(function (m) {
     var hit = null; Object.keys(m || {}).forEach(function (k) { var e = m[k]; if (e && e.web === web && e.files) hit = e; });
-    var f = hit && (hit.files.filter(function (x) { return x.role === (solutions ? 'solutions' : 'student'); })[0] || hit.files[0]);
-    var url = f ? GH + f.path + (bid ? '#scrollTo=' + bid : '') : null;
+    var list = hit && (molab ? hit.marimo : hit.files) || [];
+    var f = list.filter(function (x) { return x.role === (solutions ? 'solutions' : 'student'); })[0] || list[0];
+    var url = !f ? null : molab ? f.url || 'https://molab.marimo.io/github/wtheisen/ai-landing-page/blob/main/' + f.path : GH + f.path + (bid ? '#scrollTo=' + bid : '');
     if (w) { if (url) w.location.href = url; else w.close(); }
     return url;
   });
@@ -7447,16 +7787,19 @@ function eaiRunCode() {
     var out = block.nextElementSibling && block.nextElementSibling.tagName === 'B-OUT' ? block.nextElementSibling : null;
     if (!out) { out = document.createElement('b-out'); out.className = 'run-new'; out.innerHTML = '<div class="label">Output</div><pre></pre>'; block.after(out); }
     var bar = document.createElement('span'); bar.className = 'run-bar run-colab web-only';
-    bar.innerHTML = '<span class="run-status"></span><span class="colab-tag" title="Needs a GPU, packages or a model the browser can\'t run">Colab only</span><button type="button" data-a="colab">Open in Colab ↗</button>';
+    bar.innerHTML = '<span class="run-status"></span><span class="colab-tag" title="Needs a GPU, packages or a model the browser can\'t run">Colab only</span><button type="button" data-a="colab">Open in Colab ↗</button><button type="button" data-a="molab" hidden>Open in molab ↗</button>';
     out.querySelector('.label').appendChild(bar);
     var web = window.EAI_WEB || (window.Book && Book.meta && (Book.meta.web || (Book.chapter ? 'ai2ai/' + Book.chapter : ''))) || '';
     var sol = eaiColab.teacher(), status = bar.querySelector('.run-status');
     eaiColab(null, web, sol);   // the manifest, fetched ahead of the tap
     bar.querySelector('[data-a=colab]').title = sol ? 'The Solutions notebook in Colab, at this cell' : 'This chapter\'s notebook in Colab, at this cell';
+    var mb = bar.querySelector('[data-a=molab]');   // the marimo copy (molab, GPU), once the site has one
+    mb.title = sol ? 'The Solutions notebook in molab (marimo)' : 'This chapter\'s notebook in molab (marimo)';
+    eaiColab(null, web, sol, null, true).then(function (u) { if (u) mb.hidden = false; });
     bar.addEventListener('click', function (e) {
-      if (!e.target.closest || !e.target.closest('[data-a=colab]')) return;
+      var btn = e.target.closest && e.target.closest('[data-a=colab],[data-a=molab]'); if (!btn) return;
       var w = window.open('about:blank', '_blank');
-      eaiColab(block.getAttribute('data-b'), web, sol, w).then(function (u) {
+      eaiColab(block.getAttribute('data-b'), web, sol, w, btn.getAttribute('data-a') === 'molab').then(function (u) {
         status.textContent = u ? '' : (sol ? 'No notebook yet: Make notebook on the editor home' : 'The notebook isn\'t out yet');
         if (u && !w) location.href = u;   // no new window allowed (the iPad app): go there
       });
