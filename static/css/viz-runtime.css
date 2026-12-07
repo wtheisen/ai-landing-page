@@ -1,33 +1,65 @@
 /* Shared styles for pages on static/js/lib/viz-runtime.js: generated controls, and ?embed=part layouts. */
 
-/* ---- controls ---- */
-.viz-controls { display: flex; flex-direction: column; gap: 0.4em; }
-.vc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 1em; }
-.vc { display: inline-flex; align-items: center; gap: 0.4em; margin: 0; }
+/* ---- controls ----
+   In the slide look (static/js/lib/figure-style.js SIZE), the same on the site and on a slide: the book's type,
+   flat buttons with a thin grey rim, the chosen one filled navy, sliders and checkboxes in navy, no Bootstrap
+   gradients or shadows. Sizes in px, so a slide's figure (4/3 px per point) gets 11.25pt controls. */
+.viz-controls { display: flex; flex-direction: column; gap: 0.5em; font-family: var(--book-font); font-size: 15px; color: var(--book-ink); }
+.vc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 1.1em; }
+.vc { display: inline-flex; align-items: center; gap: 0.45em; margin: 0; }
 .vc[hidden] { display: none; }
-.vc label, .vc .vc-label { margin: 0; font-weight: 600; font-size: 0.8em; color: var(--viz-text); white-space: nowrap; }
-.vc-select select { width: auto; min-width: 7em; }
-.vc-stepper-box { display: inline-flex; align-items: center; border: 1px solid var(--viz-border); border-radius: 4px; overflow: hidden; }
-.vc-stepper-box .btn { border: 0; border-radius: 0; min-width: 2em; font-weight: 700; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-.vc-value { display: inline-block; min-width: 2.2em; text-align: center; font-family: var(--viz-mono-font); font-size: 0.85em; padding: 0 0.2em; color: var(--viz-text); }
-.vc-toggle { font-weight: 400; font-size: 0.8em; cursor: pointer; }
-.vc-toggle input { margin: 0; }
-.vc-swatch { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; vertical-align: middle; }
+.vc label, .vc .vc-label { margin: 0; font-weight: 700; font-size: 15px; color: var(--book-ink-soft); white-space: nowrap; }
+.vc-value { display: inline-block; min-width: 2.4em; text-align: center; font-family: var(--book-mono); font-weight: 700; font-size: 15px; padding: 0 0.2em; color: var(--book-ink-soft); }
+.vc-step-label { font-family: var(--book-mono); font-size: 13px; color: var(--book-muted); min-width: 6em; }
+.vc-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
 .vc-seg-label { margin-left: 0.3em; }
-.vc-slider input[type=range] { width: clamp(5em, 12vw, 9em); }
-.vc-step-label { font-family: var(--viz-mono-font); font-size: 0.75em; color: var(--viz-text-muted); min-width: 6em; }
-.vc .btn { touch-action: manipulation; }
 
-/* Bigger targets for fingers and the Pencil, and in slide embeds */
+/* buttons (plain, segmented, steppers, playback), and any a visualizer makes itself inside one of its parts */
+:is(.vc, [data-viz-part]) .btn { font-family: var(--book-font); font-size: 15px; line-height: 1.2; min-height: 36px; padding: 0.3em 0.75em;
+    color: var(--book-ink-soft); background: var(--book-surface); background-image: none; border: 1.5px solid var(--book-axis);
+    border-radius: 6px; box-shadow: none; text-shadow: none; touch-action: manipulation; }
+:is(.vc, [data-viz-part]) .btn:hover { color: var(--book-navy); border-color: var(--book-navy); background: var(--book-surface); }
+:is(.vc, [data-viz-part]) .btn:focus, :is(.vc, [data-viz-part]) .btn:active, :is(.vc, [data-viz-part]) .btn:active:focus { box-shadow: none; outline: none; }
+:is(.vc, [data-viz-part]) .btn:focus-visible { outline: 2px solid var(--book-gold); outline-offset: 1px; }
+:is(.vc, [data-viz-part]) .btn.active, :is(.vc, [data-viz-part]) .btn.active:hover, :is(.vc, [data-viz-part]) .btn.active:focus { color: var(--book-surface); background: var(--book-navy); border-color: var(--book-navy); }
+:is(.vc, [data-viz-part]) .btn[disabled], :is(.vc, [data-viz-part]) .btn.disabled { opacity: 0.4; }
+:is(.vc, [data-viz-part]) .btn .fa { opacity: 0.85; }
+:is(.vc, [data-viz-part]) .btn-group > .btn + .btn { margin-left: -1.5px; }
+:is(.vc, [data-viz-part]) .btn-group > .btn.active { position: relative; z-index: 1; }
+:is(.vc, [data-viz-part]) .btn-success, :is(.vc, [data-viz-part]) .btn-success:hover { color: var(--book-surface); background: var(--book-navy); border-color: var(--book-navy); }
+.vc-stepper-box { display: inline-flex; align-items: center; border: 1.5px solid var(--book-axis); border-radius: 6px; overflow: hidden; }
+.vc-stepper-box .btn { border: 0; border-radius: 0; min-width: 36px; font-weight: 700; user-select: none; -webkit-user-select: none; }
+
+/* select */
+:is(.vc, [data-viz-part]) select, :is(.vc, [data-viz-part]) select.form-control { width: auto; min-width: 7em; height: 36px; padding: 0 0.6em; font-family: var(--book-font); font-size: 15px;
+    color: var(--book-ink); background-color: var(--book-surface); border: 1.5px solid var(--book-axis); border-radius: 6px; box-shadow: none; }
+:is(.vc, [data-viz-part]) select:focus { border-color: var(--book-navy); box-shadow: none; outline: none; }
+
+/* checkbox */
+.vc-toggle { font-weight: 400 !important; cursor: pointer; color: var(--book-ink) !important; }
+.vc-toggle input { margin: 0; width: 18px; height: 18px; }
+[data-viz-part] input[type=checkbox], [data-viz-part] input[type=radio], .vc input { accent-color: var(--book-navy); }
+
+/* slider: a thin grey track and a navy knob, like a point on an axis */
+:is(.vc, [data-viz-part]) input[type=range] { -webkit-appearance: none; appearance: none; width: clamp(6em, 12vw, 10em); height: 28px; margin: 0; padding: 0; background: transparent; touch-action: none; }
+:is(.vc, [data-viz-part]) input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--book-axis); }
+:is(.vc, [data-viz-part]) input[type=range]::-moz-range-track { height: 3px; border-radius: 2px; background: var(--book-axis); }
+:is(.vc, [data-viz-part]) input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7.5px; border-radius: 50%;
+    background: var(--book-navy); border: 2px solid var(--book-surface); box-shadow: 0 0 0 1px var(--book-navy); }
+:is(.vc, [data-viz-part]) input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--book-navy); border: 2px solid var(--book-surface); box-shadow: 0 0 0 1px var(--book-navy); }
+:is(.vc, [data-viz-part]) input[type=range]:focus { outline: none; }
+:is(.vc, [data-viz-part]) input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--book-gold); }
+
+/* bigger targets for fingers and the Pencil, and in slide embeds */
 @media (pointer: coarse) {
-    .vc .btn, .vc select, .vc-stepper-box .btn { min-height: 44px; min-width: 44px; font-size: 1em; }
-    .vc-value { font-size: 1.05em; min-width: 2.6em; }
-    .vc-toggle { min-height: 44px; font-size: 0.95em; }
-    .vc-toggle input { width: 1.3em; height: 1.3em; }
-    .vc input[type=range] { height: 44px; }
+    :is(.vc, [data-viz-part]) .btn, :is(.vc, [data-viz-part]) select, .vc-stepper-box .btn { min-height: 44px; min-width: 44px; }
+    .vc-toggle { min-height: 44px; }
+    .vc-toggle input { width: 22px; height: 22px; }
+    :is(.vc, [data-viz-part]) input[type=range] { height: 44px; }
+    :is(.vc, [data-viz-part]) input[type=range]::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -11.5px; }
 }
-[data-embed="part"] .vc .btn, [data-embed="part"] .vc select, [data-embed="part"] .vc-stepper-box .btn { min-height: 40px; min-width: 40px; font-size: 0.95em; }
-[data-embed="part"] .vc-toggle { min-height: 40px; font-size: 0.9em; }
+[data-embed] :is(.vc, [data-viz-part]) .btn, [data-embed] :is(.vc, [data-viz-part]) select, [data-embed] .vc-stepper-box .btn { min-height: 40px; min-width: 40px; }
+[data-embed] .vc-toggle { min-height: 40px; }
 
 /* ---- ?embed=part ---- */
 [data-embed="part"] body { padding: 0; }
