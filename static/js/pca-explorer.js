@@ -146,7 +146,6 @@ function renderPlot(el, s, d, viz) {
     }
     ctx.restore();
 
-    el.querySelector('.pce-caption').textContent = caption(s, d);
     const legend = el.querySelector('.pce-legend'), key = [s.show, s.ellipse, s.answer].join();
     if (legend.dataset.key !== key) {
         legend.dataset.key = key;
@@ -157,17 +156,6 @@ function renderPlot(el, s, d, viz) {
             + (s.ellipse ? '<span class="pce-key"><i class="pce-ellipse"></i>2σ ellipse</span>' : '')
             + (s.answer ? '<span class="pce-key"><i class="pce-line pce-true"></i>True PCs</span>' : '');
     }
-}
-
-/** A picture for print (?dpr=, e.g. a book chapter's PDF figure): no instruction to drag. */
-const PRINT = new URLSearchParams(location.search).has('dpr');
-
-function caption(s, d) {
-    if (d.points.length < 2) return 'Add at least two points: choose Add above the plot, then tap.';
-    if (!d.st) return 'The points are all in one place, so there is no variance to find.';
-    const best = Math.abs(d.share1 - d.best1) < 0.0005;
-    return `PC1 keeps ${pct(d.share1)} of the variance; the most any direction can keep is ${pct(d.best1)}.`
-        + (best || PRINT ? '' : ' Drag the PC1 handle to find it.');
 }
 
 // ---- plot interaction: one pointer, Pencil, finger or mouse ----
