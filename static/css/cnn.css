@@ -1,18 +1,23 @@
 /* CNN visualizer. Colours come from the shared palette (visualizations.css); controls from viz-runtime.css. */
 
 .cnn-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
-.cnn-badge { font-family: var(--viz-mono-font); font-size: 0.82em; white-space: nowrap; }
 
 .cnn-pipe { margin: 0; }
+/* the pipeline on the left, what you read and click on the right: one screen on a laptop */
+.cnn-stage { display: flex; gap: 0 18px; align-items: flex-start; }
+.cnn-stage > .cnn-pipe { flex: 1 1 auto; min-width: 0; }
+.cnn-side { flex: 0 0 410px; padding: 4px 12px 8px 0; }
+.cnn-side .cnn-calc { margin: 0 0 14px; }
+@media (max-width: 991px) { .cnn-stage { display: block; } .cnn-side { padding: 0 12px 10px; } }
 .cnn-pipe canvas { display: block; width: 100%; aspect-ratio: 1.6; touch-action: manipulation; }
 .cnn-pipe canvas:focus-visible { outline: 2px solid var(--book-blue); outline-offset: -2px; }
-.cnn-pipe figcaption { padding: 0 0.7em 0.3em; font-size: 0.8em; color: var(--book-muted); }
 
-/* the arithmetic */
-.cnn-calc { margin: 0.2em 0.7em 0.6em; padding: 0.45em 0.6em; background: var(--book-sunken); border-left: 3px solid var(--book-gold-strong); font-size: 0.88em; min-height: 4.5em; }
+/* the arithmetic, in the slide look: book type, a gold rule, no grey box */
+.cnn-calc { margin: 0.4em 0.8em 0.6em; padding: 0.2em 0 0.2em 0.8em; border-left: 3px solid var(--book-gold); font-family: var(--book-font); font-size: 15px; line-height: 1.4; color: var(--book-ink); min-height: 4.5em; }
+.cnn-calc-head strong, .cnn-sum strong { color: var(--book-navy); }
 .cnn-calc-head { margin-bottom: 0.35em; }
 .cnn-calc-body { display: flex; flex-wrap: wrap; gap: 0.6em 1.2em; align-items: flex-start; }
-.cnn-products { border-collapse: collapse; font-family: var(--viz-mono-font); font-size: 0.85em; }
+.cnn-products { border-collapse: collapse; font-family: var(--viz-mono-font); font-size: 13px; }
 .cnn-products td { border: 1px solid var(--book-grid); padding: 0.1em 0.35em; text-align: center; color: var(--book-muted); white-space: nowrap; }
 .cnn-products td.cnn-pos { color: var(--book-ink); background: rgba(var(--book-red-rgb), 0.14); }
 .cnn-products td.cnn-neg { color: var(--book-ink); background: rgba(var(--book-blue-rgb), 0.14); }
@@ -22,11 +27,9 @@
 .cnn-note { margin-top: 0.3em; color: var(--book-muted); font-size: 0.92em; }
 .cnn-empty { margin: 0; color: var(--book-muted); }
 
-/* playback */
-.cnn-play-body { border-top: 1px solid var(--book-grid); padding-top: 0.5em; padding-bottom: 0.5em; }
-.cnn-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.8em; }
-.cnn-play-label { font-size: 0.85em; color: var(--book-muted); }
-.cnn-pos { font-family: var(--viz-mono-font); font-size: 0.8em; color: var(--book-ink-soft); }
+/* playback, in the plot's heading */
+.cnn-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.6em; }
+.cnn-play .cnn-pos { font-family: var(--viz-mono-font); font-size: 13px; color: var(--book-muted); white-space: nowrap; }
 
 /* the kernel editor */
 .cnn-kernel { display: flex; flex-wrap: wrap; gap: 0.6em 1em; align-items: flex-start; margin-bottom: 0.7em; }
@@ -43,3 +46,10 @@
 .cnn-live code { font-size: 0.95em; }
 .cnn-table { font-size: 0.88em; }
 .cnn-table td:last-child { font-family: var(--viz-mono-font); }
+
+/* the kernel presets beside the pipeline: an even two-column grid of separate buttons, the weights to their right */
+.cnn-side .cnn-kernel { gap: 8px 12px; }
+.cnn-side .cnn-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; flex: 1 1 196px; }   /* below that the weights wrap under */
+.cnn-side .cnn-presets > .btn { margin: 0 !important; border-radius: 6px !important; white-space: nowrap; padding-left: 2px; padding-right: 2px; font-size: 13px; }
+.cnn-side .cnn-weights.size-5 { grid-template-columns: repeat(5, 34px); }
+.cnn-side .cnn-weights.size-5 input { font-size: 12px; padding: 0; }

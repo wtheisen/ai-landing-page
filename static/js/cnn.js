@@ -2,18 +2,19 @@
  * CNN visualizer, on the viz runtime (see VIZ_RUNTIME.md). The convolution, ReLU, pooling and the state are in
  * cnn-model.js.
  *
- * Parts: badge, pipe (figure: input ⊛ kernel → feature map → ReLU → pool), calc (the picked cell's arithmetic),
+ * Parts: pipe (figure: input ⊛ kernel → feature map → ReLU → pool), calc (the picked cell's arithmetic),
  * play (slide the kernel one position at a time), kernel (presets and the editable weights), settings (group
  * controls = play + kernel + settings), sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
+import { FigureStyle } from './lib/figure-style.js';
 import { N, IMAGES, IMAGE_ORDER, KERNELS, KERNEL_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState,
          normalizeState, derive, sizeText, padOf, receptive } from './cnn-model.js';
 
-const col = (name, a) => window.EAIColor(name, a);
+const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
+const embedded = () => document.documentElement.hasAttribute('data-embed');
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const readonly = () => document.documentElement.hasAttribute('data-readonly');
-const mono = () => getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim() || 'monospace';
 const num = v => { const t = Math.abs(v) < 0.005 ? '0' : Number.isInteger(v) ? String(v) : Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2).replace(/0$/, ''); return t.replace('-', '−'); };
 const short = v => { const t = num(v); return t.replace(/^0\./, '.').replace(/^−0\./, '−.'); };
 const poolName = { max: 'Max pool', avg: 'Average pool' };
@@ -23,11 +24,12 @@ const poolName = { max: 'Max pool', avg: 'Average pool' };
 const G = 1.7;   // gap between grids, in cells
 let geo = null;
 
-function plan(s, d, width) {
+function plan(s, d, width, maxH = Infinity) {
     const P = d.sizes.padded, k = s.ksize, C = d.conv, pooled = d.pooled ? d.pooled.length : 0;
     const row2 = s.relu || pooled > 0;
-    const cs = clamp((width - 16) / (P + k + C + 2 * G), 8, 46);
-    const top = 34, rowGap = 46;
+    const top = 36, rowGap = 56;   // room for the grids' names (slide-size text) above each row
+    const rows = Math.max(P, k, C) + (row2 ? (s.relu ? C : pooled) : 0), fixed = top + 14 + (row2 ? rowGap : 0);
+    const cs = clamp(Math.min((width - 16) / (P + k + C + 2 * G), (maxH - fixed) / rows), 8, 46);
     const h1 = Math.max(P, k, C) * cs, h2 = row2 ? (s.relu ? C : pooled) * cs : 0;
     const height = top + h1 + (row2 ? rowGap + h2 : 0) + 14;
     const used = (P + k + C + 2 * G) * cs, x0 = (width - used) / 2;
@@ -62,19 +64,19 @@ function asAt(h) { return !h ? null : h[0] === 'relu' ? ['conv', h[1], h[2]] : h
 // ---- drawing ----
 
 function gridLabel(ctx, g, text, sub, W, right = W) {
-    const M = mono();
-    ctx.font = `600 12px ${M}`; const w = ctx.measureText(text).width;
-    ctx.font = `11px ${M}`; const ws = sub ? ctx.measureText(sub).width + 6 : 0;
+    const fs = FigureStyle.get(), name = fs.font(SIZE.text, 'bold'), small = fs.font(SIZE.small);
+    ctx.font = name; const w = ctx.measureText(text).width;
+    ctx.font = small; const ws = sub ? ctx.measureText(sub).width + 6 : 0;
     let x = Math.max(2, Math.min(g.x, right - w - ws - 4));   // keep a narrow grid's label inside the canvas
     if (x + w + ws > right && sub) { sub = null; x = Math.max(2, Math.min(g.x, right - w - 4)); }   // no room: drop the size
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = col('ink'); ctx.font = `600 12px ${M}`; ctx.fillText(text, x, g.y - 8);
-    if (sub) { ctx.font = `11px ${M}`; ctx.fillStyle = col('muted'); ctx.fillText(sub, x + w + 6, g.y - 8); }
+    ctx.fillStyle = col('navy'); ctx.font = name; ctx.fillText(text, x, g.y - 9);
+    if (sub) { ctx.font = small; ctx.fillStyle = col('muted'); ctx.fillText(sub, x + w + 6, g.y - 9); }
 }
 
 function drawGrid(ctx, g, value, fillOf, opts = {}) {
-    const cs = geo.cs, M = mono(), text = cs >= 20;
-    ctx.font = `${clamp(cs * 0.34, 8, 12)}px ${M}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const cs = geo.cs, text = cs >= 20;
+    ctx.font = FigureStyle.get().mono(clamp(cs * 0.42, 9, SIZE.small)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let r = 0; r < g.n; r++) for (let c = 0; c < g.n; c++) {
         const R = cellAt(g, r, c), v = value(r, c), dim = opts.dim && opts.dim(r, c), padCell = opts.pad && opts.pad(r, c);
         ctx.globalAlpha = dim ? 0.22 : 1;
@@ -95,9 +97,9 @@ function box(ctx, g, r, c, size, colour, width = 2.5, dash = null, fillA = 0) {
 }
 
 function arrow(ctx, x1, y1, x2, y2) {
-    ctx.strokeStyle = col('axis'); ctx.fillStyle = col('axis'); ctx.lineWidth = 1.5;
+    ctx.strokeStyle = col('axis'); ctx.fillStyle = col('axis'); ctx.lineWidth = SIZE.thin;
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    const a = Math.atan2(y2 - y1, x2 - x1), h = 7;
+    const a = Math.atan2(y2 - y1, x2 - x1), h = 9;
     ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - h * Math.cos(a - 0.4), y2 - h * Math.sin(a - 0.4)); ctx.lineTo(x2 - h * Math.cos(a + 0.4), y2 - h * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill();
 }
 
@@ -126,11 +128,13 @@ function renderPipe(el, s, d, viz) {
             viz.set({ at: asAt(h), sweep: false });
         });
     }
-    const width = canvas.getBoundingClientRect().width || 600;
-    geo = plan(s, d, width);
+    // on the site page the pipeline fits the window's height (one screen); the arithmetic sits beside it
+    const box0 = canvas.getBoundingClientRect(), width = box0.width || 600;
+    const maxH = embedded() ? Infinity : Math.max(300, window.innerHeight - (box0.top + window.scrollY) - 24);
+    geo = plan(s, d, width, maxH);
     canvas.style.aspectRatio = (width / geo.height).toFixed(4);
     const { ctx, width: W, height: H } = fitCanvas(canvas);
-    geo = plan(s, d, W);
+    geo = plan(s, d, W, maxH);
     ctx.clearRect(0, 0, W, H);
     const g = geo.grids, cs = geo.cs, p = d.p;
 
@@ -162,15 +166,15 @@ function renderPipe(el, s, d, viz) {
     // flow arrows
     const mid = gg => gg.y + gg.n * cs / 2;
     arrow(ctx, g.in.x + g.in.n * cs + 4, mid(g.k), g.k.x - 4, mid(g.k));
-    ctx.fillStyle = col('ink'); ctx.font = '600 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = col('ink'); ctx.font = FigureStyle.get().font(SIZE.text, 'bold'); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.fillText('⊛', (g.in.x + g.in.n * cs + g.k.x) / 2, mid(g.k) - 4);
     arrow(ctx, g.k.x + g.k.n * cs + 4, mid(g.k), g.conv.x - 4, mid(g.k));
-    ctx.font = `11px ${mono()}`; ctx.fillStyle = col('muted'); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.font = FigureStyle.get().font(SIZE.small); ctx.fillStyle = col('muted'); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillText(`stride ${s.stride}`, g.k.x, g.k.y + g.k.n * cs + 6);
-    if (p) ctx.fillText(`pad ${p}`, g.k.x, g.k.y + g.k.n * cs + 20);
+    if (p) ctx.fillText(`pad ${p}`, g.k.x, g.k.y + g.k.n * cs + 6 + SIZE.small + 4);
     const below = g.conv.y + g.conv.n * cs;
-    if (g.relu) arrow(ctx, g.conv.x + g.conv.n * cs / 2, below + 4, g.relu.x + g.relu.n * cs / 2, g.relu.y - 22);
-    else if (g.pool) arrow(ctx, g.conv.x + g.conv.n * cs / 2, below + 4, g.pool.x + g.pool.n * cs / 2, g.pool.y - 22);
+    if (g.relu) arrow(ctx, g.conv.x + g.conv.n * cs / 2, below + 4, g.relu.x + g.relu.n * cs / 2, g.relu.y - 30);
+    else if (g.pool) arrow(ctx, g.conv.x + g.conv.n * cs / 2, below + 4, g.pool.x + g.pool.n * cs / 2, g.pool.y - 30);
     if (g.relu && g.pool) arrow(ctx, g.relu.x - 4, mid(g.relu), g.pool.x + g.pool.n * cs + 4, mid(g.relu));
 
     // the focused position
@@ -196,7 +200,6 @@ function renderPipe(el, s, d, viz) {
     const h = viz.ui.hover;
     if (h && h[0] === 'in' && !readonly()) { const R = cellAt(g.in, h[1], h[2]); ctx.strokeStyle = col('blue'); ctx.lineWidth = 2; ctx.strokeRect(R.x + 1, R.y + 1, R.w - 2, R.h - 2); }
 
-    el.querySelector('figcaption').textContent = readonly() ? '' : 'Hover or click a feature-map, ReLU or pool cell to see where it comes from. Click input pixels to paint them.';
 }
 
 // ---- the arithmetic for the focused cell ----
@@ -248,7 +251,7 @@ function play(viz) {
 function renderPlay(el, s, d, viz) {
     if (!el.dataset.bound) {
         el.dataset.bound = '1';
-        el.innerHTML = '<div class="cnn-play"><span class="cnn-play-label">Slide the kernel</span><span class="btn-group btn-group-sm">'
+        el.innerHTML = '<div class="cnn-play"><span class="btn-group btn-group-sm" aria-label="Slide the kernel">'
             + '<button type="button" class="btn btn-default" data-act="prev" title="Previous position"><i class="fa fa-step-backward"></i></button>'
             + '<button type="button" class="btn btn-primary" data-act="play"></button>'
             + '<button type="button" class="btn btn-default" data-act="next" title="Next position">Next <i class="fa fa-step-forward"></i></button>'
@@ -267,7 +270,7 @@ function renderPlay(el, s, d, viz) {
     const on = s.sweep && s.at && s.at[0] === 'conv', i = on ? s.at[1] * d.conv + s.at[2] : null;
     el.querySelector('[data-act="all"]').disabled = !on;
     el.querySelector('[data-act="prev"]').disabled = !on || i === 0;
-    el.querySelector('.cnn-pos').textContent = on ? `position ${i + 1} of ${d.positions} (row ${s.at[1]}, column ${s.at[2]})` : `${d.positions} positions`;
+    el.querySelector('.cnn-pos').textContent = on ? `${i + 1} of ${d.positions}` : `${d.positions} positions`;
 }
 
 // ---- the kernel editor ----
@@ -325,10 +328,6 @@ function renderSizes(el, s, d) {
         + (d.pooled ? ` One pool cell sees ${receptive(s, 0, 0).size}×${receptive(s, 0, 0).size}: each layer of conv and pooling widens what a cell summarizes.` : '') + '</p>';
 }
 
-function renderBadge(el, s, d) {
-    el.textContent = `${N}×${N} → ${d.conv}×${d.conv}` + (d.pooled ? ` → ${d.pooled.length}×${d.pooled.length}` : '');
-}
-
 // ---- the page ----
 
 const viz = defineViz({
@@ -340,9 +339,8 @@ const viz = defineViz({
     migrate: migrateState,
     normalize: normalizeState,
     derive,
-    groups: { controls: ['play', 'kernel', 'settings'] },
+    groups: { controls: ['play', 'kernel', 'input', 'shape', 'layers'] },
     views: {
-        badge: { el: '#cnn-badge', render: renderBadge },
         pipe: { el: '#cnn-pipe', figure: true, render: renderPipe },
         calc: { el: '#cnn-calc', render: renderCalc },
         play: { el: '#cnn-play', render: renderPlay },
@@ -350,13 +348,13 @@ const viz = defineViz({
         settings: {
             el: '#cnn-settings',
             controls: [
-                [{ type: 'select', key: 'image', label: 'Input', options: IMAGE_ORDER.map(k => ({ value: k, label: IMAGES[k].label })), patch: v => ({ image: v, pixels: null }) },
-                 { type: 'button', label: 'Clear', icon: 'fa-eraser', title: 'A blank input to paint on', onClick: v => v.set({ pixels: Array(N * N).fill(0) }) }],
-                [{ type: 'segmented', key: 'ksize', label: 'Kernel', options: [{ value: 3, label: '3×3' }, { value: 5, label: '5×5' }], patch: v => ({ ksize: +v, sweep: false }) },
+                { part: 'input', controls: [{ type: 'select', key: 'image', label: 'Input', options: IMAGE_ORDER.map(k => ({ value: k, label: IMAGES[k].label })), patch: v => ({ image: v, pixels: null }) },
+                 { type: 'button', label: 'Clear', icon: 'fa-eraser', title: 'A blank input to paint on', onClick: v => v.set({ pixels: Array(N * N).fill(0) }) }] },
+                { part: 'shape', controls: [{ type: 'segmented', key: 'ksize', label: 'Kernel', options: [{ value: 3, label: '3×3' }, { value: 5, label: '5×5' }], patch: v => ({ ksize: +v, sweep: false }) },
                  { type: 'segmented', key: 'stride', label: 'Stride', options: [{ value: 1, label: '1' }, { value: 2, label: '2' }], patch: v => ({ stride: +v, sweep: false }) },
-                 { type: 'segmented', key: 'pad', label: 'Padding', options: [{ value: 'valid', label: 'Valid' }, { value: 'same', label: 'Same' }], patch: v => ({ pad: v, sweep: false }) }],
-                [{ type: 'toggle', key: 'relu', label: 'ReLU' },
-                 { type: 'segmented', key: 'pool', label: 'Pooling', options: [{ value: 'max', label: 'Max' }, { value: 'avg', label: 'Average' }, { value: 'none', label: 'None' }] }],
+                 { type: 'segmented', key: 'pad', label: 'Padding', options: [{ value: 'valid', label: 'Valid' }, { value: 'same', label: 'Same' }], patch: v => ({ pad: v, sweep: false }) }] },
+                { part: 'layers', controls: [{ type: 'toggle', key: 'relu', label: 'ReLU' },
+                 { type: 'segmented', key: 'pool', label: 'Pooling', options: [{ value: 'max', label: 'Max' }, { value: 'avg', label: 'Average' }, { value: 'none', label: 'None' }] }] },
             ],
         },
         sizes: { el: '#cnn-sizes', render: renderSizes },

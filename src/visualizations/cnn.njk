@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "cnn.html"
-extraModule: "static/js/cnn.js?v=runtime-1"
+extraModule: "static/js/cnn.js?v=runtime-3"
 tags: visualization
 cardTitle: "Convolutional Neural Networks"
 cardIcon: fa-th
@@ -22,40 +22,34 @@ cardImage: static/img/vis_cards/cnn.png
 
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/cnn.css?v=runtime-1">
+<link rel="stylesheet" href="static/css/cnn.css?v=runtime-8">
 
-{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, pipe, calc, play, kernel,
-   settings (group: controls = play + kernel + settings), sizes. #}
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): pipe, calc, play, kernel,
+   input, shape, layers (settings = input + shape + layers; controls = play + kernel + those), sizes. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <div class="col-md-7">
+    <div class="col-md-12">
         <div class="panel panel-default">
             <div class="panel-heading">
                 <div class="panel-heading-content cnn-heading">
                     <span class="panel-title-text"><i class="fa fa-th"></i> Convolution, ReLU, pooling</span>
-                    <span id="cnn-badge" class="viz-badge cnn-badge" role="status"></span>
+                    <div id="cnn-play"></div>
                 </div>
             </div>
-            <div class="panel-body canvas-panel-body">
+            <div class="panel-body canvas-panel-body cnn-stage">
                 <figure id="cnn-pipe" class="cnn-pipe">
                     <canvas data-fig-canvas tabindex="0" aria-label="The pipeline: the input image, the kernel, the feature map, ReLU and pooling. Click an output cell to see the input it comes from; click input pixels to paint them."></canvas>
-                    <figcaption></figcaption>
                 </figure>
-                <div id="cnn-calc" class="cnn-calc" role="status"></div>
-            </div>
-            <div class="panel-body cnn-play-body"><div id="cnn-play"></div></div>
-        </div>
-
-        <div class="panel panel-default">
-            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-filter"></i> Kernel and input</h3></div>
-            <div class="panel-body">
-                <div id="cnn-kernel"></div>
-                <div id="cnn-settings"></div>
+                <div class="cnn-side">
+                    <div id="cnn-calc" class="cnn-calc" role="status"></div>
+                    <div id="cnn-kernel"></div>
+                    <div id="cnn-settings"></div>
+                </div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-5">
+    <div class="col-md-12">
         {{ infoTabs(
             tabs=[
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
