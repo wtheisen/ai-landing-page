@@ -167,7 +167,7 @@ function caption(s, d) {
     if (!d.st) return 'The points are all in one place, so there is no variance to find.';
     const best = Math.abs(d.share1 - d.best1) < 0.0005;
     return `PC1 keeps ${pct(d.share1)} of the variance; the most any direction can keep is ${pct(d.best1)}.`
-        + (best ? ' You have found it.' : PRINT ? '' : ' Drag the PC1 handle to find it.');
+        + (best || PRINT ? '' : ' Drag the PC1 handle to find it.');
 }
 
 // ---- plot interaction: one pointer, Pencil, finger or mouse ----
