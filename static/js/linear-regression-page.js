@@ -17,10 +17,10 @@ defineViz({
     page: window.LinearRegressionPage,
     legacyParams: true,              // old links: ?dataset=…&method=…
     views: {
-        data: { el: '.lr-vis-header' },                       // dataset, method, MSE and R², add / delete / clear
+        data: { el: '.lr-data-row' },                         // dataset, method, add / delete / clear
         plot: { el: '#lr-plot', figure: true },
-        fit: { el: '.lr-footer' },                           // Fit, Step, Reset, gradient-descent settings, speed
-        equation: { el: '#lr-equation' },                    // the equation and the degree buttons
+        fit: { el: '.lr-footer-controls' },                  // Fit, Step, Reset, gradient-descent settings, speed
+        equation: { el: '#lr-equation' },                    // the equation, the degree buttons, MSE and R²
         loss: { el: '#loss-panel' },
         'loss-curve': { el: '#loss-curve-panel' },
     },

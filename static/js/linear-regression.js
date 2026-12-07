@@ -10,9 +10,17 @@
 
     let CANVAS_W, CANVAS_H;
     const POINT_R = 6;
-    const AXIS_PAD = 40;
-    const PLOT_L = AXIS_PAD, PLOT_T = 10;
-    let PLOT_W, PLOT_H;
+    // The slides' sizes (FigureStyle.SIZE in static/js/lib/figure-style.js; this classic script cannot import it)
+    const SIZE = { text: 18, small: 15, line: 3, thin: 1.5, dash: [5, 4] };
+    let PLOT_L, PLOT_T, PLOT_W, PLOT_H;
+
+    /** The plot's box in the canvas: room for the tick labels, and for the axis names when the data has them. */
+    function frame() {
+        const named = !!axes;
+        PLOT_L = named ? 70 : 44; PLOT_T = 14;
+        PLOT_W = CANVAS_W - PLOT_L - 18;
+        PLOT_H = CANVAS_H - PLOT_T - (named ? 56 : 30);
+    }
 
     // Data range in data-space
     const DATA_MIN = 0, DATA_MAX = 10;
@@ -65,6 +73,7 @@
 
     // Canvas
     let canvas, ctx, dpr;
+    const LOSS_SIZE = [560, 280], CURVE_SIZE = [300, 180];   // the loss landscape's and loss curve's drawing sizes
     let lossCanvas, lossCtx, lossDpr;
     let lossCurveCanvas, lossCurveCtx, lossCurveDpr;
 
@@ -242,7 +251,6 @@
         const style = getComputedStyle(document.documentElement);
         return {
             point: style.getPropertyValue('--lr-point-color').trim() || '#377eb8',
-            pointStroke: style.getPropertyValue('--lr-point-stroke').trim() || '#2a5f8f',
             fitLine: style.getPropertyValue('--lr-fit-color').trim() || '#e41a1c',
             residual: style.getPropertyValue('--lr-residual-color').trim() || 'rgba(76,175,80,0.5)',
             gdLine: style.getPropertyValue('--lr-gd-color').trim() || '#ff9800',
@@ -256,6 +264,7 @@
     function render() {
         const c = getThemeColors();
         const CU = window.VizLib.CanvasUtils;
+        frame();
         CU.resetCanvasTransform(ctx, dpr);
         CU.clearCanvas(ctx, CANVAS_W, CANVAS_H, c.bg);
 
@@ -267,9 +276,9 @@
         if (showFit && active && points.length > 0) {
             ctx.save();
             ctx.beginPath(); ctx.rect(PLOT_L, PLOT_T, PLOT_W, PLOT_H); ctx.clip();
-            ctx.setLineDash([4, 4]);
+            ctx.setLineDash(SIZE.dash);
             ctx.strokeStyle = c.residual;
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = SIZE.thin;
             for (const p of points) {
                 const predicted = evalPoly(active, p.x);
                 const from = dataToCanvas(p.x, p.y);
@@ -285,12 +294,12 @@
 
         // Fit curve
         if (showFit && fitCoeffs) {
-            drawCurve(fitCoeffs, c.fitLine, 2.5, false);
+            drawCurve(fitCoeffs, c.fitLine, SIZE.line, false);
         }
 
         // GD curve (animated)
         if (gdCoeffs) {
-            drawCurve(gdCoeffs, c.gdLine, 2, true);
+            drawCurve(gdCoeffs, c.gdLine, SIZE.line, true);
         }
 
         // Points (smaller when there are many, so a season's worth of games stays readable)
@@ -298,8 +307,8 @@
         for (const p of points) {
             const cp = dataToCanvas(p.x, p.y);
             ctx.fillStyle = c.point;
-            ctx.strokeStyle = c.pointStroke;
-            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = c.bg;
+            ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.arc(cp.x, cp.y, pr, 0, Math.PI * 2);
             ctx.fill();
@@ -344,8 +353,9 @@
     }
 
     function drawAxes(c) {
-        ctx.strokeStyle = c.border;
-        ctx.lineWidth = 1;
+        const font = getComputedStyle(document.documentElement).getPropertyValue('--book-font').trim() || 'Arial, sans-serif';
+        ctx.strokeStyle = c.muted;
+        ctx.lineWidth = SIZE.thin;
         ctx.beginPath();
         ctx.moveTo(PLOT_L, PLOT_T + PLOT_H);
         ctx.lineTo(PLOT_L + PLOT_W, PLOT_T + PLOT_H);
@@ -356,18 +366,19 @@
         ctx.stroke();
 
         ctx.fillStyle = c.muted;
-        ctx.font = '10px sans-serif';
-        ctx.textAlign = 'center';
-        tickValues('x').forEach(t => ctx.fillText(t.label, dataToCanvas(t.v, 0).x, PLOT_T + PLOT_H + 16));
-        ctx.textAlign = 'right';
-        tickValues('y').forEach(t => ctx.fillText(t.label, PLOT_L - 6, dataToCanvas(0, t.v).y + 4));
+        ctx.font = SIZE.small + 'px ' + font;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        tickValues('x').forEach(t => ctx.fillText(t.label, dataToCanvas(t.v, 0).x, PLOT_T + PLOT_H + 7));
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        tickValues('y').forEach(t => ctx.fillText(t.label, PLOT_L - 7, dataToCanvas(0, t.v).y));
         if (axes) {
             ctx.fillStyle = c.text;
-            ctx.font = '11px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(axes.x.name, PLOT_L + PLOT_W / 2, PLOT_T + PLOT_H + 32);
+            ctx.font = SIZE.text + 'px ' + font;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+            ctx.fillText(axes.x.name, PLOT_L + PLOT_W / 2, CANVAS_H - 4);
             ctx.save();
-            ctx.translate(10, PLOT_T + PLOT_H / 2);
+            ctx.textBaseline = 'top';
+            ctx.translate(4, PLOT_T + PLOT_H / 2);
             ctx.rotate(-Math.PI / 2);
             ctx.fillText(axes.y.name, 0, 0);
             ctx.restore();
@@ -406,7 +417,7 @@
         ctx.rect(PLOT_L, PLOT_T, PLOT_W, PLOT_H);
         ctx.clip();
 
-        if (dashed) ctx.setLineDash([6, 4]);
+        if (dashed) ctx.setLineDash(SIZE.dash);
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
         ctx.beginPath();
@@ -430,7 +441,7 @@
         if (!lossCurveCanvas || gdHistory.length < 2) return;
         const CU = window.VizLib.CanvasUtils;
         const c = getThemeColors();
-        const W = 300, H = 180;
+        const [W, H] = CURVE_SIZE;
         const pad = { l: 40, r: 10, t: 10, b: 25 };
 
         CU.resetCanvasTransform(lossCurveCtx, lossCurveDpr);
@@ -477,7 +488,7 @@
         if (!lossCanvas || points.length < 2 || polyDegree > 1) return;
         const CU = window.VizLib.CanvasUtils;
         const c = getThemeColors();
-        const W = 560, H = 280;
+        const [W, H] = LOSS_SIZE;
         const pad = { l: 50, r: 20, t: 15, b: 30 };
         const pw = W - pad.l - pad.r;
         const ph = H - pad.t - pad.b;
@@ -1421,26 +1432,21 @@
         });
         // Main canvas
         canvas = document.getElementById('regression-canvas');
+        fitHeight();
         const setup = window.VizLib.CanvasUtils.setupHiDPICanvas(canvas);
         ctx = setup.ctx; dpr = setup.dpr;
         CANVAS_W = setup.logicalWidth;
         CANVAS_H = setup.logicalHeight;
-        PLOT_W = CANVAS_W - AXIS_PAD - 10;
-        PLOT_H = CANVAS_H - AXIS_PAD - 10;
+        frame();
 
         // Loss surface canvas
+        // The loss landscape and curve draw at fixed sizes that CSS scales to the column. They are hidden at load,
+        // so they are sized from those, not measured (a hidden canvas measures 0 × 0).
+        const fixed = (cv, [w, h]) => { const d = window.devicePixelRatio || 1; cv.width = w * d; cv.height = h * d; return d; };
         lossCanvas = document.getElementById('loss-canvas');
-        if (lossCanvas) {
-            const ls = window.VizLib.CanvasUtils.setupHiDPICanvas(lossCanvas);
-            lossCtx = ls.ctx; lossDpr = ls.dpr;
-        }
-
-        // Loss curve canvas
+        if (lossCanvas) { lossDpr = fixed(lossCanvas, LOSS_SIZE); lossCtx = lossCanvas.getContext('2d'); }
         lossCurveCanvas = document.getElementById('loss-curve-canvas');
-        if (lossCurveCanvas) {
-            const lc = window.VizLib.CanvasUtils.setupHiDPICanvas(lossCurveCanvas);
-            lossCurveCtx = lc.ctx; lossCurveDpr = lc.dpr;
-        }
+        if (lossCurveCanvas) { lossCurveDpr = fixed(lossCurveCanvas, CURVE_SIZE); lossCurveCtx = lossCurveCanvas.getContext('2d'); }
 
         // Canvas click and line-dragging
         canvas.addEventListener('click', onCanvasClick);
@@ -1617,15 +1623,25 @@
         updateMetrics();
     }
 
+    // On the site page the plot panel fits the window (one screen): the plot takes the height its equation and
+    // controls leave, up to its 5:3 shape. In a slide the runtime sizes it.
+    function fitHeight() {
+        if (document.documentElement.hasAttribute('data-embed')) return;
+        const box = canvas.getBoundingClientRect(), panel = canvas.closest('.panel').getBoundingClientRect();
+        const room = window.innerHeight - (box.top + window.scrollY) - (panel.bottom - box.bottom) - 16;
+        canvas.style.height = Math.max(280, Math.min(box.width * 0.6, room)) + 'px';
+    }
+
     // Size the plot to its box again (the window changed, or the plot moved into a lecture slide's part frame)
     function resize() {
         if (!canvas) return;
         canvas.style.width = ''; canvas.style.height = '';
+        fitHeight();
         const setup = window.VizLib.CanvasUtils.setupHiDPICanvas(canvas);
         if (!setup.logicalWidth) return;
         ctx = setup.ctx; dpr = setup.dpr;
         CANVAS_W = setup.logicalWidth; CANVAS_H = setup.logicalHeight;
-        PLOT_W = CANVAS_W - AXIS_PAD - 10; PLOT_H = CANVAS_H - AXIS_PAD - 10;
+        frame();
         render();
     }
 

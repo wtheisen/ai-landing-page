@@ -7,8 +7,8 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "linear-regression.html"
-extraScript: "static/js/linear-regression.js?v=runtime-1"
-extraModule: "static/js/linear-regression-page.js?v=runtime-1"
+extraScript: "static/js/linear-regression.js?v=runtime-3"
+extraModule: "static/js/linear-regression-page.js?v=runtime-2"
 tags: visualization
 cardTitle: "Linear Regression"
 cardIcon: fa-chart-line
@@ -25,17 +25,43 @@ cardImage: static/img/vis_cards/linear-regression.png
 {% from "components/speed-control.njk" import speedControl %}
 {% from "components/stepper-control.njk" import stepperControl %}
 
-<link rel="stylesheet" href="static/css/linear-regression.css">
+<link rel="stylesheet" href="static/css/linear-regression.css?v=runtime-5">
 
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <!-- Left Column: Canvas -->
+    <!-- Left Column: the plot, its equation above it and its controls below (one screen) -->
     <div class="col-md-7">
-        <div class="panel panel-default">
-            <div class="panel-heading">
-                <div class="panel-heading-content lr-vis-header">
-                    <div class="lr-header-dropdowns">
-                        <select id="dataset-select" class="form-control input-sm" title="Dataset">
+        <div class="panel panel-default lr-main-panel">
+            <div class="panel-heading lr-eq-heading" id="lr-equation">
+                <div id="lr-equation-display" class="lr-equation">
+                    <span class="lr-eq-y">y</span>
+                    <span class="lr-eq-op">=</span>
+                    <span class="lr-eq-m">0.00</span><span class="lr-eq-x">x</span>
+                    <span class="lr-eq-op">+</span>
+                    <span class="lr-eq-b">5.00</span>
+                </div>
+                <div class="lr-degree-controls">
+                        <button id="btn-remove-term" class="btn btn-sm btn-default" title="Remove highest term" disabled>
+                            <i class="fa fa-minus"></i>
+                        </button>
+                        <span id="lr-degree-label" class="lr-degree-label">Linear</span>
+                        <button id="btn-add-term" class="btn btn-sm btn-default" title="Add polynomial term">
+                            <i class="fa fa-plus"></i>
+                        </button>
+                    </div>
+                <span class="lr-header-metrics">
+                    <span class="lr-header-metric" id="header-mse" title="Mean Squared Error">MSE <span>-</span></span>
+                    <span class="lr-header-metric" id="header-r2" title="R-squared">R² <span>-</span></span>
+                </span>
+            </div>
+            <div class="panel-body canvas-panel-body">
+                <div class="canvas-wrapper" id="lr-plot">
+                    <canvas id="regression-canvas" data-fig-canvas></canvas>
+                </div>
+            </div>
+            <div class="panel-footer lr-footer">
+                <div class="lr-data-row">
+                    <select id="dataset-select" class="form-control input-sm" title="Dataset">
                             <option value="custom" selected>Custom (click to add)</option>
                             <option value="linear">Linear + Noise</option>
                             <option value="quadratic">Quadratic</option>
@@ -45,15 +71,10 @@ cardImage: static/img/vis_cards/linear-regression.png
                             <option value="nd-football">Notre Dame football: yards → points</option>
                             <option value="nd-five">Notre Dame: five games (worked example)</option>
                         </select>
-                        <select id="method-select" class="form-control input-sm" title="Method">
+                    <select id="method-select" class="form-control input-sm" title="Method">
                             <option value="normal" selected>Normal Equation</option>
                             <option value="gradient">Gradient Descent</option>
                         </select>
-                    </div>
-                    <span class="lr-header-metrics">
-                        <span class="lr-header-metric" id="header-mse" title="Mean Squared Error">MSE: <span>-</span></span>
-                        <span class="lr-header-metric" id="header-r2" title="R-squared">R²: <span>-</span></span>
-                    </span>
                     <div class="edit-toolbar active" id="edit-toolbar">
                         <div class="btn-group edit-mode-buttons" role="group">
                             <button type="button" class="btn btn-sm btn-default active" data-mode="add" title="Add data points">
@@ -68,13 +89,6 @@ cardImage: static/img/vis_cards/linear-regression.png
                         </button>
                     </div>
                 </div>
-            </div>
-            <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper" id="lr-plot">
-                    <canvas id="regression-canvas" data-fig-canvas></canvas>
-                </div>
-            </div>
-            <div class="panel-footer lr-footer">
                 <div class="lr-footer-controls">
                     <div class="btn-toolbar" role="toolbar">
                         <button id="btn-fit" class="btn btn-sm btn-success" title="Fit line">
@@ -99,46 +113,6 @@ cardImage: static/img/vis_cards/linear-regression.png
                 </div>
             </div>
         </div>
-
-        <div class="panel panel-default"><div class="panel-body"><strong>Explore regularization</strong><p>See how L1 and L2 change a linear fit, using these data points and a linked 3D landscape.</p><button id="lr-open-regularization" class="btn btn-default btn-sm">Open linked regularization view</button><span id="lr-regularization-status" role="status"></span></div></div>
-        <!-- Equation Display -->
-        <div class="panel panel-default" id="lr-equation">
-            <div class="panel-heading">
-                <div class="panel-heading-content">
-                    <span class="panel-title-text"><i class="fa fa-pencil"></i> Equation</span>
-                    <div class="lr-degree-controls">
-                        <button id="btn-remove-term" class="btn btn-sm btn-default" title="Remove highest term" disabled>
-                            <i class="fa fa-minus"></i>
-                        </button>
-                        <span id="lr-degree-label" class="lr-degree-label">Linear</span>
-                        <button id="btn-add-term" class="btn btn-sm btn-default" title="Add polynomial term">
-                            <i class="fa fa-plus"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-            <div class="panel-body lr-equation-panel">
-                <div id="lr-equation-display" class="lr-equation">
-                    <span class="lr-eq-y">y</span>
-                    <span class="lr-eq-op">=</span>
-                    <span class="lr-eq-m">0.00</span><span class="lr-eq-x">x</span>
-                    <span class="lr-eq-op">+</span>
-                    <span class="lr-eq-b">5.00</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Loss Surface -->
-        <div class="panel panel-default" id="loss-panel" style="display: none;">
-            <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-area-chart"></i> Loss Landscape</h3>
-            </div>
-            <div class="panel-body canvas-panel-body">
-                <div class="canvas-wrapper">
-                    <canvas id="loss-canvas" width="560" height="280"></canvas>
-                </div>
-            </div>
-        </div>
     </div>
 
     <!-- Right Column: Info -->
@@ -158,6 +132,9 @@ cardImage: static/img/vis_cards/linear-regression.png
                         <li><strong>Press Fit</strong> to compute the best-fit line</li>
                         <li><strong>Switch to Gradient Descent</strong> to animate training</li>
                     </ul>
+                    <h4><i class="fa fa-shield"></i> Explore regularization</h4>
+                    <p>See how L1 and L2 change a linear fit, using these data points and a linked 3D landscape.</p>
+                    <button id="lr-open-regularization" class="btn btn-default btn-sm">Open linked regularization view</button><span id="lr-regularization-status" role="status"></span>
                 '},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
                     <h4><i class="fa fa-cogs"></i> Normal Equation</h4>
@@ -188,6 +165,18 @@ cardImage: static/img/vis_cards/linear-regression.png
             ]
         ) }}
 
+<!-- Loss Surface -->
+        <div class="panel panel-default" id="loss-panel" style="display: none;">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-area-chart"></i> Loss Landscape</h3>
+            </div>
+            <div class="panel-body canvas-panel-body">
+                <div class="canvas-wrapper">
+                    <canvas id="loss-canvas"></canvas>
+                </div>
+            </div>
+        </div>
+
         <!-- Loss Curve -->
         <div class="panel panel-default" id="loss-curve-panel" style="display: none;">
             <div class="panel-heading">
@@ -195,7 +184,7 @@ cardImage: static/img/vis_cards/linear-regression.png
             </div>
             <div class="panel-body canvas-panel-body">
                 <div class="canvas-wrapper">
-                    <canvas id="loss-curve-canvas" width="300" height="180"></canvas>
+                    <canvas id="loss-curve-canvas"></canvas>
                 </div>
             </div>
         </div>
