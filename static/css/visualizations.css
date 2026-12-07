@@ -1382,3 +1382,47 @@ code {
     height: 2px;
     flex-shrink: 0;
 }
+
+/* ============================================
+   The page in the slide look (2026-12-07)
+   A visualizer's page reads like the lecture slides: white panels with a thin grey rim and no grey bars,
+   headings in bold navy with the slides' short gold rule under them, tabs as words with a gold underline for
+   the open one, and the book's type at sizes that sit with the figures (static/js/lib/figure-style.js SIZE).
+   Colours are the shared tokens, so the dark theme follows.
+   ============================================ */
+html:not([data-embed]) #main-content .panel { background: var(--book-surface); border: 1px solid var(--book-grid); border-radius: 8px; box-shadow: none; margin-bottom: 18px; }
+html:not([data-embed]) #main-content .panel > .panel-heading { background: var(--book-surface); border: 0; padding: 14px 16px 4px; color: var(--book-navy); }
+html:not([data-embed]) #main-content .panel > .panel-heading::after { content: ''; display: block; width: 36px; height: 3px; margin-top: 8px; background: var(--book-gold); }
+html:not([data-embed]) #main-content .panel-title, html:not([data-embed]) #main-content .panel-title-text { font-family: var(--book-font); font-size: 18px; font-weight: 700; color: var(--book-navy); }
+html:not([data-embed]) #main-content :is(.panel-title, .panel-title-text) > .fa { color: var(--book-gold); margin-right: 0.2em; }
+html:not([data-embed]) #main-content .panel > .panel-body { font-family: var(--book-font); }
+html:not([data-embed]) #main-content .compact-panel { padding: 10px 16px 14px !important; }
+html:not([data-embed]) #main-content .panel > .panel-footer { background: var(--book-surface); border-top: 1px solid var(--book-grid); }
+
+/* the explanation tabs: words, the open one bold navy over a gold bar */
+html:not([data-embed]) #main-content .info-panel-tabs { gap: 0.2em; padding: 6px 10px 0; border-bottom: 1px solid var(--book-grid); }
+html:not([data-embed]) #main-content .info-panel-tabs .btn, html:not([data-embed]) #main-content .info-panel-tabs .btn:hover, html:not([data-embed]) #main-content .info-panel-tabs .btn:focus {
+    flex: 1 1 auto; background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; box-shadow: none;
+    padding: 10px 6px 7px; font-family: var(--book-font); font-size: 14px; color: var(--book-ink-soft); }
+html:not([data-embed]) #main-content .info-panel-tabs .btn:hover { color: var(--book-navy); }
+html:not([data-embed]) #main-content .info-panel-tabs .btn.active, [data-theme="gruvbox-dark"] #main-content .info-panel-tabs .btn.active {
+    background: transparent; border-color: transparent; border-bottom-color: var(--book-gold); color: var(--book-navy); font-weight: 700; }
+html:not([data-embed]) #main-content .info-panel-tabs .btn .fa { display: none; }
+html:not([data-embed]) #main-content .info-tab-content { padding: 16px 18px; font-family: var(--book-font); font-size: 15px; line-height: 1.5; color: var(--book-ink); }
+html:not([data-embed]) #main-content .info-tab-content h4 { font-size: 18px; font-weight: 700; color: var(--book-navy); margin: 1.1em 0 0.4em; }
+html:not([data-embed]) #main-content .info-tab-content h4:first-child { margin-top: 0; }
+html:not([data-embed]) #main-content .info-tab-content :is(p, ul, ol, li) { font-size: 15px; line-height: 1.5; }
+html:not([data-embed]) #main-content .info-tab-content li { margin-bottom: 0.3em; }
+html:not([data-embed]) #main-content .panel > .panel-heading:has(.info-panel-tabs)::after { display: none; }
+
+/* share: a quiet word at the top right, above the tabs */
+html:not([data-embed]) #main-content .share-btn { font-family: var(--book-font); font-size: 13px; color: var(--book-muted); background: var(--book-surface);
+    border: 1px solid var(--book-grid); border-radius: 6px; box-shadow: none; top: -14px; opacity: 1; }
+html:not([data-embed]) #main-content .share-btn:hover { color: var(--book-navy); border-color: var(--book-navy); }
+/* the dark theme (gruvbox-dark.css) sets panels and buttons with !important: the same look over it */
+[data-theme="gruvbox-dark"] #main-content .panel > .panel-heading { background-color: var(--book-surface) !important; }
+[data-theme="gruvbox-dark"] #main-content .info-panel-tabs .btn { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+[data-theme="gruvbox-dark"] #main-content .info-panel-tabs .btn.active { border-bottom-color: var(--book-gold) !important; }
+/* Headings laid out as a row (regularization): the gold rule goes on its own line. */
+html:not([data-embed]) #main-content .panel > .panel-heading { flex-wrap: wrap; }
+html:not([data-embed]) #main-content .panel > .panel-heading::after { flex-basis: 100%; width: auto; background: linear-gradient(var(--book-gold), var(--book-gold)) left / 36px 100% no-repeat; }
