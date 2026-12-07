@@ -21,7 +21,8 @@ const num = v => v.toFixed(4);
 function frame(w, h) {
     const pad = Math.max(6, Math.min(w, h) * 0.02), S = Math.min(w, h) - 2 * pad;
     const ox = (w - S) / 2, oy = (h - S) / 2;
-    return { S, ox, oy, px: (x, y) => [ox + x * S, oy + (1 - y) * S], data: (X, Y) => [(X - ox) / S, 1 - (Y - oy) / S] };
+    // the data sit in a centred square at equal scales; on a wide canvas the lines and names use its full width (vx0..vx1)
+    return { S, ox, oy, vx0: Math.min(ox, pad), vx1: Math.max(ox + S, w - pad), px: (x, y) => [ox + x * S, oy + (1 - y) * S], data: (X, Y) => [(X - ox) / S, 1 - (Y - oy) / S] };
 }
 
 /** Where an axis's arrow ends: 2 standard deviations of the scores along it, from the mean (never too short to grab),
@@ -45,7 +46,7 @@ function renderPlot(el, s, d, viz) {
     const f = frame(width, height), z = SIZE, fs = FigureStyle.get();
     ctx.clearRect(0, 0, width, height);
     ctx.save();
-    ctx.beginPath(); ctx.rect(f.ox, f.oy, f.S, f.S); ctx.clip();   // open axes: lines end at the square, no frame
+    ctx.beginPath(); ctx.rect(f.vx0, f.oy, f.vx1 - f.vx0, f.S); ctx.clip();   // open axes: lines end at the plot's edge, no frame
     ctx.lineCap = 'round';
 
     const st = d.st, far = 2;   // lines through the mean run 2 units each way: past the square, clipped
@@ -119,7 +120,7 @@ function renderPlot(el, s, d, viz) {
         const [mx0, my0] = f.px(m[0], m[1]), lines = [...axes.map(h => [Math.cos(h.a), -Math.sin(h.a)]), [1, 0], [0, 1]];   // yours and x₁, x₂
         const onLine = (q, [ux, uy]) => { const sd = [[q[0], q[1]], [q[2], q[1]], [q[0], q[3]], [q[2], q[3]]].map(([x, y]) => (x - mx0) * uy - (y - my0) * ux);
             return Math.min(...sd) < 0 && Math.max(...sd) > 0; };
-        const inside = q => { const dx = Math.max(f.ox + 4 - q[0], Math.min(0, f.ox + f.S - 4 - q[2])), dy = Math.max(f.oy + 4 - q[1], Math.min(0, f.oy + f.S - 4 - q[3]));
+        const inside = q => { const dx = Math.max(f.vx0 + 4 - q[0], Math.min(0, f.vx1 - 4 - q[2])), dy = Math.max(f.oy + 4 - q[1], Math.min(0, f.oy + f.S - 4 - q[3]));
             return [q[0] + dx, q[1] + dy, q[2] + dx, q[3] + dy]; };
         const free = q => taken.every(t => q[2] <= t[0] || t[2] <= q[0] || q[3] <= t[1] || t[3] <= q[1]) && !lines.some(u => onLine(q, u));
         const th = z.text + 2, g = z.gap;
@@ -131,7 +132,7 @@ function renderPlot(el, s, d, viz) {
         };
         const box = (x, y, w) => [x - w / 2, y - th / 2, x + w / 2, y + th / 2];
         ctx.font = fs.font(z.text, 'italic');
-        const nw = ctx.measureText('x₁').width + 2, [xr, xy] = f.px(1, m[1]), [yx, yt] = f.px(m[0], 1);
+        const nw = ctx.measureText('x₁').width + 2, [xr, xy] = [f.vx1, f.px(0, m[1])[1]], [yx, yt] = f.px(m[0], 1);
         place('x₁', [box(xr - g - nw / 2, xy - th / 2 - 2, nw), box(xr - g - nw / 2, xy + th / 2 + 2, nw),
                      box(xr - 5 * g - nw / 2, xy - th / 2 - 2, nw), box(xr - 5 * g - nw / 2, xy + th / 2 + 2, nw)], col('muted'));
         place('x₂', [box(yx + g + nw / 2, yt + th / 2 + 2, nw), box(yx - g - nw / 2, yt + th / 2 + 2, nw),
