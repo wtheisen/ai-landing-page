@@ -117,7 +117,7 @@ export function clampByControls(state, controls) {
 
 export function flatControls(views) {
     const out = [];
-    const walk = list => list.forEach(c => Array.isArray(c) ? walk(c) : out.push(c));
+    const walk = list => list.forEach(c => Array.isArray(c) ? walk(c) : c.part ? walk(c.controls) : out.push(c));
     Object.values(views).forEach(v => v.controls && walk(v.controls));
     return out;
 }
@@ -180,7 +180,7 @@ export function defineViz(spec) {
     let ui = { ...(spec.ui || {}) };
     let derived = null, derivedFor = null, frame = 0, changedFrame = 0, urlTimer = 0, ready = false;
     const queue = [], listeners = { change: [] };
-    const els = {}, controlSets = {};
+    const els = {}, controlSets = {}, groups = { ...(spec.groups || {}) };
 
     const viz = {
         id: spec.id,
@@ -256,6 +256,10 @@ export function defineViz(spec) {
             if (v.figure) el.setAttribute('data-viz-figure', '');
             els[name] = el;
             if (v.controls) controlSets[name] = renderControls(el, v.controls, viz);
+            // its named rows of controls are parts too; when every row is named, the view's name stands for them all
+            const rows = [...el.querySelectorAll('[data-row-part]')];
+            rows.forEach(r => { const n = r.getAttribute('data-row-part'); r.setAttribute('data-viz-part', n); els[n] = r; });
+            if (rows.length && rows.length === el.querySelectorAll('.vc-row').length) groups[name] = rows.map(r => r.getAttribute('data-row-part'));
         }
         if (!page) bindInfoTabs(document);              // an older page wires its own tabs
         bindShare();
@@ -267,14 +271,14 @@ export function defineViz(spec) {
         if (query.embed === 'part') {
             document.documentElement.setAttribute('data-embed', 'part');
             const asked = query.parts.length ? query.parts : [Object.keys(views).find(n => views[n].figure) || Object.keys(views)[0]];
-            const want = expandParts(asked, Object.keys(els), spec.groups);
+            const want = expandParts(asked, Object.keys(els), groups);
             const box = document.createElement('div');
             box.className = 'viz-parts';
             box.setAttribute('data-layout', query.layout);
             want.forEach(n => { const w = document.createElement('div'); w.className = 'viz-part-slot'; w.setAttribute('data-slot', n); w.appendChild(els[n]); box.appendChild(w); });
             (document.getElementById('main-content') || document.body).appendChild(box);
             // the figure's canvas may use the height the other parts leave: --viz-rest is the page down to the parts' end, less that canvas
-            const fig = want.find(n => views[n].figure);
+            const fig = want.find(n => views[n]?.figure);
             const cv = fig && els[fig].querySelector('canvas');
             if (cv && window.ResizeObserver) {
                 const fit = () => box.style.setProperty('--viz-rest', Math.ceil(box.getBoundingClientRect().bottom + window.scrollY - cv.getBoundingClientRect().height) + 'px');
@@ -294,7 +298,7 @@ export function defineViz(spec) {
         if (!cv) return;
         const plot = [...el.children].find(c => c === cv || c.contains(cv));
         if (!plot) return;
-        const asked = query.parts.length ? expandParts(query.parts, [...Object.keys(els), 'caption'], spec.groups) : [name, 'caption'];
+        const asked = query.parts.length ? expandParts(query.parts, [...Object.keys(els), 'caption'], groups) : [name, 'caption'];
         const side = query.side, showPlot = asked.includes(name);
         document.documentElement.setAttribute('data-side', showPlot ? side : 'alone');
         // the figure alone: what the page shows beside it (its tools, buttons, other plots) is left out

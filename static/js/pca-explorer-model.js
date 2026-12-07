@@ -18,8 +18,8 @@ export const DATASETS = {
 
 export const SHOW = {
     none: 'Nothing',
-    project: 'Projection onto PC1',
-    rotate: 'Coordinates in the new axes',
+    project: 'Onto PC1',
+    rotate: 'In the new axes',
 };
 
 const N = 45, NOISE_SCALE = 0.12, MAX_POINTS = 400;

@@ -3,7 +3,7 @@
  * The model is static/js/pca-explorer-model.js (pure, tested in tests/pca-explorer-model.test.cjs); this file is
  * views and wiring.
  *
- * Parts: plot, tools, controls, variance (the meters), loss (the reconstruction error), covariance, eigenvectors, axes (math = all three), spread.  e.g. pca-explorer.html?embed=part&parts=plot,variance
+ * Parts: plot, tools, controls (= dataset, noise, show, options), variance (the meters), loss (the reconstruction error), covariance, eigenvectors, axes (math = all three), spread.  e.g. pca-explorer.html?embed=part&parts=plot,variance
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
@@ -370,26 +370,26 @@ const viz = defineViz({
         },
         controls: {
             el: '#pce-controls',
-            controls: [
-                [
+            controls: [   // named rows: each is a part of its own (controls = all four)
+                { part: 'dataset', controls: [
                     { key: 'dataset', type: 'select', label: 'Dataset', options: Object.entries(DATASETS).map(([value, x]) => ({ value, label: x.label })),
                       patch: v => ({ dataset: v, points: v === 'custom' ? pointsOf(viz.state) : null }) },   // Custom keeps the points shown, to edit
                     { type: 'button', icon: 'fa-shuffle', label: 'New sample', title: 'Draw a new random sample of this dataset', onClick: v => v.set(s => ({ seed: s.seed + 1 })),
                       hidden: s => s.dataset === 'custom' },
-                ],
-                [
+                ] },
+                { part: 'noise', controls: [
                     { key: 'noise1', type: 'slider', label: 'x₁ noise', min: 0, max: 1, step: 0.05, format: v => v.toFixed(2), hidden: s => s.dataset === 'custom' },
                     { key: 'noise2', type: 'slider', label: 'x₂ noise', min: 0, max: 1, step: 0.05, format: v => v.toFixed(2), hidden: s => s.dataset === 'custom' },
-                ],
-                [
+                ] },
+                { part: 'show', controls: [
                     { key: 'show', type: 'segmented', label: 'Show', options: Object.entries(SHOW).map(([value, label]) => ({ value, label })) },
-                ],
-                [
+                ] },
+                { part: 'options', controls: [
                     { key: 'lock', type: 'toggle', label: 'Keep axes at right angles' },
                     { key: 'ellipse', type: 'toggle', label: 'Ellipse' },
                     { key: 'answer', type: 'toggle', label: 'True PCs' },
                     { type: 'button', icon: 'fa-magic', label: 'Snap to PCA', title: 'Turn your axes onto the eigenvectors', onClick: snap },
-                ],
+                ] },
             ],
         },
         variance: { el: '#pce-variance', render: renderVariance },

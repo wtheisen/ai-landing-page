@@ -88,8 +88,24 @@
 [data-embed="fig"] [data-viz-plot], [data-embed="fig"] [data-viz-plot] canvas { flex: none; width: var(--viz-plot-w) !important; height: var(--viz-plot-h) !important;
     max-width: none !important; max-height: none !important; aspect-ratio: auto !important; }
 [data-embed="fig"] [data-viz-side] { flex: none; width: var(--viz-plot-w); display: flex; flex-direction: column; gap: 10px; font-size: 18px; }
-[data-embed="fig"] [data-viz-side] > [data-viz-part] { display: block !important; margin: 0; }
+[data-embed="fig"] [data-viz-side] > [data-viz-part]:not(.vc-row) { display: block !important; margin: 0; }
+[data-embed="fig"] [data-viz-side] > .vc-row[data-viz-part] { margin: 0; }
 [data-embed="fig"] [data-viz-side] figcaption { font-size: 18px; line-height: 1.3; padding: 0.3em 0 0.1em; }
+/* controls in a figure's column, as a form: labels in one column (--vc-label-w), each labelled control on its own
+   line, checkboxes and buttons wrapping together under the controls; a row moved here alone (a named row part)
+   keeps the controls' type */
+[data-embed="fig"] [data-viz-side] { --vc-label-w: 5.5em; }
+[data-embed="fig"] [data-viz-side] .viz-controls { gap: 0.5em; }
+[data-embed="fig"] [data-viz-side] .vc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 1em;
+    font-family: var(--book-font); font-size: 15px; color: var(--book-ink); }
+[data-embed="fig"] [data-viz-side] :is(.vc-slider, .vc-playback) { flex: 1 1 100%; min-width: 0; }   /* a slider runs the width */
+[data-embed="fig"] [data-viz-side] :is(.vc-select, .vc-segmented, .vc-stepper) { flex: none; }
+[data-embed="fig"] [data-viz-side] .vc > :is(label, .vc-label):first-child { min-width: var(--vc-label-w); }
+[data-embed="fig"] [data-viz-side] .vc-slider input[type=range] { flex: 1 1 auto; width: auto; min-width: 4em; }
+[data-embed="fig"] [data-viz-side] .vc-select select { flex: 0 1 auto; min-width: 0; }
+[data-embed="fig"] [data-viz-side] .vc-row:has(> .vc-toggle) { padding-left: calc(var(--vc-label-w) + 0.45em); }
+[data-embed="fig"] [data-viz-side] .btn-group { display: inline-flex; flex-wrap: nowrap; }
+[data-embed="fig"] [data-viz-side] :is(.vc-toggle, .vc-button) { flex: none; white-space: nowrap; }
 [data-embed="fig"][data-side="right"] [data-viz-figure], [data-embed="fig"][data-side="left"] [data-viz-figure] { flex-direction: row; justify-content: center; gap: 16px; }
 [data-embed="fig"][data-side="left"] [data-viz-figure] { flex-direction: row-reverse; }
 [data-embed="fig"][data-side="right"] [data-viz-side], [data-embed="fig"][data-side="left"] [data-viz-side],
