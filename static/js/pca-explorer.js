@@ -14,7 +14,7 @@ const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const COLORS = { pc1: 'purple', pc2: 'purple-light', point: 'blue', proj: 'gold', ellipse: 'red' };
 const r4 = v => Math.round(v * 1e4) / 1e4;
 const pct = v => (100 * v).toFixed(1) + '%';
-const num = v => v.toFixed(4);
+const num = v => (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4);   // never -0.0000
 
 // ---- plot geometry: the unit square, centred in the canvas, the same scale on both axes ----
 
@@ -250,7 +250,7 @@ function renderVariance(el, s, d) {
     el.innerHTML = '<div class="pce-var-meters">'
         + bar('PC1', 'pce-pc1', d.share1, d.best1, pct(d.share1), 'Share of the total variance along your PC1; the mark is the most any direction can have')
         + bar('PC2', 'pce-pc2', d.share2, d.best2, pct(d.share2), 'Share of the total variance along your PC2; the mark is the second eigenvalue’s share')
-        + bar('Cov', 'pce-cov', covShare, null, (d.cov12 >= 0 ? '+' : '−') + Math.abs(d.cov12).toFixed(4), 'Covariance of the scores along your two axes: zero when they are the eigenvectors')
+        + bar('Cov', 'pce-cov', covShare, null, (num(d.cov12) === num(0) ? '' : d.cov12 > 0 ? '+' : '−') + num(Math.abs(d.cov12)), 'Covariance of the scores along your two axes: zero when they are the eigenvectors')
         + bar('Lost', 'pce-lost', d.lost, 1 - d.best1, pct(d.lost), 'Keeping PC1 alone: the share of the variance lost, the mean squared distance from the points to the PC1 line. The mark is the least it can be')
         + '</div>';
 }
