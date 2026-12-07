@@ -128,13 +128,22 @@ function renderPipe(el, s, d, viz) {
             viz.set({ at: asAt(h), sweep: false });
         });
     }
-    // on the site page the pipeline fits the window's height (one screen); the arithmetic sits beside it
-    const box0 = canvas.getBoundingClientRect(), width = box0.width || 600;
-    const maxH = embedded() ? Infinity : Math.max(300, window.innerHeight - (box0.top + window.scrollY) - 24);
-    geo = plan(s, d, width, maxH);
-    canvas.style.aspectRatio = (width / geo.height).toFixed(4);
-    const { ctx, width: W, height: H } = fitCanvas(canvas);
-    geo = plan(s, d, W, maxH);
+    // in a slide (?embed=fig) the runtime gives the canvas its box and the pipeline fits it, centred; on the site page
+    // the pipeline fits the window's height (one screen) and the canvas takes the pipeline's shape
+    let ctx, W, H;
+    if (document.documentElement.getAttribute('data-embed') === 'fig') {
+        ({ ctx, width: W, height: H } = fitCanvas(canvas));
+        geo = plan(s, d, W, H);
+        const dy = (H - geo.height) / 2;
+        for (const g of Object.values(geo.grids)) g.y += dy;
+    } else {
+        const box0 = canvas.getBoundingClientRect(), width = box0.width || 600;
+        const maxH = embedded() ? Infinity : Math.max(300, window.innerHeight - (box0.top + window.scrollY) - 24);
+        geo = plan(s, d, width, maxH);
+        canvas.style.aspectRatio = (width / geo.height).toFixed(4);
+        ({ ctx, width: W, height: H } = fitCanvas(canvas));
+        geo = plan(s, d, W, maxH);
+    }
     ctx.clearRect(0, 0, W, H);
     const g = geo.grids, cs = geo.cs, p = d.p;
 
