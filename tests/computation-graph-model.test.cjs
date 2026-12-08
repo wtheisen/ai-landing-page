@@ -135,3 +135,26 @@ test('normalize: a target the network doesn\'t have becomes its preset\'s', asyn
     assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, preset: 'rnn', target: 'W2' }).target, 'Wx');
     assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, preset: 'transformer', target: 'b2' }).target, 'b2');
 });
+
+test('your own FFN: each layer as wide as its setting; sizes off the list take the defaults', async () => {
+    const { d } = await at({ preset: 'custom', layers: 2, head: 'ce', n0: 16, h1: 8, h2: 4, nOut: 3, target: 'W2' });
+    const by = id => d.nodes.find(n => n.id === id);
+    assert.equal(shape(by('W1').shape), '<8, 16>');
+    assert.equal(shape(by('W2').shape), '<4, 8>');
+    assert.equal(shape(by('W3').shape), '<3, 4>');
+    const { s } = await at({ preset: 'custom', n0: 5, nOut: 1 });
+    assert.equal(s.n0, 784);
+    assert.equal(s.nOut, 2);
+});
+
+test('random networks: every one is a valid state that the four parts can answer', async () => {
+    const m = await model();
+    let seed = 7; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 60; i++) {
+        const r = m.randomNet(rand), s = m.normalizeState({ ...m.STATE_DEFAULTS, ...r });
+        assert.deepEqual(s, { ...m.STATE_DEFAULTS, ...r }, 'normalize leaves a random net as drawn');
+        const d = m.derive(s);
+        assert.ok(d.chain.length >= 3 && d.grad.lines.length >= 1);
+        assert.deepEqual(d.grad.shape, d.by[s.target].shape);
+    }
+});

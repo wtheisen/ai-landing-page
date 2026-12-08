@@ -24,16 +24,18 @@
  */
 
 export const PRESETS = {
-    final: { arch: 'ffn', label: 'Old final: Model4_1', n0: 784, widths: [100, 64, 32], classes: 10, batch: 'n', layers: 1, acts: 'rrr', head: 'ce', target: 'b1',
+    final: { arch: 'ffn', label: 'FFN 1', n0: 784, widths: [100, 64, 32], classes: 10, batch: 'n', layers: 1, acts: 'rrr', head: 'ce', target: 'b1',
         src: 'Backprop exercise (old final exam question)' },
-    lecture: { arch: 'ffn', label: 'Lecture exercise: SimpleNetwork', n0: 2, widths: [32, 16, 8], classes: 2, batch: 'n', layers: 2, acts: 'rrr', head: 'bce', target: 'W2',
+    lecture: { arch: 'ffn', label: 'FFN 2', n0: 2, widths: [32, 16, 8], classes: 2, batch: 'n', layers: 2, acts: 'rrr', head: 'bce', target: 'W2',
         src: 'Backprop lecture exercise' },
-    pp03: { arch: 'ffn', label: 'Practice packet 3: MNIST', n0: 784, widths: [256, 64, 32], classes: 10, batch: 'n', layers: 2, acts: 'sss', head: 'ce', target: 'b1',
+    pp03: { arch: 'ffn', label: 'FFN 3', n0: 784, widths: [256, 64, 32], classes: 10, batch: 'n', layers: 2, acts: 'sss', head: 'ce', target: 'b1',
         src: 'Practice Packet 03, Q2' },
-    exam3: { arch: 'ffn', label: 'Exam 3: MNIST', n0: 784, widths: [64, 32, 16], classes: 10, batch: 'n', layers: 1, acts: 'sss', head: 'ce', target: 'b1',
+    exam3: { arch: 'ffn', label: 'FFN 4', n0: 784, widths: [64, 32, 16], classes: 10, batch: 'n', layers: 1, acts: 'sss', head: 'ce', target: 'b1',
         src: 'Exam 03 (Fall 2024), Q6' },
-    football: { arch: 'ffn', label: 'Book: football net', n0: 2, widths: [2, 2, 2], classes: 2, batch: 141, layers: 1, acts: 'rrr', head: 'bce', target: 'W1', numbers: true,
+    football: { arch: 'ffn', label: 'FFN 5', n0: 2, widths: [2, 2, 2], classes: 2, batch: 141, layers: 1, acts: 'rrr', head: 'bce', target: 'W1', numbers: true,
         src: 'The Backprop chapter’s worked example (Clemson, 2015)' },
+    custom: { arch: 'ffn', label: 'FFN: your own', n0: 784, widths: [100, 64, 32], classes: 10, batch: 'n', layers: 2, acts: 'rrr', head: 'ce', target: 'W1',
+        src: 'Sizes from the settings, or drawn at random' },
     rnn: { arch: 'rnn', label: 'RNN: “Good Luck”', d: 8, h: 16, V: 22, layers: 1, acts: 'rrr', head: 'ce', target: 'Wx',
         src: 'BPTT lecture (old exam question): two tokens, output at the last' },
     cnn: { arch: 'cnn', label: 'CNN: MNIST', layers: 1, acts: 'rrr', head: 'ce', target: 'K1',
@@ -41,7 +43,21 @@ export const PRESETS = {
     transformer: { arch: 'tf', label: 'Transformer: one block', T: 8, d: 768, dff: 3072, V: 50257, layers: 1, acts: 'rrr', head: 'ce', target: 'WV',
         src: 'The Transformer chapter’s pre-norm block, one head' },
 };
-export const PRESET_ORDER = ['final', 'lecture', 'pp03', 'exam3', 'football', 'rnn', 'cnn', 'transformer'];
+export const PRESET_ORDER = ['final', 'lecture', 'pp03', 'exam3', 'football', 'custom', 'rnn', 'cnn', 'transformer'];
+
+// your own feed-forward net: each layer's width one of these (the sizes exam questions use); at least 2 classes
+export const SIZES = [1, 2, 3, 4, 8, 10, 16, 32, 64, 100, 128, 256, 512, 784];
+const SIZE_KEYS = ['n0', 'h1', 'h2', 'h3', 'nOut'];
+
+/** A feed-forward net drawn at random: its depth, widths, activations, output and the parameter asked about. */
+export function randomNet(rand = Math.random) {
+    const pick = a => a[Math.floor(rand() * a.length)];
+    const layers = pick([1, 2, 2, 3]), head = pick(['ce', 'ce', 'bce']);
+    const hidden = [0, 1, 2].map(() => pick([2, 4, 8, 16, 32, 64, 100, 128, 256])).sort((a, b) => b - a);   // narrowing, as nets usually do
+    const k = 1 + Math.floor(rand() * (layers + 1));
+    return { preset: 'custom', layers, head, acts: [0, 1, 2].map(() => pick('rrs')).join(''), n0: pick([2, 4, 8, 16, 64, 100, 256, 784]),
+             h1: hidden[0], h2: hidden[1], h3: hidden[2], nOut: pick([2, 3, 4, 10]), target: `${pick('Wb')}${k}`, numbers: false };
+}
 export const PARTS = ['a', 'b', 'c', 'd'];
 
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
@@ -285,8 +301,9 @@ const BUILD = { ffn, rnn, cnn, tf };
 export function specOf(s) {
     const P = PRESETS[s.preset];
     if (P.arch !== 'ffn') return { P, arch: P.arch, layers: P.arch === 'cnn' ? s.layers : 1, head: 'ce', batch: P.arch === 'cnn' ? 'n' : 1 };
-    const H = s.layers, out = s.head === 'bce' ? 1 : P.classes;
-    const n = [P.n0, ...P.widths.slice(0, H), out];
+    const own = s.preset === 'custom' ? { n0: s.n0, widths: [s.h1, s.h2, s.h3], classes: s.nOut } : {};
+    const H = s.layers, out = s.head === 'bce' ? 1 : own.classes || P.classes;
+    const n = [own.n0 || P.n0, ...(own.widths || P.widths).slice(0, H), out];
     const acts = s.acts.slice(0, H).split('').map(c => (c === 's' ? 'sigmoid' : 'relu'));
     return { P, arch: 'ffn', K: H + 1, H, n, acts, head: s.head, batch: s.numbers ? 1 : P.batch };
 }
@@ -508,7 +525,7 @@ export function codeOf(sp) {
 // ---- state ----
 
 export const STATE_VERSION = 1;
-export const STATE_DEFAULTS = { preset: 'final', layers: 1, acts: 'rrr', head: 'ce', part: 'a', target: 'b1', numbers: false };
+export const STATE_DEFAULTS = { preset: 'final', layers: 1, acts: 'rrr', head: 'ce', part: 'a', target: 'b1', numbers: false, n0: 784, h1: 100, h2: 64, h3: 32, nOut: 10 };
 export const LEGACY_PARAMS = {};
 export function migrateState(s) { return s; }
 
@@ -524,6 +541,8 @@ export function normalizeState(s) {
     if (!['bce', 'ce'].includes(out.head)) out.head = D.head;
     if (!PARTS.includes(out.part)) out.part = D.part;
     out.numbers = out.numbers === true && !!P.numbers;
+    for (const k of SIZE_KEYS) out[k] = SIZES.includes(+out[k]) ? +out[k] : D[k];
+    if (out.nOut < 2) out.nOut = 2;
     const params = paramsOf(graphOf(specOf(out)).g);
     if (!params.includes(out.target)) {
         const m = P.arch === 'ffn' && /^([Wb])\d$/.exec(out.target || '');   // a feed-forward layer past the last: the last
