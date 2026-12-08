@@ -3,8 +3,9 @@
  * cnn-model.js.
  *
  * Parts: pipe (figure: input ⊛ kernel → feature map → ReLU → pool), calc (the picked cell's arithmetic),
- * play (slide the kernel one position at a time), kernel (presets and the editable weights), code (the figure as
- * NumPy, its weights editable), settings (group controls = play + kernel + settings), sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
+ * play (slide the kernel one position at a time), kernel (the weights as boxes), code (the figure as NumPy, its
+ * weights editable), settings = the rows input, filter (the kernel's preset and size), shape (stride, padding) and
+ * layers (ReLU, pooling); group controls = play + all of those; sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
@@ -386,21 +387,16 @@ function renderPlay(el, s, d, viz) {
 // ---- the kernel editor ----
 
 function renderKernel(el, s, d, viz) {
+    // the weights as a grid of boxes (the choice of preset is the filter row's dropdown); on the page the code holds
+    // the weights instead and these are hidden, so this is for slides (parts=kernel)
     const key = `${s.ksize}`;
     if (el.dataset.key !== key) {
         el.dataset.key = key;
-        el.innerHTML = '<div class="cnn-kernel"><div class="cnn-presets btn-group btn-group-sm" role="radiogroup" aria-label="Kernel">'
-            + KERNEL_ORDER.map(k => `<button type="button" class="btn btn-default" data-k="${k}">${KERNELS[k].label}</button>`).join('')
-            + '<button type="button" class="btn btn-default" data-k="custom" disabled title="Edit a weight to make your own">Custom</button></div>'
-            + `<div class="cnn-weights size-${s.ksize}" role="group" aria-label="Kernel weights">`
+        el.innerHTML = `<div class="cnn-kernel"><div class="cnn-weights size-${s.ksize}" role="group" aria-label="Kernel weights">`
             + Array.from({ length: s.ksize * s.ksize }, (_, i) => `<input type="number" step="0.5" class="form-control input-sm" data-i="${i}" aria-label="Weight row ${Math.floor(i / s.ksize)}, column ${i % s.ksize}">`).join('')
             + '</div></div>';
         if (!el.dataset.bound) {
             el.dataset.bound = '1';
-            el.addEventListener('click', e => {
-                const b = e.target.closest('[data-k]'); if (!b || readonly() || b.dataset.k === 'custom') return;
-                viz.set({ kernel: b.dataset.k, weights: null });
-            });
             el.addEventListener('change', e => {
                 const inp = e.target.closest('[data-i]'); if (!inp) return;
                 if (readonly()) { inp.value = viz.derived().K.flat()[+inp.dataset.i]; return; }
@@ -409,7 +405,6 @@ function renderKernel(el, s, d, viz) {
             });
         }
     }
-    el.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('active', b.dataset.k === s.kernel));
     const flat = d.K.flat();
     el.querySelectorAll('[data-i]').forEach(inp => {
         const v = flat[+inp.dataset.i], shown = Number.isInteger(v) ? String(v) : String(Math.round(v * 1e4) / 1e4);
@@ -449,7 +444,7 @@ const viz = defineViz({
     migrate: migrateState,
     normalize: normalizeState,
     derive,
-    groups: { controls: ['play', 'kernel', 'input', 'shape', 'layers'] },
+    groups: { controls: ['play', 'input', 'filter', 'kernel', 'shape', 'layers'] },
     views: {
         pipe: { el: '#cnn-pipe', figure: true, render: renderPipe },
         calc: { el: '#cnn-calc', render: renderCalc },
@@ -461,8 +456,10 @@ const viz = defineViz({
             controls: [
                 { part: 'input', controls: [{ type: 'select', key: 'image', label: 'Input', options: IMAGE_ORDER.map(k => ({ value: k, label: IMAGES[k].label })), patch: v => ({ image: v, pixels: null }) },
                  { type: 'button', label: 'Clear', icon: 'fa-eraser', title: 'A blank input to paint on', onClick: v => v.set({ pixels: Array(N * N).fill(0) }) }] },
-                { part: 'shape', controls: [{ type: 'segmented', key: 'ksize', label: 'Kernel', options: [{ value: 3, label: '3×3' }, { value: 5, label: '5×5' }], patch: v => ({ ksize: +v, sweep: false }) },
-                 { type: 'segmented', key: 'stride', label: 'Stride', options: [{ value: 1, label: '1' }, { value: 2, label: '2' }], patch: v => ({ stride: +v, sweep: false }) },
+                { part: 'filter', controls: [{ type: 'select', key: 'kernel', label: 'Kernel', options: [...KERNEL_ORDER.map(k => ({ value: k, label: KERNELS[k].label })), { value: 'custom', label: 'Custom' }],
+                    patch: v => (v === 'custom' ? { kernel: 'custom', weights: viz.derived().K.flat() } : { kernel: v, weights: null }) },
+                 { type: 'segmented', key: 'ksize', label: 'Size', options: [{ value: 3, label: '3×3' }, { value: 5, label: '5×5' }], patch: v => ({ ksize: +v, sweep: false }) }] },
+                { part: 'shape', controls: [{ type: 'segmented', key: 'stride', label: 'Stride', options: [{ value: 1, label: '1' }, { value: 2, label: '2' }], patch: v => ({ stride: +v, sweep: false }) },
                  { type: 'segmented', key: 'pad', label: 'Padding', options: [{ value: 'valid', label: 'Valid' }, { value: 'same', label: 'Same' }], patch: v => ({ pad: v, sweep: false }) }] },
                 { part: 'layers', controls: [{ type: 'toggle', key: 'relu', label: 'ReLU' },
                  { type: 'segmented', key: 'pool', label: 'Pooling', options: [{ value: 'max', label: 'Max' }, { value: 'avg', label: 'Average' }, { value: 'none', label: 'None' }] }] },
