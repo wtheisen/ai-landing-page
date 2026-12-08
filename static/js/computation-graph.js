@@ -1,17 +1,18 @@
 /**
- * Computation graph, on the viz runtime (see VIZ_RUNTIME.md). The network, the nested loss, the chain, the gradient
+ * Computation graph, on the viz runtime (see VIZ_RUNTIME.md). The networks, the nested loss, the chain, the gradient
  * and the numbers are in computation-graph-model.js.
  *
- * Parts: graph (figure: the network as Eric draws it, each block its equation and shape; in c.) and d.) beside a backward copy, ∂L/∂ each block, where the path from
- * L back to the picked weight or bias runs red, each arrow a factor), answer (the current part answered, as the key
- * would), code (the network in PyTorch); question (the heading: which part); network (the settings bar:
- * preset, hidden layers, head, and numbers: the football net on one game). The part and the picked parameter travel in the state.
+ * Parts: graph (figure: the network as Eric draws it, each block its equation and shape, on a grid of rows and
+ * columns; in c.) and d.) beside a backward copy, ∂L/∂ each block, where every path from L back to the picked
+ * parameter runs red, each arrow a factor), answer (the current part answered, as the key would), code (the network
+ * in PyTorch); question (a.–d., atop the answer); network (the settings bar: preset, and the knobs that preset has).
+ * The part and the picked parameter travel in the state.
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
 import { esc, highlight, fitCode } from './lib/code-view.js';
 import { PRESETS, PRESET_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
-         presetKnobs, paramName, nodeColour, sub } from './computation-graph-model.js';
+         presetKnobs } from './computation-graph-model.js';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const embedded = () => document.documentElement.hasAttribute('data-embed');
@@ -20,8 +21,10 @@ const dark = () => (document.documentElement.getAttribute('data-theme') || '').i
 const shapeText = a => `<${a.join(', ')}>`, shapeHTML = a => esc(shapeText(a));
 const num = v => { const r = Math.round(v * 100) / 100; return (Object.is(r, -0) ? 0 : r).toFixed(2).replace('-', '−'); };
 const rowText = r => (r.length === 1 ? num(r[0]) : `[${r.map(num).join(', ')}]`);
+const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+const T = t => ({ t });
 
-// a node's colours: the symbol's (strong), its block's fill, its outline
+// a block's colours: the symbol's (strong), its fill, its outline
 const INK = { red: 'red', blue: 'blue', purple: 'purple', gold: 'gold-text', green: 'green', gray: 'muted' };
 const FILL = c => (c === 'gray' ? col('ink', dark() ? 0.16 : 0.1) : c ? col(`${c}-fill`) : col('surface'));
 const LINE = c => (c === 'gray' ? col('axis') : c ? col(`${c}-mid`) : col('ink'));
@@ -31,84 +34,150 @@ const symInk = c => (c ? col(INK[c]) : col('ink'));
 
 // a.) and b.) draw the forward graph; c.) and d.) draw it twice, forward and backward, side by side, row for row. The
 // backward graph has a ∂L/∂ block for each forward block (the same shape: a gradient has the shape of what it is the
-// gradient of), its arrows turned around, and the path from L back to the picked parameter in red.
+// gradient of), its arrows turned around, and the paths from L back to the picked parameter in red.
 const twin = s => s.part === 'c' || s.part === 'd';
 
-/** The path from L back to the target, as edges [from, to] in the forward direction, with each one's factor index. */
-function pathOf(d) {
-    return d.chain.map((f, i) => ({ i, from: f.den.n, to: f.num.n }));
-}
-
-/** A graph to draw: forward (each node's equation; its shape or, with numbers, its values) or backward (∂L/∂ each). */
+/** A graph to draw: forward (each block's equation; its shape or, with numbers, its values) or backward (∂L/∂ each). */
 function graphFor(s, d, back) {
     const nodes = back ? d.nodes.filter(n => n.id !== 'y') : d.nodes;
-    const eq = n => (!back ? n.eq : [{ t: '∂L/∂' }, n.eq[0]]);
+    const eq = n => (!back ? n.eq : [T('∂L/∂'), n.sym]);
     const lines = n => {
-        if (back && n.id === 'L') return [{ t: '= 1', c: n.eq[0].c }];
+        if (back && n.id === 'L') return [{ t: '= 1' }];
         const M = d.num && (back ? d.num.grad[n.id] : d.num.val[n.id]);
-        if (!M) return [{ t: shapeText(n.shape), c: n.eq[0].c }];
-        return M.map(r => ({ t: rowText(r), c: back ? 'red-strong' : n.eq[0].c }));
+        if (!M) return [{ t: shapeText(n.shape), c: n.sym.c }];
+        return M.map(r => ({ t: rowText(r), c: back ? 'red-strong' : n.sym.c }));
     };
     const edges = back ? d.edges.filter(e => e[0] !== 'y') : d.edges;
     return { back, nodes, eq, lines, edges };
 }
 
-/** What an arrow on the path says: c.) its factor, d.) its local derivative. */
+/** What a path arrow says: c.) its factor, d.) what it does to the gradient coming back. */
 function tagOf(d, s, i) {
     const f = d.chain[i];
-    if (s.part === 'c') return [{ t: `${'①②③④⑤⑥⑦⑧⑨⑩'[i]} ` }, { t: `∂${f.num.t}/∂${f.den.t}` }];
-    if (i === 0) return [{ t: '①' }];
-    if (i === 1) return [{ t: '①·② = ' }, { t: 'ŷ', c: 'gold' }, { t: ' − ' }, { t: 'y', c: 'green' }];
-    const L = d.grad.local[i];
-    return [{ t: L.elementwise ? '⊙ ' : '× ' }, ...L.form];
+    if (s.part === 'c') return [T(`${CIRC[i]} ∂`), f.num, T('/∂'), f.den];
+    if (f.to === 'L') return [T(CIRC[i])];
+    if (f.to === 'yhat') return [T(`${CIRC[i - 1]}·${CIRC[i]} = `), { t: 'ŷ', c: 'gold' }, T(' − '), { t: 'y', c: 'green' }];
+    return f.rule.tag;
 }
 
-// ---- layout ----
+// ---- layout: rows and columns, then the arrows between them ----
 
 let geo = null, measure = null;
 function tw(t, font) { measure = measure || document.createElement('canvas').getContext('2d'); measure.font = font; return measure.measureText(t).width; }
-const symsW = (syms, font) => syms.reduce((w, x) => w + tw(x.t, font), 0);
+const subFont = font => font.replace(/(\d+(\.\d+)?)px/, (m, px) => `${Math.round(px * 0.72)}px`);
+const symW = (x, font) => tw(x.t, font) + (x.s ? tw(x.s, subFont(font)) : 0) + (x.a ? tw(x.a, font) : 0);
+const symsW = (syms, font) => syms.reduce((w, x) => w + symW(x, font), 0);
+
+/**
+ * Each arrow as a polyline from its source to its target, and where its tag goes:
+ *   the same row: straight across, into the side facing it;   the next row, the same column: straight down;
+ *   the next row from a computed block in another column: a diagonal, bottom to top;
+ *   a leaf in another row, or any block rows away in another column: down (or up) its own column, then across into
+ *     the target's side (several on one side take slots: from above in the top half, from below in the bottom half,
+ *     nearer columns nearer the edge they come from, so they don't cross);
+ *   rows away in the same column (the residual stream): out the bottom, along a lane right of everything between,
+ *     and in at the top.
+ */
+function routesOf(G, at, d, gap, F) {
+    const node = id => d.by[id], out = [], sides = {}, lanes = [];
+    for (const e of G.edges) {
+        const A = node(e[0]), B = node(e[1]), dr = B.row - A.row, dc = B.col - A.col;
+        const kind = dr === 0 ? 'side' : dc === 0 ? (Math.abs(dr) === 1 ? 'down' : 'lane') : Math.abs(dr) === 1 && A.kind === 'op' ? 'diag' : 'elbow';
+        const r = { e, kind };
+        if (kind === 'side' || kind === 'elbow') {
+            r.side = dc > 0 ? 'L' : 'R';
+            (sides[`${e[1]}:${r.side}`] = sides[`${e[1]}:${r.side}`] || []).push({ r, dr, dist: Math.abs(dc) });
+        }
+        out.push(r);
+    }
+    for (const list of Object.values(sides)) {
+        const b = at[list[0].r.e[1]];
+        const up = list.filter(x => x.dr > 0).sort((p, q) => p.dist - q.dist), dn = list.filter(x => x.dr < 0).sort((p, q) => p.dist - q.dist);
+        list.filter(x => x.dr === 0).forEach(x => { x.r.y = b.y + b.h / 2; });
+        if (list.length === 1) { list[0].r.y = b.y + b.h / 2; continue; }
+        up.forEach((x, i) => { x.r.y = b.y + (b.h / 2) * (i + 1) / (up.length + 1); });
+        dn.forEach((x, i) => { x.r.y = b.y + b.h - (b.h / 2) * (i + 1) / (dn.length + 1); });
+    }
+    for (const r of out) {
+        const a = at[r.e[0]], b = at[r.e[1]], acx = a.x + a.w / 2, bcx = b.x + b.w / 2;
+        const bx = r.side === 'L' ? b.x : b.x + b.w;
+        if (r.kind === 'side') {
+            r.pts = [[r.side === 'L' ? a.x + a.w : a.x, r.y], [bx, r.y]];
+            r.lab = { x: acx, y: a.y - gap / 2, align: 'center' };
+        } else if (r.kind === 'elbow') {
+            const y0 = a.y < b.y ? a.y + a.h : a.y;
+            r.pts = [[acx, y0], [acx, r.y], [bx, r.y]];
+            r.lab = { x: (acx + bx) / 2, y: r.y - F * 0.75, align: 'center' };
+        } else if (r.kind === 'down' || r.kind === 'diag') {
+            r.pts = [[acx, a.y + a.h], [bcx, b.y]];
+            r.lab = { x: (acx + bcx) / 2 + 8, y: (a.y + a.h + b.y) / 2, align: 'left' };
+        } else {
+            const between = G.nodes.filter(n => n.row > node(r.e[0]).row && n.row < node(r.e[1]).row).map(n => at[n.id].x + at[n.id].w);
+            const lx = Math.max(a.x + a.w, b.x + b.w, ...between) + 12 + 10 * lanes.length;
+            lanes.push(lx);
+            const xa = a.x + a.w * 0.78, xb = b.x + b.w * 0.78, ya = a.y + a.h + gap / 2, yb = b.y - gap / 2;
+            r.pts = [[xa, a.y + a.h], [xa, ya], [lx, ya], [lx, yb], [xb, yb], [xb, b.y]];
+            r.lab = { x: lx + 6, y: (ya + yb) / 2, align: 'left' };
+        }
+    }
+    return out;
+}
 
 function plan(s, d, width, maxH) {
-    const fs = FigureStyle.get(), two = twin(s), path = two ? pathOf(d) : [];
+    const fs = FigureStyle.get(), two = twin(s), path = two ? d.chain.map((f, i) => ({ i, from: f.from, to: f.to })) : [];
     const Gs = two ? [graphFor(s, d, false), graphFor(s, d, true)] : [graphFor(s, d, false)];
-    const mids = d.nodes.filter(n => n.col === 0).map(n => n.id);
+    const nRows = Math.max(...d.nodes.map(n => n.row)) + 1, cols = [...new Set(d.nodes.map(n => n.col))].sort((a, b) => a - b);
     let F;
     for (F of [SIZE.text, 17, 16, 15, 14, 13, 12, 11]) {
         const eqF = fs.mono(F, 'bold'), smF = fs.mono(F - 3), tagF = fs.mono(F - 3);
-        const lh = F - 3 + 4, pad = F >= 15 ? 8 : 5, arm = Math.max(two ? 24 : 34, F * (two ? 1.7 : 2.4)), gap = Math.max(F + 6, 18);
+        const lh = F - 3 + 4, pad = F >= 15 ? 8 : 5, arm = Math.max(two ? 22 : 30, F * (two ? 1.6 : 2.2)), gap = Math.max(F + 6, 18);
         const head = two ? F + 10 : 0, sep = two ? F * 1.6 : 0;
-        const sizes = Gs.map(G => {
+        const boxes = Gs.map(G => {
             const B = {};
             for (const n of G.nodes) {
                 const lines = G.lines(n);
                 B[n.id] = { w: Math.max(symsW(G.eq(n), eqF), ...lines.map(l => tw(l.t, smF))) + 2 * pad + 8, h: pad + F + 3 + lines.length * lh + pad - 2, lines, pad };
             }
-            const wOf = f => Math.max(0, ...G.nodes.filter(f).map(n => B[n.id].w));
-            const lw = wOf(n => n.col < 0), cw = wOf(n => n.col === 0), rw = wOf(n => n.col > 0);
-            // the backward graph's middle tags sit right of its arrows, in the gaps; the side one above its block
-            const tagW = G.back && path.length ? Math.max(...path.map(p => symsW(tagOf(d, s, p.i), tagF))) : 0;
-            return { B, lw, cw, rw, W: Math.max(lw + arm + cw + arm + rw, G.back ? lw + arm + cw / 2 + 12 + tagW : 0) };
+            return B;
         });
-        // one row per middle block, as tall as its tallest version, so the two graphs line up
-        const rowH = mids.map(id => Math.max(...sizes.map(z => (z.B[id] ? z.B[id].h : 0))));
-        const H = head + rowH.reduce((a, b) => a + b, 0) + gap * (mids.length - 1) + 8;
-        const total = sizes.reduce((t, z) => t + z.W, 0) + sep * (sizes.length - 1);
+        // rows as tall as their tallest block in either graph, so the two line up
+        const rowH = Array.from({ length: nRows }, (_, r) => Math.max(0, ...Gs.flatMap((G, g) => G.nodes.filter(n => n.row === r).map(n => boxes[g][n.id].h))));
+        const rowY = []; let y = 4 + head;
+        rowH.forEach((h, r) => { rowY[r] = y; y += h + gap; });
+        const H = y - gap + 8;
+        const placed = Gs.map((G, g) => {
+            const B = boxes[g], colW = {}, colX = {};
+            cols.forEach(c => { colW[c] = Math.max(0, ...G.nodes.filter(n => n.col === c).map(n => B[n.id].w)); });
+            let x = 0;
+            cols.forEach(c => { colX[c] = x; x += colW[c] + (colW[c] ? arm : 0); });
+            const at = {};
+            for (const n of G.nodes) { const b = B[n.id]; at[n.id] = { ...b, x: colX[n.col] + (colW[n.col] - b.w) / 2, y: rowY[n.row] + (rowH[n.row] - b.h) / 2 }; }
+            const routes = routesOf(G, at, d, gap, F);
+            let lo = 0, hi = x - arm;
+            routes.forEach(r => r.pts.forEach(([px]) => { hi = Math.max(hi, px + 4); }));
+            const tags = [];
+            if (G.back) for (const p of path) {
+                const r = routes.find(q => q.e[0] === p.from && q.e[1] === p.to);
+                if (!r) continue;
+                const syms = tagOf(d, s, p.i), w = symsW(syms, tagF), x0 = r.lab.align === 'center' ? r.lab.x - w / 2 : r.lab.x;
+                tags.push({ i: p.i, syms, x: x0, y: r.lab.y, w });
+                lo = Math.min(lo, x0 - 4); hi = Math.max(hi, x0 + w + 4);
+            }
+            return { ...G, at, routes, tags, lo, hi, cx: colX[0] + colW[0] / 2 };
+        });
+        const total = placed.reduce((t, G) => t + G.hi - G.lo, 0) + sep * (placed.length - 1);
         if ((total <= width - 8 && H <= maxH) || F === 11) {
-            let x0 = Math.max(4, (width - total) / 2);
-            const graphs = Gs.map((G, g) => {
-                const z = sizes[g], cx = x0 + z.lw + arm, at = {};
-                let y = 4 + head;
-                mids.forEach((id, j) => { const b = z.B[id]; at[id] = { ...b, x: cx + (z.cw - b.w) / 2, y: y + (rowH[j] - b.h) / 2 }; y += rowH[j] + gap; });
-                G.nodes.filter(n => n.col !== 0).forEach(n => {
-                    const m = at[n.beside], b = z.B[n.id];
-                    at[n.id] = { ...b, x: n.col < 0 ? x0 + z.lw - b.w : cx + z.cw + arm, y: m.y + (m.h - b.h) / 2 };
-                });
-                const out = { ...G, at, cx: cx + z.cw / 2, x0, w: z.W };
-                x0 += z.W + sep;
-                return out;
-            });
-            return { graphs, F, height: H, gap, head, path };
+            const k = Math.min(1, (width - 8) / total);   // past the smallest type: shrink the whole drawing to fit across
+            let x0 = Math.max(4, (width / k - total) / 2);
+            for (const G of placed) {
+                const dx = x0 - G.lo;
+                Object.values(G.at).forEach(r => { r.x += dx; });
+                G.routes.forEach(r => { r.pts = r.pts.map(([px, py]) => [px + dx, py]); });
+                G.tags.forEach(t => { t.x += dx; });
+                G.cx += dx;
+                x0 += G.hi - G.lo + sep;
+            }
+            return { graphs: placed, F, height: H * k, gap, head, path, k };
         }
     }
 }
@@ -116,40 +185,36 @@ function plan(s, d, width, maxH) {
 // ---- drawing ----
 
 function drawSyms(ctx, syms, x, y, font, dim) {
-    ctx.font = font;
-    for (const x0 of syms) {
-        ctx.fillStyle = dim ? col('muted') : x0.c === 'red-strong' ? col('red') : symInk(x0.c);
-        ctx.fillText(x0.t, x, y); x += ctx.measureText(x0.t).width;
+    for (const s of syms) {
+        ctx.fillStyle = dim ? col('muted') : s.c === 'red-strong' ? col('red') : symInk(s.c);
+        ctx.font = font; ctx.fillText(s.t, x, y); x += ctx.measureText(s.t).width;
+        if (s.s) { ctx.font = subFont(font); ctx.fillText(s.s, x, y + parseFloat(/(\d+(\.\d+)?)px/.exec(font)[1]) * 0.28); x += ctx.measureText(s.s).width; }
+        if (s.a) { ctx.font = font; ctx.fillText(s.a, x, y); x += ctx.measureText(s.a).width; }
     }
 }
 
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
 
-function arrowLine(ctx, x1, y1, x2, y2, colour, w) {
-    const a = Math.atan2(y2 - y1, x2 - x1), h = 9;
-    ctx.strokeStyle = colour; ctx.fillStyle = colour; ctx.lineWidth = w;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - h * 0.6 * Math.cos(a), y2 - h * 0.6 * Math.sin(a)); ctx.stroke();
+/** A polyline with an arrowhead at its last point. */
+function arrow(ctx, pts, colour, w) {
+    const [x2, y2] = pts[pts.length - 1], [x1, y1] = pts[pts.length - 2], a = Math.atan2(y2 - y1, x2 - x1), h = 9;
+    ctx.strokeStyle = colour; ctx.fillStyle = colour; ctx.lineWidth = w; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(...pts[0]);
+    pts.slice(1, -1).forEach(p => ctx.lineTo(...p));
+    ctx.lineTo(x2 - h * 0.6 * Math.cos(a), y2 - h * 0.6 * Math.sin(a)); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - h * Math.cos(a - 0.45), y2 - h * Math.sin(a - 0.45)); ctx.lineTo(x2 - h * Math.cos(a + 0.45), y2 - h * Math.sin(a + 0.45)); ctx.closePath(); ctx.fill();
-}
-
-/** Where a forward edge leaves its source and meets its target: down the middle, or in from a side. */
-function ends(G, e) {
-    const A = G.at[e[0]], B = G.at[e[1]];
-    if (A.x + A.w < B.x) return [A.x + A.w, A.y + A.h / 2, B.x, B.y + B.h / 2];            // from the left
-    if (A.x > B.x + B.w) return [A.x, A.y + A.h / 2, B.x + B.w, B.y + B.h / 2];            // from the right
-    return [G.cx, A.y + A.h, G.cx, B.y];                                                    // down the middle
 }
 
 function hit(canvas, e) {
     if (!geo) return null;
-    const b = canvas.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+    const b = canvas.getBoundingClientRect(), px = (e.clientX - b.left) / geo.k, py = (e.clientY - b.top) / geo.k;
     for (const G of geo.graphs) {
         const id = Object.keys(G.at).find(k => { const r = G.at[k]; return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h; });
         if (id) return id;
     }
     return null;
 }
-const clickable = id => /^[Wb]\d$/.test(id) || /^A\d$/.test(id);
+const clickable = (d, id) => !!id && (d.params.includes(id) || !!(d.by[id] && d.by[id].act));
 
 function renderGraph(el, s, d, viz) {
     const canvas = el.querySelector('canvas');
@@ -157,17 +222,17 @@ function renderGraph(el, s, d, viz) {
         canvas.dataset.bound = '1';
         canvas.addEventListener('pointermove', e => {
             const h = hit(canvas, e);
-            canvas.style.cursor = h && clickable(h) && !readonly() ? 'pointer' : '';
+            canvas.style.cursor = clickable(viz.derived(), h) && !readonly() ? 'pointer' : '';
             if (h !== viz.ui.hover) viz.setUI({ hover: h });
         });
         canvas.addEventListener('pointerleave', () => viz.setUI({ hover: null }));
         canvas.addEventListener('pointerdown', e => {
             if (readonly() || e.button !== 0) return;
-            const h = hit(canvas, e);
+            const h = hit(canvas, e), dd = viz.derived();
             if (!h) return;
-            if (/^[Wb]\d$/.test(h)) viz.set({ target: h, part: twin(viz.state) ? viz.state.part : 'c' });
-            else if (/^A\d$/.test(h)) {   // swap this layer's activation
-                const k = +h.slice(1) - 1, a = viz.state.acts;
+            if (dd.params.includes(h)) viz.set({ target: h, part: twin(viz.state) ? viz.state.part : 'c' });
+            else if (dd.by[h] && dd.by[h].act) {   // swap this layer's activation
+                const k = dd.by[h].k - 1, a = viz.state.acts;
                 viz.set({ acts: a.slice(0, k) + (a[k] === 'r' ? 's' : 'r') + a.slice(k + 1) });
             }
         });
@@ -185,44 +250,40 @@ function renderGraph(el, s, d, viz) {
         ({ ctx, width: W, height: H } = fitCanvas(canvas));
         geo = plan(s, d, W, H);
     }
-    const dy = Math.max(0, (H - geo.height) / 2);
-    geo.graphs.forEach(G => Object.values(G.at).forEach(r => { r.y += dy; }));
+    const k = geo.k, dy = Math.max(0, (H / k - geo.height / k) / 2);
+    geo.graphs.forEach(G => {
+        Object.values(G.at).forEach(r => { r.y += dy; });
+        G.routes.forEach(r => { r.pts = r.pts.map(([px, py]) => [px, py + dy]); });
+        G.tags.forEach(t => { t.y += dy; });
+    });
     ctx.clearRect(0, 0, W, H);
+    ctx.save(); ctx.scale(k, k);
     const fs = FigureStyle.get(), F = geo.F, hov = viz.ui.hover, path = geo.path, red = col('red');
-    const fHot = typeof hov === 'string' && hov.startsWith('f') ? +hov.slice(1) : null;
+    const fHot = typeof hov === 'string' && /^f\d+$/.test(hov) ? +hov.slice(1) : null;
     const onPath = id => path.some(p => p.from === id || p.to === id);
 
     for (const G of geo.graphs) {
-        // the graph's name, over its middle column
-        if (geo.graphs.length > 1) {
+        if (geo.graphs.length > 1) {   // the graph's name, over its middle column
             ctx.font = fs.font(F - 2, 'bold'); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = col('navy');
             ctx.fillText(G.back ? 'backward' : 'forward', G.cx, dy + 4);
         }
-        // the arrows: forward, grey; backward, turned around, dark, and on the path red
-        for (const e of G.edges) {
-            const [x1, y1, x2, y2] = ends(G, e);
-            if (!G.back) { arrowLine(ctx, x1, y1, x2, y2, col('axis'), 1.6); continue; }
-            const p = path.find(q => q.from === e[0] && q.to === e[1]);
-            if (p) arrowLine(ctx, x2, y2, x1, y1, red, p.i === fHot ? 4 : 2.5);
-            else arrowLine(ctx, x2, y2, x1, y1, col('ink', 0.35), 1.4);
+        // the arrows: forward, grey; backward, turned around, dark, and on a path red
+        for (const r of G.routes) {
+            if (!G.back) { arrow(ctx, r.pts, col('axis'), 1.6); continue; }
+            const p = path.find(q => q.from === r.e[0] && q.to === r.e[1]), back = r.pts.slice().reverse();
+            if (p) arrow(ctx, back, red, p.i === fHot ? 4 : 2.5);
+            else arrow(ctx, back, col('ink', 0.35), 1.4);
         }
-        // each path arrow's tag: c.) its factor, d.) its local derivative
-        if (G.back) {
-            ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-            for (const p of path) {
-                const [x1, y1, x2, y2] = ends(G, [p.from, p.to]), tag = tagOf(d, s, p.i), font = fs.mono(F - 3, p.i === fHot ? 'bold' : '');
-                const w = symsW(tag, font);
-                let tx, ty;
-                if (x1 === x2) { tx = x1 + 8; ty = (y1 + y2) / 2; }
-                else { const P = G.at[p.from]; tx = P.x + (P.w - w) / 2; ty = P.y - geo.gap / 2; }   // above the parameter's block
-                ctx.fillStyle = col('surface'); ctx.fillRect(tx - 3, ty - F / 2, w + 6, F);
-                drawSyms(ctx, tag.map((t, j) => (j === 0 ? { ...t, c: 'red-strong' } : t)), tx, ty, font);
-            }
+        // each path arrow's tag: c.) its factor, d.) what it does to the gradient
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+        for (const t of G.tags) {
+            const font = fs.mono(F - 3, t.i === fHot ? 'bold' : '');
+            ctx.fillStyle = col('surface'); ctx.fillRect(t.x - 3, t.y - F / 2, t.w + 6, F);
+            drawSyms(ctx, t.syms.map((x, j) => (j === 0 ? { ...x, c: 'red-strong' } : x)), t.x, t.y, font);
         }
         // the blocks
         for (const n of G.nodes) {
-            const r = G.at[n.id], c = nodeColour(n.id), hot = hov === n.id, target = G.back && n.id === s.target;
-            const lit = G.back && onPath(n.id);
+            const r = G.at[n.id], c = n.sym.c, hot = hov === n.id, target = G.back && n.id === s.target, lit = G.back && onPath(n.id);
             ctx.save(); if (G.back && !lit) ctx.globalAlpha = 0.45;
             rrect(ctx, r.x, r.y, r.w, r.h, 8);
             ctx.fillStyle = FILL(c); ctx.fill();
@@ -239,45 +300,64 @@ function renderGraph(el, s, d, viz) {
             ctx.restore();
         }
     }
+    ctx.restore();
 }
 
 // ---- the answer ----
 
 const C = { red: 'cg-red', blue: 'cg-blue', purple: 'cg-purple', gold: 'cg-gold', green: 'cg-green', gray: 'cg-gray' };
-const symHTML = x => (x.c ? `<span class="${C[x.c]}"${x.n ? ` data-n="${x.n}"` : ''}>${esc(x.t)}</span>` : esc(x.t));
+const symBody = x => esc(x.t) + (x.s ? `<sub>${esc(x.s)}</sub>` : '') + (x.a ? esc(x.a) : '');
+const symHTML = x => (x.c ? `<span class="${C[x.c]}"${x.n ? ` data-n="${x.n}"` : ''}>${symBody(x)}</span>` : symBody(x));
 const symsHTML = syms => syms.map(symHTML).join('');
 const groupHTML = g => (g.parts ? `<span class="cg-g" data-n="${g.n}">${g.parts.map(groupHTML).join('')}</span>` : symHTML(g));
 const fmla = (html, cls = '') => `<div class="math-formula-display cg-fmla ${cls}"><code>${html}</code></div>`;
+const dL = n => `∂L/∂${symHTML(n.sym)}`;
+
+const DRAWN = {
+    ffn: 'Top to bottom, each weight fed in from the left, each bias (and y) from the right. Click an activation to swap ReLU and σ.',
+    rnn: 'Two copies of the cell, “Good” then “Luck”, starting from c₀ = 0. One Ω<sub>x</sub>, one Ω<sub>c</sub> and one b<sub>c</sub>, between the steps, feed both: the same weights every step. Only the last token has an output.',
+    cnn: 'Top to bottom: each conv block convolves, then ReLU, then pools to half the size; then flatten, and one linear layer. Each kernel fed in from the left, each bias from the right.',
+    tf: 'Top to bottom: LayerNorm, then Q, K and V side by side, the scores, their softmax, and the mix of V; the residual stream (red) carries X past the attention and X₁ past the feed-forward layer.',
+};
 
 function chips(s, d) {
     return '<div class="cg-chips" role="group" aria-label="Gradient of">' + d.params.map(p =>
         `<button type="button" class="btn btn-default btn-xs cg-chip${p === s.target ? ' active' : ''}" data-target="${p}" aria-pressed="${p === s.target}">`
-        + `<span class="${p[0] === 'W' ? 'cg-blue' : 'cg-gray'}">${paramName(p)}</span></button>`).join('') + '</div>';
+        + `${symHTML({ ...d.by[p].sym, n: undefined })}</button>`).join('') + '</div>';
+}
+
+/** c.)'s chain: each factor numbered, the paths that split and meet again in brackets, added. */
+function treeHTML(d, e) {
+    if (e.k === 'f') { const f = d.chain[e.i]; return `<span class="cg-f" data-f="f${e.i}"><span class="cg-fi">${CIRC[e.i]}</span>∂${symHTML(f.num)}/∂${symHTML(f.den)}</span>`; }
+    if (e.k === 'seq') return e.items.map(x => treeHTML(d, x)).join(' · ');
+    return `(${e.terms.map(x => treeHTML(d, x)).join(' + ')})`;
 }
 
 function answerHTML(s, d) {
-    const tp = paramName(s.target), tc = s.target[0] === 'W' ? 'cg-blue' : 'cg-gray', T = `<span class="${tc}">${tp}</span>`;
+    const tn = d.by[s.target], T = symHTML({ ...tn.sym, n: undefined });
     const q = (letter, text) => `<p class="cg-q"><strong>${letter}.)</strong> ${text}</p>`;
     if (s.part === 'a') {
-        const mid = d.nodes.filter(n => n.col === 0);
+        const ops = d.nodes.filter(n => n.kind === 'op').sort((a, b) => a.row - b.row || a.col - b.col);
         return q('a', 'Draw the computation graph for the network.')
-            + '<ol class="cg-eqs">' + mid.map(n => `<li data-n="${n.id}"><code>${symsHTML(n.eq)}</code> <span class="cg-shape">${shapeHTML(n.shape)}</span></li>`).join('') + '</ol>'
-            + '<p class="formula-desc">Top to bottom, each weight fed in from the left, each bias (and y) from the right. Click an activation to swap ReLU and σ.</p>';
+            + '<ol class="cg-eqs">' + ops.map(n => `<li data-n="${n.id}"><code>${symsHTML(n.eq)}</code> <span class="cg-shape">${shapeHTML(n.shape)}</span></li>`).join('') + '</ol>'
+            + `<p class="formula-desc">${DRAWN[d.arch]}</p>`;
     }
     if (s.part === 'b') {
+        const where = d.where.map(w => `<br>where ${symHTML(w.sym)} = ${groupHTML(w.group)}`).join('');
         return q('b', 'Give the loss of the network as a single statement of nested functions.')
-            + fmla(`<span class="cg-g" data-n="L">L</span> = ${groupHTML(d.nested)}`, 'cg-nested')
-            + '<p class="formula-desc">Read it inside out: X first, and each layer wraps the one before. Point at a block to find it here.</p>';
+            + fmla(`<span class="cg-g" data-n="L">L</span> = ${groupHTML(d.nested)}${where}`, 'cg-nested')
+            + `<p class="formula-desc">Read it inside out: the input first, and each layer wraps the one before.${d.where.length ? ' A block used twice is named, and written out after.' : ''} Point at a block to find it here.</p>`;
     }
-    const pick = chips(s, d);
+    const pick = chips(s, d), splits = JSON.stringify(d.tree).includes('"sum"');
     if (s.part === 'c') {
-        const factors = d.chain.map((f, i) => `<span class="cg-f" data-f="f${i}"><span class="cg-fi">${'①②③④⑤⑥⑦⑧⑨⑩'[i]}</span>∂${symHTML(f.num)}/∂${symHTML(f.den)}</span>`).join(' · ');
         return q('c', `Give the derivative chain for calculating the gradient of ${T}.`) + pick
-            + fmla(`∂L/∂${T} = ${factors}`, 'cg-chain')
-            + `<p class="formula-desc">One factor per red arrow, from L back to ${T}: ${d.chain.length} of them. Pick another weight or bias here or in the graph.</p>`;
+            + fmla(`∂L/∂${T} = ${treeHTML(d, d.tree)}`, 'cg-chain')
+            + `<p class="formula-desc">One factor per red arrow, from L back to ${T}: ${d.chain.length} of them.`
+            + (splits ? ' Where the paths split and meet again, they add: a weight used twice, or the residual stream around a layer.' : '')
+            + ' Pick another weight or bias here or in the graph.</p>';
     }
     const G = d.grad, ok = `<span class="cg-ok">✓ the shape of ${T}</span>`;
-    const steps = G.steps.map(st => `<tr><td><code>${symsHTML(st.what)}</code></td><td class="cg-shape">${shapeHTML(st.shape)}</td><td>${esc(st.note)}</td></tr>`).join('');
+    const lines = G.lines.map(l => `<tr data-n="${l.n}"><td><code>∂L/∂${symHTML(l.sym)} = ${symsHTML(l.syms)}</code></td><td class="cg-shape">${shapeHTML(l.shape)}</td><td>${esc(l.note)}</td></tr>`).join('');
     let numbers = '';
     if (d.num) {
         const M = d.num.grad[s.target];
@@ -285,9 +365,11 @@ function answerHTML(s, d) {
     }
     return q('d', 'Give the equation you’d use to actually calculate the gradient.') + pick
         + '<p class="cg-sub">As the key writes it, factor by factor</p>' + fmla(`∂L/∂${T} = ${symsHTML(G.inOrder)}`)
-        + '<p class="cg-sub">With the shapes worked out</p>'
-        + `<table class="table table-condensed cg-steps"><tbody>${steps}</tbody></table>`
-        + fmla(`∂L/∂${T} = ${symsHTML(G.matrix)}`) + `<p class="formula-desc">${shapeHTML(G.shape)} ${ok}</p>` + numbers;
+        + '<p class="cg-sub">Block by block, back from L, with the shapes</p>'
+        + `<table class="table table-condensed cg-steps"><tbody>${lines}</tbody></table>`
+        + (G.matrix ? fmla(`∂L/∂${T} = ${symsHTML(G.matrix)}`) + `<p class="formula-desc">${shapeHTML(G.shape)} ${ok}</p>`
+            : `<p class="formula-desc">Too long to write as one line: work down the table. ${shapeHTML(G.shape)} ${ok}</p>`)
+        + numbers;
 }
 
 function renderAnswer(el, s, d, viz) {
@@ -304,28 +386,15 @@ function renderAnswer(el, s, d, viz) {
         el.addEventListener('mouseleave', () => viz.setUI({ hover: null }));
     }
     const h = viz.ui.hover;
-    el.querySelectorAll('.cg-g, li[data-n], .cg-f').forEach(x => x.classList.toggle('cg-hot', !!h && (x.dataset.n === h || x.dataset.f === h)));
+    el.querySelectorAll('.cg-g, li[data-n], tr[data-n], .cg-f').forEach(x => x.classList.toggle('cg-hot', !!h && (x.dataset.n === h || x.dataset.f === h)));
 }
 
 // ---- the code: the network in PyTorch, as the questions write it ----
 
-const WORDS = { kw: ['class', 'def', 'return', 'self', 'super'], bi: ['print'] }, hl = t => highlight(t, WORDS);
-
-function codeLines(s, d) {
-    const { K, n, acts, head } = d.spec, L = [];
-    L.push({ t: 'class Net(nn.Module):' }, { t: '    def __init__(self):' }, { t: '        super().__init__()' });
-    for (let k = 1; k <= K; k++) L.push({ t: `        self.fc${k} = nn.Linear(${n[k - 1]}, ${n[k]})`, n: `Z${k}`, c: `Ω${sub(k)} is ${n[k]} x ${n[k - 1]}` });
-    L.push({ t: '' }, { t: '    def forward(self, x):', n: 'X' });
-    for (let k = 1; k < K; k++) L.push({ t: `        x = ${acts[k - 1] === 'relu' ? 'F.relu' : 'torch.sigmoid'}(self.fc${k}(x))`, n: `A${k}` });
-    if (head === 'bce') L.push({ t: `        x = torch.sigmoid(self.fc${K}(x))`, n: 'yhat' });
-    else L.push({ t: `        x = self.fc${K}(x)`, n: `Z${K}`, c: 'softmax: in the loss' });
-    L.push({ t: '        return x' }, { t: '' }, { t: 'model = Net()' });
-    L.push({ t: `criterion = ${head === 'bce' ? 'nn.BCELoss()' : 'nn.CrossEntropyLoss()'}`, n: 'L' });
-    return L;
-}
+const WORDS = { kw: ['class', 'def', 'return', 'self', 'super', 'for', 'in'], bi: ['print'] }, hl = t => highlight(t, WORDS);
 
 function renderCode(el, s, d, viz) {
-    const L = codeLines(s, d), colm = Math.max(...L.filter(l => l.c).map(l => l.t.length)) + 2;
+    const L = d.code, colm = Math.max(...L.filter(l => l.c).map(l => l.t.length)) + 2;
     const html = '<div class="viz-code" translate="no"><div class="gutter">' + L.map((_, i) => `<div>${i + 1}</div>`).join('') + '</div><div class="src">'
         + L.map(l => `<div class="ln"${l.n ? ` data-n="${l.n}"` : ''}>${hl(l.t) || '&nbsp;'}`
             + (l.c ? `<span class="cm" style="margin-left:${colm - l.t.length}ch"># ${esc(l.c)}</span>` : '') + '</div>').join('') + '</div></div>';
@@ -342,6 +411,8 @@ function renderCode(el, s, d, viz) {
 }
 
 // ---- the page ----
+
+const arch = s => PRESETS[s.preset].arch;
 
 defineViz({
     id: 'computation-graph',
@@ -369,9 +440,10 @@ defineViz({
             controls: [
                 { part: 'network', controls: [
                     { type: 'select', key: 'preset', label: 'Network', options: PRESET_ORDER.map(k => ({ value: k, label: PRESETS[k].label })), patch: v => presetKnobs(v) },
-                    { type: 'segmented', key: 'layers', label: 'Hidden layers', options: [1, 2, 3].map(v => ({ value: v, label: String(v) })), patch: v => ({ layers: +v }) },
-                    { type: 'segmented', key: 'head', label: 'Output', options: [{ value: 'bce', label: 'σ + BCE' }, { value: 'ce', label: 'softmax + CE' }] },
-                    { type: 'toggle', key: 'numbers', label: 'Numbers (football net)', disabled: (s, u, d) => !d.canNumber },
+                    { type: 'segmented', key: 'layers', label: 'Hidden layers', options: [1, 2, 3].map(v => ({ value: v, label: String(v) })), patch: v => ({ layers: +v }), hidden: s => arch(s) !== 'ffn' },
+                    { type: 'segmented', key: 'layers', label: 'Conv blocks', options: [1, 2].map(v => ({ value: v, label: String(v) })), patch: v => ({ layers: +v }), hidden: s => arch(s) !== 'cnn' },
+                    { type: 'segmented', key: 'head', label: 'Output', options: [{ value: 'bce', label: 'σ + BCE' }, { value: 'ce', label: 'softmax + CE' }], hidden: s => arch(s) !== 'ffn' },
+                    { type: 'toggle', key: 'numbers', label: 'Numbers (football net)', disabled: (s, u, d) => !d.canNumber, hidden: s => arch(s) !== 'ffn' },
                 ] },
             ],
         },

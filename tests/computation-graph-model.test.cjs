@@ -4,8 +4,9 @@ const assert = require('node:assert/strict');
 
 const model = () => import('../static/js/computation-graph-model.js');
 const at = async (o = {}) => { const m = await model(); const s = m.normalizeState({ ...m.STATE_DEFAULTS, ...o }); return { m, s, d: m.derive(s) }; };
-const text = syms => syms.map(x => x.t).join('');
-const chainText = c => c.map(f => `∂${f.num.t}/∂${f.den.t}`).join(' · ');
+let M; import('../static/js/computation-graph-model.js').then(m => { M = m; });
+const text = syms => M.symsText(syms);
+const chainText = c => c.map(f => `∂${M.symText(f.num)}/∂${M.symText(f.den)}`).join(' · ');
 const shape = a => `<${a.join(', ')}>`;
 
 test('a.) the lecture exercise graph: Z = A Ωᵀ + b down the middle, weights left, biases and y right', async () => {
@@ -31,8 +32,8 @@ test('c.) and d.) the lecture exercise ∂L/∂Ω₂: the key\'s chain, ((ŷ −
     assert.equal(chainText(d.chain), '∂L/∂ŷ · ∂ŷ/∂Z₃ · ∂Z₃/∂A₂ · ∂A₂/∂Z₂ · ∂Z₂/∂Ω₂');
     assert.equal(text(d.grad.matrix), '((ŷ − y) Ω₃ ⊙ 𝟙[Z₂ > 0])ᵀ A₁');
     assert.equal(shape(d.grad.shape), '<16, 32>');
-    assert.deepEqual(d.grad.steps.map(st => shape(st.shape)), ['<n, 1>', '<n, 16>', '<n, 16>', '<16, n>', '<16, 32>']);
-    assert.equal(d.grad.local.length, d.chain.length);
+    assert.deepEqual(d.grad.lines.map(l => `∂L/∂${text([l.sym])} = ${text(l.syms)} ${shape(l.shape)}`), [
+        '∂L/∂Z₃ = (ŷ − y) <n, 1>', '∂L/∂A₂ = ∂L/∂Z₃ Ω₃ <n, 16>', '∂L/∂Z₂ = ∂L/∂A₂ ⊙ 𝟙[Z₂ > 0] <n, 16>', '∂L/∂Ω₂ = (∂L/∂Z₂)ᵀ A₁ <16, 32>']);
 });
 
 test('PP03 Q2: ∂L/∂b₁ with two sigmoid layers, in the key\'s order', async () => {
@@ -89,4 +90,48 @@ test('normalize: numbers only on the football net; a target past the last layer 
     assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, layers: 1, target: 'W4' }).target, 'W2');
     assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, target: 'junk' }).target, 'b1');
     assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, acts: 'rx' }).acts, 'rrr');
+});
+
+const tree = (d, e) => (e.k === 'f' ? `∂${M.symText(d.chain[e.i].num)}/∂${M.symText(d.chain[e.i].den)}` : e.k === 'seq' ? e.items.map(x => tree(d, x)).join(' · ') : `(${e.terms.map(x => tree(d, x)).join(' + ')})`);
+
+test('the "Good Luck" RNN: Ω_x is used twice, so the chain adds two paths and d.) is the BPTT slide\'s answer', async () => {
+    const { m, d } = await at({ ...(await model()).presetKnobs('rnn'), target: 'Wx' });
+    assert.equal(m.flat(d.nested), 'CE(softmax(tanh(x₂ Ω_xᵀ + tanh(x₁ Ω_xᵀ + c₀ Ω_cᵀ + b_c) Ω_cᵀ + b_c) Ω_yᵀ + b_y), y)');
+    assert.equal(tree(d, d.tree), '∂L/∂ŷ · ∂ŷ/∂Z_y · ∂Z_y/∂c₂ · ∂c₂/∂Z₂ · (∂Z₂/∂Ω_x + ∂Z₂/∂c₁ · ∂c₁/∂Z₁ · ∂Z₁/∂Ω_x)');
+    assert.equal(text(d.grad.matrix), '((ŷ − y) Ω_y ⊙ (1 − c₂²))ᵀ x₂ + (((ŷ − y) Ω_y ⊙ (1 − c₂²)) Ω_c ⊙ (1 − c₁²))ᵀ x₁');
+    assert.equal(shape(d.grad.shape), '<16, 8>');
+    assert.deepEqual(d.params, ['Wx', 'Wc', 'bc', 'Wy', 'by']);
+});
+
+test('the RNN\'s hidden bias (Exam 02 Q19c): two paths, the direct one first', async () => {
+    const { d } = await at({ ...(await model()).presetKnobs('rnn'), target: 'bc' });
+    assert.equal(tree(d, d.tree), '∂L/∂ŷ · ∂ŷ/∂Z_y · ∂Z_y/∂c₂ · ∂c₂/∂Z₂ · (∂Z₂/∂b_c + ∂Z₂/∂c₁ · ∂c₁/∂Z₁ · ∂Z₁/∂b_c)');
+});
+
+test('the CNN with two conv blocks: the Training CNNs chain for K₁, through pools, flatten and a flipped kernel', async () => {
+    const { m, d } = await at({ ...(await model()).presetKnobs('cnn'), layers: 2 });
+    assert.equal(m.flat(d.nested), 'CE(softmax(flatten(maxpool(relu(maxpool(relu(X ⋆ K₁ + b₁)) ⋆ K₂ + b₂))) Ω₃ᵀ + b₃), y)');
+    assert.equal(chainText(d.chain), '∂L/∂ŷ · ∂ŷ/∂Z₃ · ∂Z₃/∂F · ∂F/∂P₂ · ∂P₂/∂A₂ · ∂A₂/∂Z₂ · ∂Z₂/∂P₁ · ∂P₁/∂A₁ · ∂A₁/∂Z₁ · ∂Z₁/∂K₁');
+    assert.equal(text(d.grad.lines.find(l => l.n === 'P1').syms), '∂L/∂Z₂ ⋆ flip(K₂)');
+    assert.equal(shape(d.by.F.shape), '<n, 784>');
+    assert.equal(shape(d.grad.shape), '<8, 1, 3, 3>');
+    assert.equal((await at({ ...(await model()).presetKnobs('cnn'), layers: 3 })).s.layers, 2);
+});
+
+test('the transformer block: the residual stream adds a path round the feed-forward layer; X₁ and N₁ are named in b.)', async () => {
+    const { m, d } = await at((await model()).presetKnobs('transformer'));
+    assert.equal(m.flat(d.nested), 'CE(softmax((X₁ + relu(LN(X₁) Ω₁ᵀ + b₁) Ω₂ᵀ + b₂) Ω_yᵀ + b_y), y)');
+    assert.deepEqual(d.where.map(w => m.symText(w.sym)), ['X₁', 'N₁']);
+    assert.equal(tree(d, d.tree), '∂L/∂ŷ · ∂ŷ/∂Z_y · ∂Z_y/∂X₂ · (∂X₂/∂X₁ + ∂X₂/∂A₁ · ∂A₁/∂Z₁ · ∂Z₁/∂N₂ · ∂N₂/∂X₁) · ∂X₁/∂C · ∂C/∂V · ∂V/∂Ω_V');
+    assert.equal(text(d.grad.lines.find(l => l.n === 'X1').syms), '∂L/∂X₂ + LN′(∂L/∂N₂)');
+    assert.equal(text(d.grad.lines.find(l => l.n === 'WV').syms), '(∂L/∂V)ᵀ N₁');
+    const q = (await at({ ...(await model()).presetKnobs('transformer'), target: 'WQ' })).d;
+    assert.equal(text(q.grad.lines.find(l => l.n === 'S').syms), 'P ⊙ (∂L/∂P − Σ_cols (∂L/∂P ⊙ P))');
+    assert.equal(q.grad.matrix, null);   // too long for one line: the table carries it
+});
+
+test('normalize: a target the network doesn\'t have becomes its preset\'s', async () => {
+    const m = await model();
+    assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, preset: 'rnn', target: 'W2' }).target, 'Wx');
+    assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, preset: 'transformer', target: 'b2' }).target, 'b2');
 });

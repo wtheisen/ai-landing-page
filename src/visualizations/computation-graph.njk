@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "computation-graph.html"
-extraModule: "static/js/computation-graph.js?v=runtime-4"
+extraModule: "static/js/computation-graph.js?v=runtime-5"
 tags: visualization
 cardTitle: "Computation Graph"
 cardIcon: fa-project-diagram
@@ -22,7 +22,7 @@ cardImage: static/img/vis_cards/computation-graph.png
 
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/computation-graph.css?v=runtime-3">
+<link rel="stylesheet" href="static/css/computation-graph.css?v=runtime-4">
 
 {# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): graph (the figure), answer (the current
    part answered), code; question (a. b. c. d., in the heading), network (the settings bar, numbers
@@ -67,12 +67,18 @@ cardImage: static/img/vis_cards/computation-graph.png
                         chain is the path from L back to the weight, one factor per arrow. The gradient swaps each factor
                         for its local derivative, with transposes where the shapes need them.
                     </p>
+                    <p>
+                        The same four questions work for any network: the feed-forward nets from the exams, the
+                        &ldquo;Good Luck&rdquo; RNN from the BPTT lecture, a small CNN and one transformer block. Where a
+                        weight is used twice (the RNN&rsquo;s, every step) or a residual skips a layer, the paths back to
+                        it split and meet again, and their products add.
+                    </p>
                     <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
                     <ul>
-                        <li>Step through <strong>a.</strong> to <strong>d.</strong> in the heading.</li>
+                        <li>Step through <strong>a.</strong> to <strong>d.</strong> atop the answer; pick a network under the graph.</li>
                         <li>In <strong>c.</strong> and <strong>d.</strong> the graph is drawn twice, forward and backward, row for row: each backward block is the loss derivative of the block beside it, with the same shape.</li>
                         <li><strong>Click a weight or bias</strong> (or its button in the answer) to ask for its gradient.</li>
-                        <li><strong>Click an activation</strong> block to swap ReLU and σ; set the hidden layers and the output under the graph.</li>
+                        <li><strong>Click an activation</strong> block (feed-forward nets) to swap ReLU and σ; set the hidden layers (or the CNN&rsquo;s conv blocks) and the output under the graph.</li>
                         <li>Point at a block, a line of code or a piece of the answer to see where it is in the others.</li>
                         <li><strong>Numbers</strong> (the book football net only) puts one game through it: values on the way down, derivatives on the way back.</li>
                     </ul>
@@ -88,6 +94,13 @@ cardImage: static/img/vis_cards/computation-graph.png
                             <tr><td><code>A = σ(Z)</code></td><td><code>σ(Z)(1 − σ(Z))</code></td></tr>
                             <tr><td><code>σ</code> then <code>BCE</code></td><td><code>∂L/∂Z = ŷ − y</code></td></tr>
                             <tr><td><code>softmax</code> then <code>CE</code></td><td><code>∂L/∂Z = ŷ − y</code></td></tr>
+                            <tr><td><code>c = tanh(Z)</code></td><td><code>1 − c²</code></td></tr>
+                            <tr><td><code>Z = X ⋆ K + b</code></td><td>back to X: <code>δ ⋆ flip(K)</code>, a full convolution; <code>∂L/∂K = X ⋆ δ</code>; <code>∂L/∂b</code>: add up every position</td></tr>
+                            <tr><td><code>P = maxpool(A)</code></td><td>each gradient goes back to the spot that held the max; the rest get 0</td></tr>
+                            <tr><td><code>X₁ = X + …</code></td><td>a residual: <code>1</code>, the gradient passes straight back</td></tr>
+                            <tr><td><code>S = Q Kᵀ / √dₖ</code></td><td><code>∂L/∂Q = δ K / √dₖ</code>, <code>∂L/∂K = δᵀ Q / √dₖ</code></td></tr>
+                            <tr><td><code>P = softmax(S)</code>, by rows</td><td><code>P ⊙ (δ − Σ_cols(δ ⊙ P))</code></td></tr>
+                            <tr><td><code>N = LN(X)</code></td><td><code>(δ − mean δ − N ⊙ mean(δ ⊙ N)) / σ</code>, row by row</td></tr>
                         </tbody>
                     </table>
                     <h4><i class="fa fa-th"></i> Making the shapes work</h4>
@@ -96,6 +109,7 @@ cardImage: static/img/vis_cards/computation-graph.png
                         <li>An activation acts on each number by itself, so its derivative multiplies elementwise (<code>⊙</code>) and the shape stays.</li>
                         <li>For a weight, turn the result (<code>ᵀ</code>) and multiply by the layer input: <code>&lt;out, n&gt; × &lt;n, in&gt;</code> gives <code>&lt;out, in&gt;</code>, the weight shape, summed over the batch.</li>
                         <li>For a bias, add up the rows: one number per unit.</li>
+                        <li>A block used by two others (the RNN&rsquo;s shared weights, the residual stream) gets both of their gradients, added.</li>
                     </ul>
                     <p class="formula-desc">The gradient always has the shape of the thing it is the gradient of. That is the check.</p>
                 '}
