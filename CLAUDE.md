@@ -62,10 +62,22 @@ npm run serve    # Dev server with hot reload
 +------------------------------+---------------------+
 ```
 
+**Enforced by `tests/viz-layout.test.cjs`** (runs in `npm test`, and the deploy runs `npm test` first, so a page that
+breaks it doesn't go live). Restyles before 2026-12-08 broke this section anyway (CNN went full width with its tabs
+below; linear regression folded its Equation card into the plot's heading): read it before any restyle, and show
+Eric before/after screenshots of the old and new page, since the test can't tell whether a card that should be there
+is there.
+
 ### Layout Rules
 
-- Left column = `col-md-7`. Right column = `col-md-5`. No exceptions.
-- Right column = ONE `infoTabs()` call. No separate panels outside it.
+- Left column = `col-md-7`. Right column = `col-md-5`. No exceptions: nothing full width above or below them.
+- Every panel has a title (`.panel-title` or `.panel-title-text`) in its heading, except the main plot's, which may
+  hold its tools or mode buttons instead (naive-bayes, linear regression). Each piece of the page is its own titled
+  panel: don't merge pieces into one panel to save room.
+- Right column = ONE `infoTabs()` call, with at most a live readout panel or two above it (titled: A*'s "This step",
+  CNN's "This cell", linear regression's "Equation").
+- **One screen** (Eric, 2026-12-07): the main plot fits the window's height with its own tool bar; what else doesn't
+  fit goes into a tab, never merged into another panel (PCA Explorer: controls as a tab).
 - Controls, sliders, selects go in a **"Controls"** tab.
 - Algorithm explanations go in an **"Algorithm"** tab.
 - Live calculations / math breakdowns go in a **"Math"** tab.
