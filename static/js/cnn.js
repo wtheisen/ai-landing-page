@@ -2,7 +2,7 @@
  * CNN visualizer, on the viz runtime (see VIZ_RUNTIME.md). The convolution, ReLU, pooling and the state are in
  * cnn-model.js.
  *
- * Parts: pipe (figure: input ⊛ kernel → feature map → ReLU → pool), calc (the picked cell's arithmetic),
+ * Parts: pipe (figure: input → feature map → ReLU → pool, and under it the picked cell's window ⊙ kernel = products),
  * play (slide the kernel one position at a time), kernel (the weights as boxes), code (the figure as NumPy, its
  * weights editable), settings = the rows input, filter (the kernel's preset and size), shape (stride, padding) and
  * layers (ReLU, pooling); group controls = play + all of those; sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
@@ -254,28 +254,6 @@ function renderPipe(el, s, d, viz) {
 
 }
 
-// ---- the arithmetic for the focused cell ----
-
-function renderCalc(el, s, d, viz) {
-    const t = d.detail;
-    if (!t) { el.innerHTML = '<p class="cnn-empty">Click a cell of the feature map or the pool to see its arithmetic.</p>'; return; }
-    if (t.kind === 'conv') {
-        const k = s.ksize, rows = Array.from({ length: k }, (_, m) => t.terms.filter(q => q.m === m));
-        const nz = t.terms.filter(q => q.p !== 0);
-        el.innerHTML = `<div class="cnn-calc-head"><strong>Feature map (${t.r}, ${t.c})</strong> = Σ input × kernel, window at (${t.r * s.stride}, ${t.c * s.stride})${d.p ? ' of the padded input' : ''}</div>`
-            + `<div class="cnn-calc-body"><table class="cnn-products" aria-label="Products of the window and the kernel">${rows.map(row => '<tr>' + row.map(q =>
-                `<td class="${q.p > 0 ? 'cnn-pos' : q.p < 0 ? 'cnn-neg' : ''}"><span>${short(q.x)}×${short(q.w)}</span></td>`).join('') + '</tr>').join('')}</table>`
-            + `<div class="cnn-sum"><code>${nz.length ? nz.map(q => num(q.p)).join(' + ').replace(/\+ −/g, '− ') : '0'}</code><div>= <strong>${num(t.sum)}</strong>`
-            + (s.relu ? ` → ReLU → <strong>${num(t.out)}</strong>${t.sum < 0 ? ' (negative, so 0)' : ''}` : '') + '</div>'
-            + `<div class="cnn-note">${s.kernel === 'custom' ? 'Your own kernel.' : `${KERNELS[s.kernel].label}: ${KERNELS[s.kernel].note}.`}</div></div></div>`;
-    } else {
-        const fn = s.pool === 'avg' ? 'mean' : 'max', f = t.field;
-        el.innerHTML = `<div class="cnn-calc-head"><strong>${poolName[s.pool]} (${t.r}, ${t.c})</strong> = ${fn} of a 2×2 block of the ${s.relu ? 'ReLU output' : 'feature map'}</div>`
-            + `<div class="cnn-calc-body"><div class="cnn-sum"><code>${fn}(${t.values.map(num).join(', ')})</code><div>= <strong>${num(t.out)}</strong></div>`
-            + `<div class="cnn-note">Its receptive field: a ${f.size}×${f.size} patch of the ${d.p ? 'padded ' : ''}input (dashed). One pool cell summarizes more of the image than one feature-map cell (${s.ksize}×${s.ksize}).</div></div></div>`;
-    }
-}
-
 // ---- the code: the figure as Python ----
 // The figure's state written as NumPy, in the book's code look. The kernel's weights are inputs in the code: editing
 // one sets the kernel, as the weight boxes do. While a feature-map cell is picked (or the kernel slides), the loop's
@@ -488,7 +466,6 @@ const viz = defineViz({
     groups: { controls: ['play', 'input', 'filter', 'kernel', 'shape', 'layers'] },
     views: {
         pipe: { el: '#cnn-pipe', figure: true, render: renderPipe },
-        calc: { el: '#cnn-calc', render: renderCalc },
         play: { el: '#cnn-play', render: renderPlay },
         kernel: { el: '#cnn-kernel', render: renderKernel },
         code: { el: '#cnn-code', render: renderCode },
