@@ -3,8 +3,8 @@
  * cnn-model.js.
  *
  * Parts: pipe (figure: input ⊛ kernel → feature map → ReLU → pool), calc (the picked cell's arithmetic),
- * play (slide the kernel one position at a time), kernel (presets and the editable weights), settings (group
- * controls = play + kernel + settings), sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
+ * play (slide the kernel one position at a time), kernel (presets and the editable weights), code (the figure as
+ * NumPy, its weights editable), settings (group controls = play + kernel + settings), sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
@@ -138,7 +138,8 @@ function renderPipe(el, s, d, viz) {
         for (const g of Object.values(geo.grids)) g.y += dy;
     } else {
         const box0 = canvas.getBoundingClientRect(), width = box0.width || 600;
-        const maxH = embedded() ? Infinity : Math.max(300, window.innerHeight - (box0.top + window.scrollY) - 24);
+        const below = document.getElementById('cnn-settings'), under = below && below.offsetParent ? below.getBoundingClientRect().bottom - box0.bottom : 0;   // the settings row under it
+        const maxH = embedded() ? Infinity : Math.max(300, window.innerHeight - (box0.top + window.scrollY) - under - 24);
         geo = plan(s, d, width, maxH);
         canvas.style.aspectRatio = (width / geo.height).toFixed(4);
         ({ ctx, width: W, height: H } = fitCanvas(canvas));
@@ -231,6 +232,106 @@ function renderCalc(el, s, d, viz) {
             + `<div class="cnn-calc-body"><div class="cnn-sum"><code>${fn}(${t.values.map(num).join(', ')})</code><div>= <strong>${num(t.out)}</strong></div>`
             + `<div class="cnn-note">Its receptive field: a ${f.size}×${f.size} patch of the ${d.p ? 'padded ' : ''}input (dashed). One pool cell summarizes more of the image than one feature-map cell (${s.ksize}×${s.ksize}).</div></div></div>`;
     }
+}
+
+// ---- the code: the figure as Python ----
+// The figure's state written as NumPy, in the book's code look. The kernel's weights are inputs in the code: editing
+// one sets the kernel, as the weight boxes do. While a feature-map cell is picked (or the kernel slides), the loop's
+// lines show its i, j and result as comments and the sum's line is marked. Nothing runs: the code is a view of the state.
+
+const KW = new Set(['for', 'in']), BI = new Set(['range']);
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function hl(t) {
+    const cm = t.indexOf('#'), code = cm < 0 ? t : t.slice(0, cm);
+    const out = code.replace(/("[^"]*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)|([^"\w]+)/g, (m, st, nu, id, rest) =>
+        st ? `<span class="st">${esc(st)}</span>` : nu ? `<span class="nu">${nu}</span>`
+        : id ? (KW.has(id) ? `<span class="kw">${id}</span>` : BI.has(id) ? `<span class="bi">${id}</span>` : id) : esc(rest));
+    return out + (cm < 0 ? '' : `<span class="cm">${esc(t.slice(cm))}</span>`);
+}
+const pyNum = v => String(Math.round(v * 1e4) / 1e4);
+/** A weight as code: a long decimal that is a simple fraction is written as one (the blur's 0.1111 → 1/9, valid Python). */
+const pyWeight = v => {
+    const t = pyNum(v);
+    if (t.length <= 5) return t;
+    for (let den = 2; den <= 25; den++) { const n = Math.round(v * den); if (n && Math.abs(v * den - n) < 1e-3 * den) return `${n}/${den}`; }
+    return t;
+};
+
+/** The code's lines: { t: code, c: comment, row: a kernel row (its weights are inputs), tag: what the picked cell notes }. */
+function codeLines(s, d) {
+    const k = s.ksize, C = d.conv, p = d.p, st = s.stride, q = d.pooled ? d.pooled.length : 0;
+    const L = [{ t: s.pixels ? 'X = drawing' : `X = image["${s.image}"]`, c: s.pixels ? 'painted, 8×8, 0 to 1' : '8×8, 0 to 1' }];
+    for (let r = 0; r < k; r++) L.push({ t: r ? '              [' : 'K = np.array([[', row: r, end: r === k - 1 ? ']])' : '],',
+        c: r === k - 1 ? (s.kernel === 'custom' ? 'your kernel' : KERNELS[s.kernel].label.toLowerCase()) : '' });
+    if (p) L.push({ t: `X = np.pad(X, ${p})`, c: `same padding: ${p} zero${p > 1 ? 's' : ''} round it` });
+    L.push({ t: `F = np.zeros((${C}, ${C}))`, c: 'the feature map' });
+    L.push({ t: `for i in range(${C}):`, tag: 'i' });
+    L.push({ t: `    for j in range(${C}):`, tag: 'j' });
+    const at = v => (st === 1 ? v : `${st}*${v}`);
+    L.push({ t: `        F[i, j] = (X[${at('i')}:${at('i')}+${k}, ${at('j')}:${at('j')}+${k}] * K).sum()`, tag: 'f' });
+    if (s.relu) L.push({ t: 'F = np.maximum(F, 0)', c: 'ReLU' });
+    if (q) L.push({ t: `P = ${2 * q === C ? 'F' : `F[:${2 * q}, :${2 * q}]`}.reshape(${q}, 2, ${q}, 2).${s.pool === 'avg' ? 'mean' : 'max'}(axis=(1, 3))`,
+        c: `2×2 ${s.pool === 'avg' ? 'average' : 'max'} pool` });
+    return L;
+}
+
+/** The code's type as large as its column allows, no wider: on a slide the slide's small text size at most (15 px),
+ *  on the page 13 px (the side column is one screen tall); 9 px at least. */
+function fitCode(el) {
+    const fit = () => {
+        const box = el.querySelector('.cnn-code'), src = box && box.querySelector('.src'); if (!src) return;
+        const max = embedded() ? SIZE.small : 13;
+        box.style.fontSize = max + 'px';
+        const need = src.scrollWidth, room = src.clientWidth;
+        if (need > room && room > 0) box.style.fontSize = Math.max(9, Math.floor(max * room / need * 10) / 10) + 'px';
+    };
+    fit();
+    if (!el.dataset.fit) { el.dataset.fit = '1'; new ResizeObserver(fit).observe(el); }
+}
+
+function renderCode(el, s, d, viz) {
+    const k = s.ksize, L = codeLines(s, d);
+    // comments line up a little past the longest line (a kernel row counts its weights as shown)
+    const shown = l => (l.row === undefined ? l.t.length : l.t.length + l.end.length + d.K[l.row].map(pyWeight).join(', ').length);
+    const colm = Math.max(...L.filter(l => l.c).map(shown)) + 3;
+    const html = '<div class="cnn-code" translate="no"><div class="gutter">' + L.map((_, i) => `<div>${i + 1}</div>`).join('') + '</div><div class="src">'
+        + L.map(l => `<div class="ln"${l.tag ? ` data-tag="${l.tag}"` : ''}>`
+            + (l.row === undefined ? hl(l.t) : esc(l.t) + Array.from({ length: k }, (_, c) => `<input class="nu" data-i="${l.row * k + c}" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Weight row ${l.row}, column ${c}">`).join(', ') + esc(l.end))
+            + (l.c ? `<span class="cm" style="margin-left:${colm - shown(l)}ch"># ${esc(l.c)}</span>` : '')
+            + (l.tag ? `<span class="cm ann" style="margin-left:${Math.max(3, colm - shown(l))}ch"></span>` : '') + '</div>').join('') + '</div></div>';
+    if (el.dataset.html !== html) {
+        el.dataset.html = html;
+        const focus = document.activeElement?.closest?.('#' + el.id) ? document.activeElement.dataset.i : null;
+        el.innerHTML = html;
+        if (focus != null) el.querySelector(`input[data-i="${focus}"]`)?.focus();
+        if (!el.dataset.bound) {
+            el.dataset.bound = '1';
+            el.addEventListener('change', e => {
+                const inp = e.target.closest('input[data-i]'); if (!inp) return;
+                const w = viz.derived().K.flat(), m = inp.value.trim().replace(/[−–]/, '-').match(/^(-?\d*\.?\d+)\s*(?:\/\s*(\d*\.?\d+))?$/);
+                if (readonly() || !m || (m[2] && +m[2] === 0)) { inp.value = pyWeight(w[+inp.dataset.i]); return; }
+                w[+inp.dataset.i] = m[2] ? +m[1] / +m[2] : +m[1];
+                viz.set({ kernel: 'custom', weights: w });
+            });
+            el.addEventListener('input', e => { if (e.target.matches('input[data-i]')) e.target.style.width = `${Math.max(1, e.target.value.length)}ch`; });
+            el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[data-i]')) e.target.blur(); });
+        }
+    }
+    const flat = d.K.flat();
+    el.querySelectorAll('input[data-i]').forEach(inp => {
+        const v = pyWeight(flat[+inp.dataset.i]);
+        if (document.activeElement !== inp && inp.value !== v) inp.value = v;
+        inp.style.width = `${Math.max(1, inp.value.length)}ch`;
+        inp.readOnly = readonly();
+    });
+    fitCode(el);
+    // the picked feature-map cell: its i, j and result beside the lines that make it
+    const t = d.detail && d.detail.kind === 'conv' ? d.detail : null;
+    const ann = t ? { i: `i = ${t.r}`, j: `j = ${t.c}`, f: `F[${t.r}, ${t.c}] = ${pyNum(t.sum)}` } : {};
+    el.querySelectorAll('.ln[data-tag]').forEach(ln => {
+        ln.classList.toggle('cnn-at', !!t && ln.dataset.tag === 'f');
+        ln.querySelector('.ann').textContent = t ? '# ' + ann[ln.dataset.tag] : '';
+    });
 }
 
 // ---- playback: slide the kernel ----
@@ -354,6 +455,7 @@ const viz = defineViz({
         calc: { el: '#cnn-calc', render: renderCalc },
         play: { el: '#cnn-play', render: renderPlay },
         kernel: { el: '#cnn-kernel', render: renderKernel },
+        code: { el: '#cnn-code', render: renderCode },
         settings: {
             el: '#cnn-settings',
             controls: [
