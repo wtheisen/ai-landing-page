@@ -39,7 +39,7 @@ test('v1, frozen: outline on the square, 5 × 5, stride 2, same padding, average
     const st = { v: 1, image: 'square', pixels: null, kernel: 'outline', weights: null, ksize: 5, stride: 2, pad: 'same', relu: false, pool: 'avg', at: ['pool', 1, 0], sweep: false };
     const s = await loadFrom(stateParam(st));
     const { v, ...rest } = st;
-    assert.deepEqual(s, rest);
+    assert.deepEqual(s, { ...rest, rgb: false, ch: 0 });   // saved before 3D mode: opens flat
     const m = await model(), d = m.derive(s);
     assert.deepEqual([d.conv, d.pooled.length, d.detail.kind], [4, 2, 'pool']);
 });
@@ -52,6 +52,18 @@ test('v1, frozen: a painted image and a hand-edited kernel', async () => {
     assert.deepEqual([s.pixels, s.weights, s.kernel, s.at], [pixels, weights, 'custom', ['conv', 2, 3]]);
     const m = await model(), d = m.derive(s);
     assert.equal(d.detail.sum, -4 * d.img[3][4] + d.img[2][4] + d.img[4][4] + d.img[3][3] + d.img[3][5]);
+});
+
+test('v1, frozen: 3D mode, a hand-edited 3 × 3 × 3 kernel, the blue channel in front', async () => {
+    const weights = [...[0, 0, 0, 0, 1, 0, 0, 0, 0], ...Array(9).fill(0), ...[0, 0, 0, 0, -1, 0, 0, 0, 0]];
+    const st = { v: 1, image: 'square', pixels: null, kernel: 'custom', weights, ksize: 3, stride: 1, pad: 'valid', relu: false, pool: 'none', at: ['conv', 0, 0], sweep: false, rgb: true, ch: 2 };
+    const s = await loadFrom(stateParam(st));
+    const { v, ...rest } = st;
+    assert.deepEqual(s, rest);
+    const m = await model(), d = m.derive(s);
+    // red's centre minus blue's centre: the square's pixel x minus (1 − x)
+    const x = d.imgs[0][1][1];
+    assert.deepEqual([d.chans, d.detail.chSums, d.detail.sum], [3, [x, 0, x - 1], 2 * x - 1]);
 });
 
 test('a state with unknown fields and missing ones still opens', async () => {

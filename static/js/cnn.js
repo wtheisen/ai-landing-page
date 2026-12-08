@@ -5,13 +5,14 @@
  * Parts: pipe (figure: input → feature map → ReLU → pool, and under it the picked cell's window ⊙ kernel = products),
  * play (slide the kernel one position at a time), kernel (the weights as boxes), code (the figure as NumPy, its
  * weights editable), settings = the rows input, filter (the kernel's preset and size), shape (stride, padding) and
- * layers (ReLU, pooling); group controls = play + all of those; sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
+ * layers (ReLU, pooling); 3D (mode, in the heading: `rgb`) makes the input red, green and blue and the kernel k × k × 3, drawn as
+ * stacks of channel cards (click one to bring it to the front, `ch`); group controls = play + all of those; sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
 import { esc, highlight, fitCode } from './lib/code-view.js';
 import { N, IMAGES, IMAGE_ORDER, KERNELS, KERNEL_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState,
-         normalizeState, derive, sizeText, padOf, receptive } from './cnn-model.js';
+         normalizeState, derive, sizeText, padOf, receptive, CHANNELS } from './cnn-model.js';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const embedded = () => document.documentElement.hasAttribute('data-embed');
@@ -31,33 +32,43 @@ let geo = null;
 function plan(s, d, width, maxH = Infinity) {
     const P = d.sizes.padded, k = s.ksize, C = d.conv, pooled = d.pooled ? d.pooled.length : 0;
     const third = s.relu ? C : pooled, poolBelow = s.relu && pooled > 0;
+    // 3D: the input, window, kernel and products are stacks of channel cards, each card behind set up and right by
+    // `o`; dz is how far the stack reaches past its front card
+    const o = cs => (s.rgb ? clamp(cs * 0.3, 6, 10) : 0), dz = cs => 2 * o(cs);
     const top = 36, rowGap = 60, foot = 14 + SIZE.small + 8;   // names above each row; the stride under the window
-    const rows = Math.max(P, C, third) + Math.max(k, poolBelow ? pooled : 0), fixed = top + rowGap + foot;
-    const names = ['Window', 'Kernel', 'Products'].map(t => labelWidth([t]) + 10), sigma = labelWidth(['Σ = −0.00']);
-    const calc = cs => names.reduce((t, w) => t + Math.max(k * cs, w) + G * cs, 0) + sigma;   // three slots and the sum
-    const n1 = [labelWidth(['Input', d.p ? `${N}×${N}, padded to ${P}` : `${N}×${N}`], true), labelWidth(['Feature map', `${C}×${C}`], true)].map(w => w + 14);
-    const row1 = cs => Math.max(P * cs, n1[0]) + 2.2 * cs + Math.max(C * cs, n1[1]) + (third ? G * cs + third * cs : 0);
+    const rows = Math.max(P, C, third) + Math.max(k, poolBelow ? pooled : 0), fixed = cs => top + rowGap + foot + 2 * dz(cs);
+    const front = CHANNELS[s.ch].name, sub = [null, s.rgb ? `${k}×${k}×3` : null, null];   // the front card's channel shows in its edge colour
+    const names = ['Window', 'Kernel', 'Products'].map((t, i) => labelWidth([t, sub[i]], s.rgb) + 10);
+    const sigma = s.rgb ? Math.max(labelWidth(['Σ = −0.00']), labelWidth(['+ green  −0.00'])) : labelWidth(['Σ = −0.00']);
+    const calc = cs => names.reduce((t, w) => t + Math.max(k * cs + dz(cs), w) + G * cs, 0) + sigma;   // three slots and the sum
+    const inSub = s.rgb ? `3×${N}×${N}, ${front} in front` : d.p ? `${N}×${N}, padded to ${P}` : `${N}×${N}`;
+    const n1 = [labelWidth(['Input', inSub], true), labelWidth(['Feature map', `${C}×${C}`], true)].map(w => w + 14);
+    const row1 = cs => Math.max(P * cs + dz(cs), n1[0]) + 2.2 * cs + Math.max(C * cs, n1[1]) + (third ? G * cs + third * cs : 0);
     const row2 = cs => calc(cs) + (poolBelow ? G * cs + pooled * cs : 0);
     const span = cs => Math.max(row1(cs), row2(cs));
-    let cs = (maxH - fixed) / rows;
+    // 3D: the sum and each channel's part, beside the products, may be taller than them
+    const sigH = s.rgb ? SIZE.text + 4 + 3 * (SIZE.small + 4) : 0;
+    const tall = cs => top + 2 * dz(cs) + Math.max(P, C, third) * cs + rowGap + Math.max(Math.max(k, poolBelow ? pooled : 0) * cs, sigH) + foot;
+    let cs = (maxH - fixed(20)) / rows;
     if (!Number.isFinite(cs)) cs = 46;
-    for (let i = 0; i < 8; i++) cs = Math.min(cs * (width - 16) / span(cs), (maxH - fixed) / rows);
+    for (let i = 0; i < 12; i++) cs = Math.min(cs * (width - 16) / span(cs), Number.isFinite(maxH) ? cs * maxH / tall(cs) : 46);
     cs = clamp(cs, 8, 46);
-    const h1 = Math.max(P, C, third) * cs, h2 = Math.max(k, poolBelow ? pooled : 0) * cs;
-    const height = top + h1 + rowGap + h2 + foot;
-    const x0 = Math.max(4, (width - span(cs)) / 2), y2 = top + h1 + rowGap, mid1 = top + h1 / 2;
+    const z = dz(cs), h1 = Math.max(P, C, third) * cs, h2 = Math.max(Math.max(k, poolBelow ? pooled : 0) * cs, sigH);
+    const height = top + z + h1 + rowGap + z + h2 + foot;
+    const x0 = Math.max(4, (width - span(cs)) / 2), y2 = top + z + h1 + rowGap + z, mid1 = top + z + h1 / 2;
     const grids = {
         in: { x: x0, y: mid1 - P * cs / 2, n: P },
-        conv: { x: x0 + Math.max(P * cs, n1[0]) + 2.2 * cs, y: mid1 - C * cs / 2, n: C },
+        conv: { x: x0 + Math.max(P * cs + z, n1[0]) + 2.2 * cs, y: mid1 - C * cs / 2, n: C },
     };
     const nextX = grids.conv.x + Math.max(C * cs, n1[1]) + G * cs;
     if (s.relu) grids.relu = { x: nextX, y: mid1 - C * cs / 2, n: C };
     else if (pooled) grids.pool = { x: nextX, y: mid1 - pooled * cs / 2, n: pooled };
     let x = x0;
-    ['win', 'k', 'prod'].forEach((name, i) => { grids[name] = { x, y: y2, n: k }; x += Math.max(k * cs, names[i]) + G * cs; });
+    ['win', 'k', 'prod'].forEach((name, i) => { grids[name] = { x, y: y2, n: k }; x += Math.max(k * cs + z, names[i]) + G * cs; });
     if (poolBelow) grids.pool = { x: Math.max(grids.relu.x + (C - pooled) * cs / 2, x + sigma), y: y2, n: pooled };
-    return { cs, grids, height, top };
+    return { cs, grids, height, top, o: o(cs), dz: z, sub, inSub, sigmaW: sigma };
 }
+const STACKED = ['in', 'win', 'k', 'prod'];
 
 let measure = null;
 function labelWidth([name, sub], keepSub = false) {
@@ -75,6 +86,11 @@ function hit(canvas, e) {
     for (const [name, g] of Object.entries(geo.grids)) {
         const c = Math.floor((x - g.x) / geo.cs), r = Math.floor((y - g.y) / geo.cs);
         if (r >= 0 && c >= 0 && r < g.n && c < g.n) return [name, r, c];
+    }
+    // 3D: the visible edge of a card behind brings that channel to the front
+    if (geo.o) for (const name of STACKED) for (const j of [1, 2]) {
+        const g = geo.grids[name], gx = g.x + j * geo.o, gy = g.y - j * geo.o, w = g.n * geo.cs;
+        if (x >= gx && x <= gx + w && y >= gy && y <= gy + w) return ['card', j];
     }
     return null;
 }
@@ -96,7 +112,7 @@ function gridLabel(ctx, g, text, sub, W, right = W, y = g.y) {
 }
 
 function drawGrid(ctx, g, value, fillOf, opts = {}) {
-    const cs = geo.cs, text = cs >= 20;
+    const cs = geo.cs, text = cs >= 17;   // numbers once they fit (9px type at the least)
     ctx.font = FigureStyle.get().mono(clamp(cs * 0.42, 9, SIZE.small)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let r = 0; r < g.n; r++) for (let c = 0; c < g.n; c++) {
         const R = cellAt(g, r, c), v = value(r, c), dim = opts.dim && opts.dim(r, c), padCell = opts.pad && opts.pad(r, c);
@@ -131,6 +147,21 @@ function arrowTo(ctx, x1, y1, x2, y2, colour) {
     ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - h * Math.cos(a - 0.4), y2 - h * Math.sin(a - 0.4)); ctx.lineTo(x2 - h * Math.cos(a + 0.4), y2 - h * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill();
 }
 
+/** 3D: the two channel cards behind a grid, back first, each set up and right; their edges show, with their letter. */
+function drawCards(ctx, g, front, hover) {
+    const o = geo.o, w = g.n * geo.cs;
+    for (const j of [2, 1]) {
+        const ch = CHANNELS[(front + j) % 3], x = g.x + j * o, y = g.y - j * o, on = hover && hover[0] === 'card' && hover[1] === (front + j) % 3;
+        ctx.fillStyle = col('surface'); ctx.fillRect(x, y, w, w);
+        ctx.fillStyle = col(ch.colour, on ? 0.3 : 0.14); ctx.fillRect(x, y, w, w);
+        ctx.strokeStyle = col(ch.colour); ctx.lineWidth = on ? 2 : 1.2; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, w - 1);
+        if (o >= 8) {
+            ctx.font = FigureStyle.get().font(clamp(o * 0.85, 8, 12), 'bold'); ctx.fillStyle = col(ch.colour);
+            ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(ch.name[0].toUpperCase(), x + w - 3, y + o / 2 + 0.5);
+        }
+    }
+}
+
 function renderPipe(el, s, d, viz) {
     const canvas = el.querySelector('canvas');
     if (!canvas.dataset.bound) {
@@ -138,6 +169,7 @@ function renderPipe(el, s, d, viz) {
         canvas.addEventListener('pointermove', e => {
             const h = hit(canvas, e), cur = viz.ui.hover;
             canvas.style.cursor = h && !['k', 'win', 'prod'].includes(h[0]) && !readonly() ? 'pointer' : '';
+            if (h && h[0] === 'card') h[1] = (viz.state.ch + h[1]) % 3;   // which channel that card is
             if (String(h) !== String(cur)) viz.setUI({ hover: h });
         });
         canvas.addEventListener('pointerleave', () => viz.setUI({ hover: null }));
@@ -145,6 +177,7 @@ function renderPipe(el, s, d, viz) {
             if (readonly() || e.button !== 0) return;
             const h = hit(canvas, e), st = viz.state;
             if (!h || ['k', 'win', 'prod'].includes(h[0])) return;
+            if (h[0] === 'card') return viz.set({ ch: (st.ch + h[1]) % 3 });
             stop(viz);
             if (h[0] === 'in') {   // paint: toggle a real (unpadded) pixel between 0 and 1
                 const p = padOf(st), r = h[1] - p, c = h[2] - p;
@@ -193,6 +226,7 @@ function renderPipe(el, s, d, viz) {
     const poolNotYet = (i, j) => sweepAt !== null && (2 * i + 1) * d.conv + 2 * j + 1 > sweepAt;
 
     const isPad = (r, c) => r < p || c < p || r >= p + N || c >= p + N;
+    if (s.rgb) for (const name of STACKED) drawCards(ctx, g[name], s.ch, viz.ui.hover);
     drawGrid(ctx, g.in, (r, c) => d.padded[r][c], gray, { pad: isPad, ink: inkOn });
     drawGrid(ctx, g.k, (r, c) => d.K[r][c], signed(wBig));
     // the products: the focused window's values times the kernel's weights, which sum to the feature-map cell
@@ -215,15 +249,19 @@ function renderPipe(el, s, d, viz) {
         ctx.stroke();
     }
 
+    if (s.rgb) for (const name of STACKED) {   // the front card's edge in its channel's colour
+        const gg = g[name]; ctx.strokeStyle = col(CHANNELS[s.ch].colour); ctx.lineWidth = 2; ctx.strokeRect(gg.x - 1, gg.y - 1, gg.n * cs + 2, gg.n * cs + 2);
+    }
+
     // each row's names share one line, each kept clear of the next grid's
-    const gap = 10, t2 = g.win.y;
+    const gap = 10, t2 = g.win.y - geo.dz;
     const third = g.relu || g.pool;
-    gridLabel(ctx, g.in, 'Input', p ? `${N}×${N}, padded to ${d.sizes.padded}` : `${N}×${N}`, W, g.conv.x - gap);
+    gridLabel(ctx, g.in, 'Input', geo.inSub, W, g.conv.x - gap, g.in.y - geo.dz);
     gridLabel(ctx, g.conv, 'Feature map', `${d.conv}×${d.conv}`, W, third ? third.x - gap : W);
     if (g.relu) gridLabel(ctx, g.relu, 'ReLU', `${d.conv}×${d.conv}`, W, W);
-    gridLabel(ctx, g.win, 'Window', null, W, g.k.x - gap, t2);
-    gridLabel(ctx, g.k, 'Kernel', null, W, g.prod.x - gap, t2);
-    gridLabel(ctx, g.prod, 'Products', null, W, W, t2);
+    gridLabel(ctx, g.win, 'Window', geo.sub[0], W, g.k.x - gap, t2);
+    gridLabel(ctx, g.k, 'Kernel', geo.sub[1], W, g.prod.x - gap, t2);
+    gridLabel(ctx, g.prod, 'Products', geo.sub[2], W, W, t2);
     if (g.pool) gridLabel(ctx, g.pool, poolName[s.pool], `${d.pooled.length}×${d.pooled.length}`, W, W, g.relu ? t2 : g.pool.y);
 
     // flow arrows and the arithmetic's signs
@@ -253,7 +291,21 @@ function renderPipe(el, s, d, viz) {
         ctx.strokeStyle = col('gold-strong', 0.55); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
         ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(g.win.x, wy); ctx.moveTo(ax + ww, ay); ctx.lineTo(g.win.x + ww, wy); ctx.stroke(); ctx.setLineDash([]);
         // the products' sum, beside them, goes up into its feature-map cell
-        const sum = prod.flat().reduce((t, v) => t + v, 0), text = `Σ = ${num(sum)}`, sx = right(g.prod) + 0.6 * cs, sy = mid(g.prod);
+        const sum = d.feat[r][c], text = `Σ = ${num(sum)}`, sx = right(g.prod) + 0.6 * cs + geo.dz;
+        let sy = mid(g.prod);
+        if (s.rgb) {   // the sum on top (its arrow goes up), and under it each channel's part: the front one is these products'
+            const fs = FigureStyle.get(), lh = SIZE.small + 4;
+            const sums = d.Xs.map((X, ch) => d.Ks[ch].reduce((t, row, m) => t + row.reduce((u, w, n) => u + w * X[r * s.stride + m][c * s.stride + n], 0), 0));
+            sy = Math.max(g.prod.y + SIZE.text / 2, sy - (3 * lh + 4) / 2);   // below the Products label
+            let y = sy + SIZE.text / 2 + 4 + lh / 2;
+            ctx.textBaseline = 'middle';
+            sums.forEach((v, ch) => {
+                ctx.font = fs.font(SIZE.small, ch === s.ch ? 'bold' : undefined);
+                ctx.textAlign = 'left'; ctx.fillStyle = col(CHANNELS[ch].colour); ctx.fillText((ch ? '+ ' : '  ') + CHANNELS[ch].name, sx, y);
+                ctx.textAlign = 'right'; ctx.fillStyle = col('ink'); ctx.fillText(num(v), sx + geo.sigmaW, y);
+                y += lh;
+            });
+        }
         ctx.font = FigureStyle.get().font(SIZE.text, 'bold'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col('navy');
         ctx.fillText(text, sx, sy);
         const b = cellAt(g.conv, r, c), tw = ctx.measureText(text).width;
@@ -288,15 +340,22 @@ const pyWeight = v => {
 /** The code's lines: { t: code, c: comment, row: a kernel row (its weights are inputs), tag: what the picked cell notes }. */
 function codeLines(s, d) {
     const k = s.ksize, C = d.conv, p = d.p, st = s.stride, q = d.pooled ? d.pooled.length : 0;
+    const what = s.kernel === 'custom' ? 'your kernel' : KERNELS[s.kernel].label.toLowerCase();
     const L = [{ t: s.pixels ? 'X = drawing' : `X = image["${s.image}"]`, c: s.pixels ? 'painted, 8×8, 0 to 1' : '8×8, 0 to 1' }];
-    for (let r = 0; r < k; r++) L.push({ t: r ? '              [' : 'K = np.array([[', row: r, end: r === k - 1 ? ']])' : '],',
-        c: r === k - 1 ? (s.kernel === 'custom' ? 'your kernel' : KERNELS[s.kernel].label.toLowerCase()) : '' });
-    if (p) L.push({ t: `X = np.pad(X, ${p})`, c: `same padding: ${p} zero${p > 1 ? 's' : ''} round it` });
+    if (s.rgb) {   // three channels; the kernel one slice per channel (rows are numbered across all of them)
+        L.push({ t: 'X = np.stack([X, X / 2, 1 - X])', c: '3×8×8: red, green, blue' });
+        for (let ch = 0; ch < 3; ch++) for (let r = 0; r < k; r++) {
+            const row = ch * k + r, last = r === k - 1;
+            L.push({ t: !row ? 'K = np.array([[[' : !r ? '              [[' : '               [', row, end: last ? (ch === 2 ? ']]])' : ']],') : '],',
+                c: !r ? `${CHANNELS[ch].name} slice${ch ? '' : ': ' + what}` : '' });
+        }
+    } else for (let r = 0; r < k; r++) L.push({ t: r ? '              [' : 'K = np.array([[', row: r, end: r === k - 1 ? ']])' : '],', c: r === k - 1 ? what : '' });
+    if (p) L.push(s.rgb ? { t: `X = np.pad(X, ((0, 0), (${p}, ${p}), (${p}, ${p})))`, c: 'pad each channel' } : { t: `X = np.pad(X, ${p})`, c: `same padding: ${p} zero${p > 1 ? 's' : ''} round it` });
     L.push({ t: `F = np.zeros((${C}, ${C}))`, c: 'the feature map' });
     L.push({ t: `for i in range(${C}):`, tag: 'i' });
     L.push({ t: `    for j in range(${C}):`, tag: 'j' });
     const at = v => (st === 1 ? v : `${st}*${v}`);
-    L.push({ t: `        F[i, j] = (X[${at('i')}:${at('i')}+${k}, ${at('j')}:${at('j')}+${k}] * K).sum()`, tag: 'f' });
+    L.push({ t: `        F[i, j] = (X[${s.rgb ? ':, ' : ''}${at('i')}:${at('i')}+${k}, ${at('j')}:${at('j')}+${k}] * K).sum()`, tag: 'f' });
     if (s.relu) L.push({ t: 'F = np.maximum(F, 0)', c: 'ReLU' });
     if (q) L.push({ t: `P = ${2 * q === C ? 'F' : `F[:${2 * q}, :${2 * q}]`}.reshape(${q}, 2, ${q}, 2).${s.pool === 'avg' ? 'mean' : 'max'}(axis=(1, 3))`,
         c: `2×2 ${s.pool === 'avg' ? 'average' : 'max'} pool` });
@@ -308,7 +367,7 @@ function codeLines(s, d) {
 function renderCode(el, s, d, viz) {
     const k = s.ksize, L = codeLines(s, d);
     // comments line up a little past the longest line (a kernel row counts its weights as shown)
-    const shown = l => (l.row === undefined ? l.t.length : l.t.length + l.end.length + d.K[l.row].map(pyWeight).join(', ').length);
+    const shown = l => (l.row === undefined ? l.t.length : l.t.length + l.end.length + d.Krows[l.row].map(pyWeight).join(', ').length);
     const colm = Math.max(...L.filter(l => l.c).map(shown)) + 3;
     const html = '<div class="viz-code" translate="no"><div class="gutter">' + L.map((_, i) => `<div>${i + 1}</div>`).join('') + '</div><div class="src">'
         + L.map(l => `<div class="ln"${l.tag ? ` data-tag="${l.tag}"` : ''}>`
@@ -324,7 +383,7 @@ function renderCode(el, s, d, viz) {
             el.dataset.bound = '1';
             el.addEventListener('change', e => {
                 const inp = e.target.closest('input[data-i]'); if (!inp) return;
-                const w = viz.derived().K.flat(), m = inp.value.trim().replace(/[−–]/, '-').match(/^(-?\d*\.?\d+)\s*(?:\/\s*(\d*\.?\d+))?$/);
+                const w = viz.derived().Kflat, m = inp.value.trim().replace(/[−–]/, '-').match(/^(-?\d*\.?\d+)\s*(?:\/\s*(\d*\.?\d+))?$/);
                 if (readonly() || !m || (m[2] && +m[2] === 0)) { inp.value = pyWeight(w[+inp.dataset.i]); return; }
                 w[+inp.dataset.i] = m[2] ? +m[1] / +m[2] : +m[1];
                 viz.set({ kernel: 'custom', weights: w });
@@ -333,7 +392,7 @@ function renderCode(el, s, d, viz) {
             el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[data-i]')) e.target.blur(); });
         }
     }
-    const flat = d.K.flat();
+    const flat = d.Kflat;
     el.querySelectorAll('input[data-i]').forEach(inp => {
         const v = pyWeight(flat[+inp.dataset.i]);
         if (document.activeElement !== inp && inp.value !== v) inp.value = v;
@@ -401,6 +460,9 @@ function renderPlay(el, s, d, viz) {
 
 // ---- the kernel editor ----
 
+/** The weight boxes edit the front slice: where it starts among all the weights. */
+const off = viz => viz.state.ch * viz.state.ksize * viz.state.ksize;
+
 function renderKernel(el, s, d, viz) {
     // the weights as a grid of boxes (the choice of preset is the filter row's dropdown); on the page the code holds
     // the weights instead and these are hidden, so this is for slides (parts=kernel)
@@ -414,8 +476,8 @@ function renderKernel(el, s, d, viz) {
             el.dataset.bound = '1';
             el.addEventListener('change', e => {
                 const inp = e.target.closest('[data-i]'); if (!inp) return;
-                if (readonly()) { inp.value = viz.derived().K.flat()[+inp.dataset.i]; return; }
-                const w = viz.derived().K.flat(); w[+inp.dataset.i] = Number.isFinite(+inp.value) && inp.value !== '' ? +inp.value : 0;
+                if (readonly()) { inp.value = viz.derived().Kflat[off(viz) + +inp.dataset.i]; return; }
+                const w = viz.derived().Kflat; w[off(viz) + +inp.dataset.i] = Number.isFinite(+inp.value) && inp.value !== '' ? +inp.value : 0;
                 viz.set({ kernel: 'custom', weights: w });
             });
         }
@@ -440,7 +502,7 @@ function renderSizes(el, s, d) {
         + (s.stride === 2 ? ' Stride 2 skips every other position, so the map is about half as wide.' : '') + '</p>'
         + (d.pooled ? `<p class="formula-desc">Then 2×2 pooling with stride 2: ⌊${d.conv} / 2⌋ = ${d.pooled.length}.${d.conv % 2 ? ' The last row and column are dropped.' : ''}</p>` : '')
         + '<h4><i class="fa fa-cubes"></i> Parameters</h4>'
-        + `<table class="table table-condensed cnn-table"><tbody><tr><td>This kernel</td><td>${s.ksize}×${s.ksize} weights + 1 bias = <strong>${d.params}</strong></td></tr>`
+        + `<table class="table table-condensed cnn-table"><tbody><tr><td>This kernel</td><td>${s.ksize}×${s.ksize}${s.rgb ? '×3' : ''} weights + 1 bias = <strong>${d.params}</strong></td></tr>`
         + `<tr><td>A dense layer, same input and output</td><td>${N * N} × ${d.conv * d.conv} = <strong>${dense.toLocaleString()}</strong> weights</td></tr></tbody></table>`
         + '<p class="formula-desc">The kernel is shared: the same weights are used at every position. That is why a convolution needs so few, and why it finds a pattern wherever it appears.</p>'
         + '<h4><i class="fa fa-expand"></i> Receptive field</h4>'
@@ -459,10 +521,11 @@ const viz = defineViz({
     migrate: migrateState,
     normalize: normalizeState,
     derive,
-    groups: { controls: ['play', 'input', 'filter', 'kernel', 'shape', 'layers'] },
+    groups: { controls: ['play', 'mode', 'input', 'filter', 'kernel', 'shape', 'layers'] },
     views: {
         pipe: { el: '#cnn-pipe', figure: true, render: renderPipe },
         play: { el: '#cnn-play', render: renderPlay },
+        mode: { el: '#cnn-mode', controls: [{ part: 'mode', controls: [{ type: 'segmented', key: 'rgb', label: '', options: [{ value: false, label: '2D' }, { value: true, label: '3D (RGB)', title: 'Three channels and a k × k × 3 kernel' }] }] }] },
         kernel: { el: '#cnn-kernel', render: renderKernel },
         code: { el: '#cnn-code', render: renderCode },
         settings: {
@@ -471,7 +534,7 @@ const viz = defineViz({
                 { part: 'input', controls: [{ type: 'select', key: 'image', label: 'Input', options: IMAGE_ORDER.map(k => ({ value: k, label: IMAGES[k].label })), patch: v => ({ image: v, pixels: null }) },
                  { type: 'button', label: 'Clear', icon: 'fa-eraser', title: 'A blank input to paint on', onClick: v => v.set({ pixels: Array(N * N).fill(0) }) }] },
                 { part: 'filter', controls: [{ type: 'select', key: 'kernel', label: 'Kernel', options: [...KERNEL_ORDER.map(k => ({ value: k, label: KERNELS[k].label })), { value: 'custom', label: 'Custom' }],
-                    patch: v => (v === 'custom' ? { kernel: 'custom', weights: viz.derived().K.flat() } : { kernel: v, weights: null }) },
+                    patch: v => (v === 'custom' ? { kernel: 'custom', weights: viz.derived().Kflat } : { kernel: v, weights: null }) },
                  { type: 'segmented', key: 'ksize', label: 'Size', options: [{ value: 3, label: '3×3' }, { value: 5, label: '5×5' }], patch: v => ({ ksize: +v, sweep: false }) }] },
                 { part: 'shape', controls: [{ type: 'segmented', key: 'stride', label: 'Stride', options: [{ value: 1, label: '1' }, { value: 2, label: '2' }], patch: v => ({ stride: +v, sweep: false }) },
                  { type: 'segmented', key: 'pad', label: 'Padding', options: [{ value: 'valid', label: 'Valid' }, { value: 'same', label: 'Same' }], patch: v => ({ pad: v, sweep: false }) }] },

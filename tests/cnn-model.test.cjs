@@ -85,3 +85,17 @@ test('normalize: bad values take defaults; the position stays inside smaller map
     assert.deepEqual(m.normalizeState({ at: ['pool', 1, 1], pool: 'none' }).at, ['conv', 0, 0]);
     assert.equal(m.normalizeState({ at: 'x' }).at, null);
 });
+
+test('3D: each feature-map cell sums window × slice over all three channels', async () => {
+    const m = await model();
+    const s = m.normalizeState({ ...m.STATE_DEFAULTS, rgb: true, kernel: 'outline', at: ['conv', 2, 2] }), d = m.derive(s);
+    assert.equal(d.chans, 3);
+    assert.equal(d.params, 3 * 3 * 3 + 1);
+    const each = d.Xs.map((X, c) => m.windowAt(X, d.Ks[c], 1, 2, 2).sum);
+    assert.deepEqual(d.detail.chSums, each);
+    assert.ok(Math.abs(d.feat[2][2] - each.reduce((a, b) => a + b)) < 1e-9);
+    // a custom 3D kernel goes back to one slice when 3D is turned off, and one slice is copied to all three when on
+    const flat = m.normalizeState({ ...s, kernel: 'custom', weights: d.Kflat.map((v, i) => i), rgb: false });
+    assert.equal(flat.weights.length, 9);
+    assert.equal(m.normalizeState({ ...flat, rgb: true }).weights.length, 27);
+});

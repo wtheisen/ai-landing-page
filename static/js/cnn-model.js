@@ -5,6 +5,10 @@
  * an optional ReLU, then 2 × 2 pooling (max, average or none). The output-size rule is the usual
  * out = ⌊(n − k + 2p) / s⌋ + 1. Same padding uses p = ⌊k / 2⌋ (with stride 1 it keeps the size).
  *
+ * 3D mode (rgb): the input has three channels, red, green and blue, made from the picture (red = the picture,
+ * green = half of it, blue = its inverse: an orange shape on blue), and the kernel is k × k × 3, one slice per channel.
+ * A feature-map cell is the sum over all three channels of window × slice: the channels collapse into one map.
+ *
  * Coordinates: the padded input is (n + 2p) × (n + 2p); output cell (r, c) reads the window whose top-left corner is
  * (r·s, c·s) in padded coordinates. A pool cell (i, j) reads feature cells (2i…2i+1, 2j…2j+1); its receptive field in
  * the input is the union of their windows.
@@ -51,10 +55,23 @@ export function imageOf(s) {
     return IMAGES[s.image].px.map(r => r.slice());
 }
 
-export function kernelOf(s) {
-    if (Array.isArray(s.weights)) return Array.from({ length: s.ksize }, (_, r) => s.weights.slice(r * s.ksize, (r + 1) * s.ksize));
-    return KERNELS[s.kernel][s.ksize].map(r => r.slice());
+export const CHANNELS = [{ name: 'red', colour: 'red' }, { name: 'green', colour: 'green' }, { name: 'blue', colour: 'blue' }];
+export const chansOf = s => (s.rgb ? 3 : 1);
+const r2 = v => Math.round(v * 100) / 100;
+
+/** The input's channels: the picture alone, or (rgb) red, green and blue made from it. */
+export function channelsOf(s) {
+    const img = imageOf(s);
+    return s.rgb ? [img, img.map(r => r.map(v => r2(v / 2))), img.map(r => r.map(v => r2(1 - v)))] : [img];
 }
+
+/** The kernel's slices, one per channel: custom weights hold them one after another; a preset repeats in each. */
+export function kernelsOf(s) {
+    const k = s.ksize, n = chansOf(s);
+    if (Array.isArray(s.weights)) return Array.from({ length: n }, (_, c) => Array.from({ length: k }, (_, r) => s.weights.slice((c * k + r) * k, (c * k + r + 1) * k)));
+    return Array.from({ length: n }, () => KERNELS[s.kernel][k].map(r => r.slice()));
+}
+export const kernelOf = s => kernelsOf(s)[0];
 
 export function padImage(img, p) {
     const n = img.length + 2 * p;
@@ -99,7 +116,7 @@ export function receptive(s, i, j) {
 export const STATE_VERSION = 1;
 export const STATE_DEFAULTS = {
     image: 'seven', pixels: null, kernel: 'edge-v', weights: null, ksize: 3, stride: 1, pad: 'valid',
-    relu: true, pool: 'max', at: ['conv', 1, 1], sweep: false,
+    relu: true, pool: 'max', at: ['conv', 1, 1], sweep: false, rgb: false, ch: 0,
 };
 /**
  * The old page's params: base.njk bound a URLStateManager to its selects (id minus -select), rewriting the URL on every
@@ -131,11 +148,18 @@ export function normalizeState(s) {
     out.relu = out.relu !== false;
     out.sweep = out.sweep === true;   // sliding: feature cells after `at` are not computed yet
     out.pool = ['max', 'avg', 'none'].includes(out.pool) ? out.pool : D.pool;
+    out.rgb = out.rgb === true;   // 3D: three channels and a k × k × 3 kernel; ch is the channel in front
+    out.ch = out.rgb && [0, 1, 2].includes(out.ch) ? out.ch : 0;
     const num = v => (Number.isFinite(+v) && v !== null && v !== '' ? +v : 0);
     out.pixels = Array.isArray(out.pixels) && out.pixels.length === N * N ? out.pixels.map(v => r4(clamp(num(v), 0, 1))) : null;
     if (out.kernel === 'custom' || Array.isArray(out.weights)) {
-        const w = Array.isArray(out.weights) && out.weights.length >= 9 && Number.isInteger(Math.sqrt(out.weights.length)) ? out.weights.map(v => r4(clamp(num(v), -99, 99))) : null;
-        out.weights = w ? (w.length === out.ksize * out.ksize ? w : resizeWeights(w, out.ksize)) : KERNELS.identity[out.ksize].flat();
+        // one square of weights per channel: a single square, or three (rgb) one after another
+        const raw = Array.isArray(out.weights) ? out.weights.map(v => r4(clamp(num(v), -99, 99))) : [];
+        const slices = [raw.length / 3, raw.length].filter(n => n >= 9 && Number.isInteger(Math.sqrt(n)))
+            .map(n => Array.from({ length: raw.length / n }, (_, c) => raw.slice(c * n, (c + 1) * n)))[0];
+        const want = out.rgb ? 3 : 1, sq = w => (w.length === out.ksize * out.ksize ? w : resizeWeights(w, out.ksize));
+        out.weights = slices ? Array.from({ length: want }, (_, c) => sq(slices[Math.min(c, slices.length - 1)])).flat()
+            : Array.from({ length: want }, () => KERNELS.identity[out.ksize].flat()).flat();
         out.kernel = 'custom';
     } else out.weights = null;
     // the position: a feature-map cell or a pool cell, inside the current shapes
@@ -150,20 +174,24 @@ export function normalizeState(s) {
 }
 
 export function derive(s) {
-    const img = imageOf(s), K = kernelOf(s), p = padOf(s), padded = padImage(img, p);
-    const feat = convolve(padded, K, s.stride), act = s.relu ? relu(feat) : feat;
+    const p = padOf(s), imgs = channelsOf(s), Ks = kernelsOf(s), Xs = imgs.map(m => padImage(m, p));
+    // the channel in front: what the figure's grids and the products show
+    const img = imgs[s.ch], K = Ks[s.ch], padded = Xs[s.ch];
+    const byCh = Xs.map((X, c) => convolve(X, Ks[c], s.stride));
+    const feat = byCh[0].map((row, r) => row.map((_, c) => byCh.reduce((t, F) => t + F[r][c], 0)));
+    const act = s.relu ? relu(feat) : feat;
     const pooled = s.pool !== 'none' && act.length >= POOL ? pool(act, s.pool) : null;
     const conv = feat.length, positions = conv * conv;
     let detail = null;
     if (s.at && s.at[0] === 'conv') {
         const [, r, c] = s.at, w = windowAt(padded, K, s.stride, r, c);
-        detail = { kind: 'conv', r, c, ...w, out: act[r][c], index: r * conv + c };
+        detail = { kind: 'conv', r, c, ...w, sum: feat[r][c], chSums: byCh.map(F => F[r][c]), out: act[r][c], index: r * conv + c };
     } else if (s.at && s.at[0] === 'pool' && pooled) {
         const [, i, j] = s.at, cells = [[2 * i, 2 * j], [2 * i, 2 * j + 1], [2 * i + 1, 2 * j], [2 * i + 1, 2 * j + 1]];
         detail = { kind: 'pool', r: i, c: j, cells, values: cells.map(([a, b]) => act[a][b]), out: pooled[i][j], field: receptive(s, i, j) };
     }
-    const params = s.ksize * s.ksize + 1;
-    return { img, K, p, padded, feat, act, pooled, conv, positions, detail, params, sizes: {
+    const params = s.ksize * s.ksize * imgs.length + 1;
+    return { img, K, p, padded, imgs, Ks, Xs, Kflat: Ks.flat(2), Krows: Ks.flat(1), chans: imgs.length, feat, act, pooled, conv, positions, detail, params, sizes: {
         input: N, padded: padded.length, conv, pool: pooled ? pooled.length : 0 } };
 }
 
