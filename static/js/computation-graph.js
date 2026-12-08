@@ -12,7 +12,7 @@ import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
 import { esc, highlight, fitCode } from './lib/code-view.js';
 import { PRESETS, PRESET_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
-         presetKnobs } from './computation-graph-model.js?v=runtime-14';
+         presetKnobs } from './computation-graph-model.js?v=runtime-15';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const embedded = () => document.documentElement.hasAttribute('data-embed');
@@ -224,9 +224,18 @@ function arrow(ctx, pts, colour, w) {
     ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - h * Math.cos(a - 0.45), y2 - h * Math.sin(a - 0.45)); ctx.lineTo(x2 - h * Math.cos(a + 0.45), y2 - h * Math.sin(a + 0.45)); ctx.closePath(); ctx.fill();
 }
 
+// the view: zoom z about the canvas's corner, then shifted by (x, y) pixels; back to the whole graph when the layout changes
+let V = { z: 1, x: 0, y: 0 }, viewKey = '';
+const fitView = () => { V = { z: 1, x: 0, y: 0 }; };
+/** Zoom by f about the canvas point (mx, my), keeping that point where it is. */
+function zoomAt(f, mx, my) {
+    const z = Math.min(8, Math.max(1, V.z * f)), r = z / V.z;
+    V = z === 1 ? { z: 1, x: 0, y: 0 } : { z, x: mx - (mx - V.x) * r, y: my - (my - V.y) * r };
+}
+
 function hit(canvas, e) {
     if (!geo) return null;
-    const b = canvas.getBoundingClientRect(), px = (e.clientX - b.left) / geo.k, py = (e.clientY - b.top) / geo.k;
+    const b = canvas.getBoundingClientRect(), px = (e.clientX - b.left - V.x) / V.z / geo.k, py = (e.clientY - b.top - V.y) / V.z / geo.k;
     for (const G of geo.graphs) {
         const id = Object.keys(G.at).find(k => { const r = G.at[k]; return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h; });
         if (id) return id;
@@ -250,14 +259,36 @@ function renderGraph(el, s, d, viz) {
     const canvas = el.querySelector('canvas');
     if (!canvas.dataset.bound) {
         canvas.dataset.bound = '1';
+        // scroll to zoom about the pointer, drag to pan, double-click for the whole graph; a click without a drag picks a block
+        let drag = null;
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            const b = canvas.getBoundingClientRect();
+            zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 33 : 1) * 0.002), e.clientX - b.left, e.clientY - b.top);
+            viz.render();
+        }, { passive: false });
+        canvas.addEventListener('dblclick', () => { fitView(); viz.render(); });
+        canvas.addEventListener('pointerdown', e => {
+            if (e.button !== 0) return;
+            drag = { x: e.clientX, y: e.clientY, vx: V.x, vy: V.y, moved: false };
+            canvas.setPointerCapture(e.pointerId);
+        });
         canvas.addEventListener('pointermove', e => {
+            if (drag) {
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+                drag.moved = true; canvas.style.cursor = 'grabbing';
+                if (V.z > 1) { V = { ...V, x: drag.vx + dx, y: drag.vy + dy }; viz.render(); }
+                return;
+            }
             const h = hit(canvas, e);
-            canvas.style.cursor = clickable(viz.derived(), h) && !readonly() ? 'pointer' : '';
+            canvas.style.cursor = clickable(viz.derived(), h) && !readonly() ? 'pointer' : V.z > 1 ? 'grab' : '';
             if (h !== viz.ui.hover) viz.setUI({ hover: h });
         });
-        canvas.addEventListener('pointerleave', () => viz.setUI({ hover: null }));
-        canvas.addEventListener('pointerdown', e => {
-            if (readonly() || e.button !== 0) return;
+        canvas.addEventListener('pointerleave', () => { if (!drag) viz.setUI({ hover: null }); });
+        canvas.addEventListener('pointerup', e => {
+            const was = drag; drag = null; canvas.style.cursor = '';
+            if (!was || was.moved || readonly()) return;
             const h = hit(canvas, e), dd = viz.derived();
             if (!h) return;
             if (dd.params.includes(h)) viz.set({ target: h, part: twin(viz.state) ? viz.state.part : 'c' });
@@ -267,6 +298,21 @@ function renderGraph(el, s, d, viz) {
             }
         });
     }
+    if (!el.querySelector('.cg-zoom')) {
+        const bar = document.createElement('div');
+        bar.className = 'cg-zoom btn-group btn-group-xs';
+        bar.innerHTML = [['in', '+', 'Zoom in (or scroll)'], ['out', '−', 'Zoom out'], ['fit', '⤢', 'Whole graph (or double-click)']]
+            .map(([k, t, tip]) => `<button type="button" class="btn btn-default" data-zoom="${k}" title="${tip}" aria-label="${tip}">${t}</button>`).join('');
+        bar.addEventListener('click', e => {
+            const b = e.target.closest('[data-zoom]'); if (!b) return;
+            const r = canvas.getBoundingClientRect();
+            if (b.dataset.zoom === 'fit') fitView(); else zoomAt(b.dataset.zoom === 'in' ? 1.4 : 1 / 1.4, r.width / 2, r.height / 2);
+            viz.render();
+        });
+        el.appendChild(bar);
+    }
+    const key = [s.preset, s.layers, s.head, twin(s), s.part === 'a'].join('|');   // a new drawing starts whole
+    if (key !== viewKey) { viewKey = key; fitView(); }
     let ctx, W, H;
     if (document.documentElement.getAttribute('data-embed') === 'fig') {
         ({ ctx, width: W, height: H } = fitCanvas(canvas));
@@ -287,7 +333,7 @@ function renderGraph(el, s, d, viz) {
         G.tags.forEach(t => { t.y += dy; });
     });
     ctx.clearRect(0, 0, W, H);
-    ctx.save(); ctx.scale(k, k);
+    ctx.save(); ctx.translate(V.x, V.y); ctx.scale(V.z * k, V.z * k);
     const fs = FigureStyle.get(), F = geo.F, hov = viz.ui.hover, path = geo.path, red = col('red');
     const fHot = typeof hov === 'string' && /^f\d+$/.test(hov) ? +hov.slice(1) : null;
     const onPath = id => path.some(p => p.from === id || p.to === id);
