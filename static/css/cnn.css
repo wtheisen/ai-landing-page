@@ -3,29 +3,18 @@
 .cnn-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
 
 .cnn-pipe { margin: 0; }
-/* the pipeline on the left, what you read and click on the right: one screen on a laptop */
-.cnn-stage { display: flex; gap: 0 18px; align-items: flex-start; }
-.cnn-stage > .cnn-pipe { flex: 1 1 auto; min-width: 0; }
-.cnn-side { flex: 0 0 410px; padding: 4px 12px 8px 0; }
-.cnn-side .cnn-calc { margin: 0 0 14px; }
-@media (max-width: 991px) { .cnn-stage { display: block; } .cnn-side { padding: 0 12px 10px; } }
+/* the page: the pipeline's panel on the left with its settings in a bar under it; on the right the tabs, Code first (the code holds the weights: the weight boxes are for slides). The pipeline
+   fits the window's height, so the whole left panel is one screen. */
+.cnn-footer { padding: 8px 12px; }
+/* the settings: two lines, each two rows side by side (input | kernel; stride, padding | ReLU, pooling), the second
+   row of each line starting at the same place */
+.cnn-settings .viz-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px 36px; }
+.cnn-settings .vc-row { margin: 0 !important; }
+html:not([data-embed]) .cnn-kernel-tab .cnn-weights { display: none; }
 .cnn-pipe canvas { display: block; width: 100%; aspect-ratio: 1.6; touch-action: manipulation; }
 .cnn-pipe canvas:focus-visible { outline: 2px solid var(--book-blue); outline-offset: -2px; }
 
 /* the arithmetic, in the slide look: book type, a gold rule, no grey box */
-.cnn-calc { margin: 0.4em 0.8em 0.6em; padding: 0.2em 0 0.2em 0.8em; border-left: 3px solid var(--book-gold); font-family: var(--book-font); font-size: 15px; line-height: 1.4; color: var(--book-ink); min-height: 4.5em; }
-.cnn-calc-head strong, .cnn-sum strong { color: var(--book-navy); }
-.cnn-calc-head { margin-bottom: 0.35em; }
-.cnn-calc-body { display: flex; flex-wrap: wrap; gap: 0.6em 1.2em; align-items: flex-start; }
-.cnn-products { border-collapse: collapse; font-family: var(--viz-mono-font); font-size: 13px; }
-.cnn-products td { border: 1px solid var(--book-grid); padding: 0.1em 0.35em; text-align: center; color: var(--book-muted); white-space: nowrap; }
-.cnn-products td.cnn-pos { color: var(--book-ink); background: rgba(var(--book-red-rgb), 0.14); }
-.cnn-products td.cnn-neg { color: var(--book-ink); background: rgba(var(--book-blue-rgb), 0.14); }
-.cnn-sum { flex: 1; min-width: 12em; }
-.cnn-sum code { display: block; white-space: normal; word-break: break-word; background: none; padding: 0; color: var(--book-ink-soft); font-size: 0.92em; }
-.cnn-sum strong { font-family: var(--viz-mono-font); }
-.cnn-note { margin-top: 0.3em; color: var(--book-muted); font-size: 0.92em; }
-.cnn-empty { margin: 0; color: var(--book-muted); }
 
 /* playback, in the plot's heading */
 .cnn-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.6em; }
@@ -33,25 +22,35 @@
 
 /* the kernel editor */
 .cnn-kernel { display: flex; flex-wrap: wrap; gap: 0.6em 1em; align-items: flex-start; margin-bottom: 0.7em; }
-.cnn-presets { display: flex; flex-wrap: wrap; flex: 1 1 16em; }
-.cnn-presets .btn { margin-bottom: 2px; }
 .cnn-weights { display: grid; gap: 2px; }
 .cnn-weights.size-3 { grid-template-columns: repeat(3, 3.6em); }
 .cnn-weights.size-5 { grid-template-columns: repeat(5, 3.2em); }
 .cnn-weights input { padding: 0.1em 0.2em; height: auto; text-align: center; font-family: var(--viz-mono-font); font-size: 0.85em; }
-.cnn-weights input.cnn-w-pos { background: rgba(var(--book-red-rgb), 0.12); }
-.cnn-weights input.cnn-w-neg { background: rgba(var(--book-blue-rgb), 0.12); }
+.cnn-weights input.cnn-w-pos { background: rgba(var(--book-blue-rgb), 0.12); }
+.cnn-weights input.cnn-w-neg { background: rgba(var(--book-red-rgb), 0.12); }
 
 /* the Math tab */
 .cnn-live code { font-size: 0.95em; }
 .cnn-table { font-size: 0.88em; }
 .cnn-table td:last-child { font-family: var(--viz-mono-font); }
 
-/* the kernel presets beside the pipeline (and in a slide's side column): an even two-column grid of separate buttons, the weights to their right */
-:is(.cnn-side, [data-viz-side]) .cnn-kernel { gap: 8px 12px; }
-:is(.cnn-side, [data-viz-side]) .cnn-kernel > .cnn-presets.btn-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; flex: 1 1 196px; }   /* below that the weights wrap under */
-:is(.cnn-side, [data-viz-side]) .cnn-presets > .btn { margin: 0 !important; border-radius: 6px !important; white-space: nowrap; padding-left: 2px; padding-right: 2px; font-size: 13px; }
-:is(.cnn-side, [data-viz-side]) .cnn-weights.size-5 { grid-template-columns: repeat(5, 34px); }
-:is(.cnn-side, [data-viz-side]) .cnn-weights.size-5 input { font-size: 12px; padding: 0; }
+[data-viz-side] .cnn-kernel { gap: 8px 12px; }
+[data-viz-side] .cnn-weights.size-5 { grid-template-columns: repeat(5, 34px); }
+[data-viz-side] .cnn-weights.size-5 input { font-size: 12px; padding: 0; }
 /* in a slide the runtime sizes the canvas to the frame and the pipeline fits inside it */
 [data-embed="fig"] .cnn-pipe canvas { aspect-ratio: auto; }
+
+/* the code: the figure as NumPy, in the book's code look (ai2ai-book app/book.css b-code): line numbers, bold keywords
+   and numbers, red numbers (inputs), green comments. The kernel's weights are inputs that read as code. */
+.cnn-code { display: flex; margin: 0 0 14px; border: 1px solid var(--book-grid); border-radius: 4px; font-family: var(--book-mono, var(--viz-mono-font)); font-size: 13px; line-height: 1.45; color: var(--book-ink); background: var(--book-surface); }
+.cnn-code .gutter { padding: 5px 6px; color: var(--book-muted); text-align: right; border-right: 1px solid var(--book-grid); user-select: none; }
+.cnn-code .src { padding: 5px 8px; flex: 1; min-width: 0; overflow-x: auto; }
+.cnn-code .ln { white-space: pre; margin: 0 -8px; padding: 0 8px; }
+.cnn-code :is(.kw, .bi, .nu, .st) { font-weight: 700; }
+.cnn-code :is(.kw, .bi) { color: var(--book-navy); }
+.cnn-code :is(.nu, .st) { color: var(--book-red); }
+.cnn-code .cm { color: var(--book-green); }
+.cnn-code .ln.cnn-at { background: rgba(var(--book-gold-rgb), 0.22); box-shadow: inset 3px 0 0 var(--book-gold); }
+.cnn-code input.nu { font: inherit; font-weight: 700; color: var(--book-red); background: transparent; border: 0; border-bottom: 1px dashed rgba(var(--book-red-rgb), 0.55); padding: 0; margin: 0; text-align: center; min-width: 1ch; }
+.cnn-code input.nu:focus { outline: none; background: rgba(var(--book-gold-rgb), 0.25); border-bottom-style: solid; }
+.cnn-code input.nu[readonly] { border-bottom-color: transparent; }

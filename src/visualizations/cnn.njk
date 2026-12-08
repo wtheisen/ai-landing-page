@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "cnn.html"
-extraModule: "static/js/cnn.js?v=runtime-4"
+extraModule: "static/js/cnn.js?v=runtime-23"
 tags: visualization
 cardTitle: "Convolutional Neural Networks"
 cardIcon: fa-th
@@ -22,13 +22,14 @@ cardImage: static/img/vis_cards/cnn.png
 
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/cnn.css?v=runtime-11">
+<link rel="stylesheet" href="static/css/cnn.css?v=runtime-19">
 
-{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): pipe, calc, play, kernel,
-   input, shape, layers (settings = input + shape + layers; controls = play + kernel + those), sizes. #}
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): pipe, play, kernel (weight boxes),
+   code, input, filter (kernel preset and size), shape, layers (settings = those four rows; controls = play + kernel +
+   the rows), sizes. #}
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
-    <div class="col-md-12">
+    <div class="col-md-7">
         <div class="panel panel-default">
             <div class="panel-heading">
                 <div class="panel-heading-content cnn-heading">
@@ -36,23 +37,20 @@ cardImage: static/img/vis_cards/cnn.png
                     <div id="cnn-play"></div>
                 </div>
             </div>
-            <div class="panel-body canvas-panel-body cnn-stage">
+            <div class="panel-body canvas-panel-body">
                 <figure id="cnn-pipe" class="cnn-pipe">
                     <canvas data-fig-canvas tabindex="0" aria-label="The pipeline: the input image, the kernel, the feature map, ReLU and pooling. Click an output cell to see the input it comes from; click input pixels to paint them."></canvas>
                 </figure>
-                <div class="cnn-side">
-                    <div id="cnn-calc" class="cnn-calc" role="status"></div>
-                    <div id="cnn-kernel"></div>
-                    <div id="cnn-settings"></div>
-                </div>
             </div>
+            <div class="panel-footer cnn-footer"><div id="cnn-settings" class="cnn-settings"></div></div>
         </div>
     </div>
 
-    <div class="col-md-12">
+    <div class="col-md-5">
         {{ infoTabs(
             tabs=[
-                {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
+                {id: 'code', icon: 'fa-code', label: 'Code', active: true, content: '<div id="cnn-code"></div><div id="cnn-kernel" class="cnn-kernel-tab"></div>'},
+                {id: 'about', icon: 'fa-info-circle', label: 'About', content: '
                     <h4><i class="fa fa-th"></i> Convolutional networks</h4>
                     <p>
                         A <strong>convolution</strong> slides a small grid of weights, the <strong>kernel</strong>, over
@@ -70,7 +68,7 @@ cardImage: static/img/vis_cards/cnn.png
                         <li><strong>Hover or click</strong> a cell of the feature map: its window lights up on the input and the arithmetic appears below.</li>
                         <li><strong>Click a pool cell</strong> to see its receptive field: the larger patch of input it depends on.</li>
                         <li><strong>Play</strong> slides the kernel one position at a time, the way the computation runs.</li>
-                        <li><strong>Click input pixels</strong> to paint; pick a kernel or type your own weights.</li>
+                        <li><strong>Click input pixels</strong> to paint; pick a kernel, or change its weights in the code.</li>
                         <li>Try <strong>Vertical edges</strong> on the stripes, then <strong>Horizontal edges</strong>: one sees everything, the other nothing.</li>
                     </ul>
                 '},

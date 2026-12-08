@@ -2,9 +2,10 @@
  * CNN visualizer, on the viz runtime (see VIZ_RUNTIME.md). The convolution, ReLU, pooling and the state are in
  * cnn-model.js.
  *
- * Parts: pipe (figure: input ⊛ kernel → feature map → ReLU → pool), calc (the picked cell's arithmetic),
- * play (slide the kernel one position at a time), kernel (presets and the editable weights), settings (group
- * controls = play + kernel + settings), sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
+ * Parts: pipe (figure: input → feature map → ReLU → pool, and under it the picked cell's window ⊙ kernel = products),
+ * play (slide the kernel one position at a time), kernel (the weights as boxes), code (the figure as NumPy, its
+ * weights editable), settings = the rows input, filter (the kernel's preset and size), shape (stride, padding) and
+ * layers (ReLU, pooling); group controls = play + all of those; sizes (the Math tab). The picked cell (`at`) and the slide travel in the state.
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
@@ -24,26 +25,45 @@ const poolName = { max: 'Max pool', avg: 'Average pool' };
 const G = 1.7;   // gap between grids, in cells
 let geo = null;
 
+// Two rows. The top: input → feature map → ReLU (or the pool, without ReLU). The bottom: the arithmetic for the
+// focused cell, window ⊙ kernel = products, their sum going up into its feature-map cell; the pool under ReLU.
 function plan(s, d, width, maxH = Infinity) {
     const P = d.sizes.padded, k = s.ksize, C = d.conv, pooled = d.pooled ? d.pooled.length : 0;
-    const row2 = s.relu || pooled > 0;
-    const top = 36, rowGap = 56;   // room for the grids' names (slide-size text) above each row
-    const rows = Math.max(P, k, C) + (row2 ? (s.relu ? C : pooled) : 0), fixed = top + 14 + (row2 ? rowGap : 0);
-    const cs = clamp(Math.min((width - 16) / (P + k + C + 2 * G), (maxH - fixed) / rows), 8, 46);
-    const h1 = Math.max(P, k, C) * cs, h2 = row2 ? (s.relu ? C : pooled) * cs : 0;
-    const height = top + h1 + (row2 ? rowGap + h2 : 0) + 14;
-    const used = (P + k + C + 2 * G) * cs, x0 = (width - used) / 2;
-    const inX = x0, kX = inX + (P + G) * cs, fX = kX + (k + G) * cs;
+    const third = s.relu ? C : pooled, poolBelow = s.relu && pooled > 0;
+    const top = 36, rowGap = 60, foot = 14 + SIZE.small + 8;   // names above each row; the stride under the window
+    const rows = Math.max(P, C, third) + Math.max(k, poolBelow ? pooled : 0), fixed = top + rowGap + foot;
+    const names = ['Window', 'Kernel', 'Products'].map(t => labelWidth([t]) + 10), sigma = labelWidth(['Σ = −0.00']);
+    const calc = cs => names.reduce((t, w) => t + Math.max(k * cs, w) + G * cs, 0) + sigma;   // three slots and the sum
+    const n1 = [labelWidth(['Input', d.p ? `${N}×${N}, padded to ${P}` : `${N}×${N}`], true), labelWidth(['Feature map', `${C}×${C}`], true)].map(w => w + 14);
+    const row1 = cs => Math.max(P * cs, n1[0]) + 2.2 * cs + Math.max(C * cs, n1[1]) + (third ? G * cs + third * cs : 0);
+    const row2 = cs => calc(cs) + (poolBelow ? G * cs + pooled * cs : 0);
+    const span = cs => Math.max(row1(cs), row2(cs));
+    let cs = (maxH - fixed) / rows;
+    if (!Number.isFinite(cs)) cs = 46;
+    for (let i = 0; i < 8; i++) cs = Math.min(cs * (width - 16) / span(cs), (maxH - fixed) / rows);
+    cs = clamp(cs, 8, 46);
+    const h1 = Math.max(P, C, third) * cs, h2 = Math.max(k, poolBelow ? pooled : 0) * cs;
+    const height = top + h1 + rowGap + h2 + foot;
+    const x0 = Math.max(4, (width - span(cs)) / 2), y2 = top + h1 + rowGap, mid1 = top + h1 / 2;
     const grids = {
-        in: { x: inX, y: top + (h1 - P * cs) / 2, n: P },
-        k: { x: kX, y: top + (h1 - k * cs) / 2, n: k },
-        conv: { x: fX, y: top + (h1 - C * cs) / 2, n: C },
+        in: { x: x0, y: mid1 - P * cs / 2, n: P },
+        conv: { x: x0 + Math.max(P * cs, n1[0]) + 2.2 * cs, y: mid1 - C * cs / 2, n: C },
     };
-    const y2 = top + h1 + rowGap;
-    if (s.relu) grids.relu = { x: fX, y: y2, n: C };
-    // the second row runs right to left: ReLU under the feature map, the pool to its left
-    if (pooled) grids.pool = s.relu ? { x: fX - (pooled + G) * cs, y: y2 + (C - pooled) * cs / 2, n: pooled } : { x: fX, y: y2, n: pooled };
-    return { cs, grids, height, row2 };
+    const nextX = grids.conv.x + Math.max(C * cs, n1[1]) + G * cs;
+    if (s.relu) grids.relu = { x: nextX, y: mid1 - C * cs / 2, n: C };
+    else if (pooled) grids.pool = { x: nextX, y: mid1 - pooled * cs / 2, n: pooled };
+    let x = x0;
+    ['win', 'k', 'prod'].forEach((name, i) => { grids[name] = { x, y: y2, n: k }; x += Math.max(k * cs, names[i]) + G * cs; });
+    if (poolBelow) grids.pool = { x: Math.max(grids.relu.x + (C - pooled) * cs / 2, x + sigma), y: y2, n: pooled };
+    return { cs, grids, height, top };
+}
+
+let measure = null;
+function labelWidth([name, sub], keepSub = false) {
+    measure = measure || document.createElement('canvas').getContext('2d');
+    const fs = FigureStyle.get(); measure.font = fs.font(SIZE.text, 'bold'); let w = measure.measureText(name).width;
+    if (sub && keepSub) { measure.font = fs.font(SIZE.small); w += 6 + measure.measureText(sub).width; }
+    return w;
 }
 
 const cellAt = (g, r, c) => ({ x: g.x + c * geo.cs, y: g.y + r * geo.cs, w: geo.cs, h: geo.cs });
@@ -63,15 +83,15 @@ function asAt(h) { return !h ? null : h[0] === 'relu' ? ['conv', h[1], h[2]] : h
 
 // ---- drawing ----
 
-function gridLabel(ctx, g, text, sub, W, right = W) {
+function gridLabel(ctx, g, text, sub, W, right = W, y = g.y) {
     const fs = FigureStyle.get(), name = fs.font(SIZE.text, 'bold'), small = fs.font(SIZE.small);
     ctx.font = name; const w = ctx.measureText(text).width;
     ctx.font = small; const ws = sub ? ctx.measureText(sub).width + 6 : 0;
     let x = Math.max(2, Math.min(g.x, right - w - ws - 4));   // keep a narrow grid's label inside the canvas
     if (x + w + ws > right && sub) { sub = null; x = Math.max(2, Math.min(g.x, right - w - 4)); }   // no room: drop the size
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = col('navy'); ctx.font = name; ctx.fillText(text, x, g.y - 9);
-    if (sub) { ctx.font = small; ctx.fillStyle = col('muted'); ctx.fillText(sub, x + w + 6, g.y - 9); }
+    ctx.fillStyle = col('navy'); ctx.font = name; ctx.fillText(text, x, y - 9);
+    if (sub) { ctx.font = small; ctx.fillStyle = col('muted'); ctx.fillText(sub, x + w + 6, y - 9); }
 }
 
 function drawGrid(ctx, g, value, fillOf, opts = {}) {
@@ -103,20 +123,27 @@ function arrow(ctx, x1, y1, x2, y2) {
     ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - h * Math.cos(a - 0.4), y2 - h * Math.sin(a - 0.4)); ctx.lineTo(x2 - h * Math.cos(a + 0.4), y2 - h * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill();
 }
 
+function arrowTo(ctx, x1, y1, x2, y2, colour) {
+    ctx.strokeStyle = colour; ctx.fillStyle = colour; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const a = Math.atan2(y2 - y1, x2 - x1), h = 10;
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - h * Math.cos(a - 0.4), y2 - h * Math.sin(a - 0.4)); ctx.lineTo(x2 - h * Math.cos(a + 0.4), y2 - h * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill();
+}
+
 function renderPipe(el, s, d, viz) {
     const canvas = el.querySelector('canvas');
     if (!canvas.dataset.bound) {
         canvas.dataset.bound = '1';
         canvas.addEventListener('pointermove', e => {
             const h = hit(canvas, e), cur = viz.ui.hover;
-            canvas.style.cursor = h && h[0] !== 'k' && !readonly() ? 'pointer' : '';
+            canvas.style.cursor = h && !['k', 'win', 'prod'].includes(h[0]) && !readonly() ? 'pointer' : '';
             if (String(h) !== String(cur)) viz.setUI({ hover: h });
         });
         canvas.addEventListener('pointerleave', () => viz.setUI({ hover: null }));
         canvas.addEventListener('pointerdown', e => {
             if (readonly() || e.button !== 0) return;
             const h = hit(canvas, e), st = viz.state;
-            if (!h || h[0] === 'k') return;
+            if (!h || ['k', 'win', 'prod'].includes(h[0])) return;
             stop(viz);
             if (h[0] === 'in') {   // paint: toggle a real (unpadded) pixel between 0 and 1
                 const p = padOf(st), r = h[1] - p, c = h[2] - p;
@@ -138,7 +165,8 @@ function renderPipe(el, s, d, viz) {
         for (const g of Object.values(geo.grids)) g.y += dy;
     } else {
         const box0 = canvas.getBoundingClientRect(), width = box0.width || 600;
-        const maxH = embedded() ? Infinity : Math.max(300, window.innerHeight - (box0.top + window.scrollY) - 24);
+        const below = document.getElementById('cnn-settings'), under = below && below.offsetParent ? below.getBoundingClientRect().bottom - box0.bottom : 0;   // the settings row under it
+        const maxH = embedded() ? Infinity : Math.max(300, window.innerHeight - (box0.top + window.scrollY) - under - 24);
         geo = plan(s, d, width, maxH);
         canvas.style.aspectRatio = (width / geo.height).toFixed(4);
         ({ ctx, width: W, height: H } = fitCanvas(canvas));
@@ -149,9 +177,13 @@ function renderPipe(el, s, d, viz) {
 
     // shared colour scale for the feature map, ReLU and pool, so they compare
     const big = Math.max(1e-9, ...d.feat.flat().map(Math.abs));
-    const div = v => (v < 0 ? col('blue', 0.1 + 0.75 * Math.min(1, -v / big)) : col('red', 0.1 + 0.75 * Math.min(1, v / big)));
-    const gray = v => col('ink', 0.06 + 0.8 * clamp(v, 0, 1));
-    const inkOn = v => (v > 0.55 ? col('surface') : col('ink'));
+    // soft tints: zero is no colour; blue for positive (the pattern found), red for negative (its reverse), up to a light-to-mid strength, so the
+    // numbers stay dark and readable on every cell. The input is a grey ramp (its pixels run 0 to 1), so blue keeps meaning positive.
+    const strong = (document.documentElement.getAttribute('data-theme') || '').includes('dark') ? 0.75 : 0.5;   // a dark surface needs more to show the hue
+    const signed = top => v => { const t = Math.min(1, Math.abs(v) / top); return t < 1e-6 ? col('surface') : col(v < 0 ? 'red' : 'blue', strong * Math.pow(t, 0.8)); };
+    const div = signed(big);
+    const gray = v => col('ink', 0.32 * clamp(v, 0, 1));
+    const inkOn = () => col('ink');
     const wBig = Math.max(1e-9, ...d.K.flat().map(Math.abs));
 
     // the slide: positions after the current one are not computed yet
@@ -161,44 +193,70 @@ function renderPipe(el, s, d, viz) {
 
     const isPad = (r, c) => r < p || c < p || r >= p + N || c >= p + N;
     drawGrid(ctx, g.in, (r, c) => d.padded[r][c], gray, { pad: isPad, ink: inkOn });
-    drawGrid(ctx, g.k, (r, c) => d.K[r][c], v => (v < 0 ? col('blue', 0.12 + 0.6 * -v / wBig) : col('red', 0.12 + 0.6 * v / wBig)));
+    drawGrid(ctx, g.k, (r, c) => d.K[r][c], signed(wBig));
+    // the products: the focused window's values times the kernel's weights, which sum to the feature-map cell
+    const at = asAt(viz.ui.hover) || s.at;
+    const conv = at && at[0] === 'conv' && at[1] < d.conv && at[2] < d.conv ? at : null;
+    const prod = conv && d.K.map((row, m) => row.map((w, n) => d.padded[conv[1] * s.stride + m][conv[2] * s.stride + n] * w));
+    const pBig = prod ? Math.max(1e-9, ...prod.flat().map(Math.abs)) : 1;
+    const winAt = (m, n) => (conv ? d.padded[conv[1] * s.stride + m][conv[2] * s.stride + n] : 0);
+    drawGrid(ctx, g.win, winAt, gray, { ink: inkOn, dim: () => !conv });
+    drawGrid(ctx, g.prod, (r, c) => (prod ? prod[r][c] : 0), signed(pBig), { dim: () => !prod });
     drawGrid(ctx, g.conv, (r, c) => d.feat[r][c], div, { dim: notYet });
     if (g.relu) drawGrid(ctx, g.relu, (r, c) => d.act[r][c], div, { dim: notYet });
     if (g.pool) drawGrid(ctx, g.pool, (r, c) => d.pooled[r][c], div, { dim: poolNotYet });
+    // the pool's 2×2 blocks, ruled on the map it pools (ReLU's output, or the feature map without ReLU)
+    const pooledFrom = g.pool && (g.relu || g.conv);
+    if (pooledFrom) {
+        const n = 2 * g.pool.n, x0 = pooledFrom.x, y0 = pooledFrom.y;
+        ctx.strokeStyle = col('muted'); ctx.lineWidth = 2; ctx.beginPath();
+        for (let i = 0; i <= n; i += 2) { ctx.moveTo(x0 + i * cs, y0); ctx.lineTo(x0 + i * cs, y0 + n * cs); ctx.moveTo(x0, y0 + i * cs); ctx.lineTo(x0 + n * cs, y0 + i * cs); }
+        ctx.stroke();
+    }
 
-    gridLabel(ctx, g.in, 'Input', p ? `${N}×${N}, padded to ${d.sizes.padded}×${d.sizes.padded}` : `${N}×${N}`, W);
-    gridLabel(ctx, g.k, 'Kernel', `${s.ksize}×${s.ksize}`, W);
-    gridLabel(ctx, g.conv, 'Feature map', `${d.conv}×${d.conv}`, W);
-    if (g.relu) gridLabel(ctx, g.relu, 'ReLU', `${d.conv}×${d.conv}`, W);
-    if (g.pool) gridLabel(ctx, g.pool, poolName[s.pool], `${d.pooled.length}×${d.pooled.length}`, W, g.relu ? g.relu.x : W);
+    // each row's names share one line, each kept clear of the next grid's
+    const gap = 10, t2 = g.win.y;
+    const third = g.relu || g.pool;
+    gridLabel(ctx, g.in, 'Input', p ? `${N}×${N}, padded to ${d.sizes.padded}` : `${N}×${N}`, W, g.conv.x - gap);
+    gridLabel(ctx, g.conv, 'Feature map', `${d.conv}×${d.conv}`, W, third ? third.x - gap : W);
+    if (g.relu) gridLabel(ctx, g.relu, 'ReLU', `${d.conv}×${d.conv}`, W, W);
+    gridLabel(ctx, g.win, 'Window', null, W, g.k.x - gap, t2);
+    gridLabel(ctx, g.k, 'Kernel', null, W, g.prod.x - gap, t2);
+    gridLabel(ctx, g.prod, 'Products', null, W, W, t2);
+    if (g.pool) gridLabel(ctx, g.pool, poolName[s.pool], `${d.pooled.length}×${d.pooled.length}`, W, W, g.relu ? t2 : g.pool.y);
 
-    // flow arrows
-    const mid = gg => gg.y + gg.n * cs / 2;
-    arrow(ctx, g.in.x + g.in.n * cs + 4, mid(g.k), g.k.x - 4, mid(g.k));
-    ctx.fillStyle = col('ink'); ctx.font = FigureStyle.get().font(SIZE.text, 'bold'); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.fillText('⊛', (g.in.x + g.in.n * cs + g.k.x) / 2, mid(g.k) - 4);
-    arrow(ctx, g.k.x + g.k.n * cs + 4, mid(g.k), g.conv.x - 4, mid(g.k));
+    // flow arrows and the arithmetic's signs
+    const mid = gg => gg.y + gg.n * cs / 2, right = gg => gg.x + gg.n * cs;
+    if (third) arrow(ctx, right(g.conv) + 4, mid(g.conv), third.x - 4, mid(g.conv));
+    if (g.pool && g.relu) arrow(ctx, g.pool.x + g.pool.n * cs / 2, g.relu.y + g.relu.n * cs + 4, g.pool.x + g.pool.n * cs / 2, g.pool.y - 32);
+    ctx.fillStyle = col('ink'); ctx.font = FigureStyle.get().font(SIZE.text, 'bold'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('⊙', (right(g.win) + g.k.x) / 2, mid(g.k));
+    ctx.fillText('=', (right(g.k) + g.prod.x) / 2, mid(g.k));
     ctx.font = FigureStyle.get().font(SIZE.small); ctx.fillStyle = col('muted'); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText(`stride ${s.stride}`, g.k.x, g.k.y + g.k.n * cs + 6);
-    if (p) ctx.fillText(`pad ${p}`, g.k.x, g.k.y + g.k.n * cs + 6 + SIZE.small + 4);
-    const below = g.conv.y + g.conv.n * cs;
-    if (g.relu) arrow(ctx, g.conv.x + g.conv.n * cs / 2, below + 4, g.relu.x + g.relu.n * cs / 2, g.relu.y - 30);
-    else if (g.pool) arrow(ctx, g.conv.x + g.conv.n * cs / 2, below + 4, g.pool.x + g.pool.n * cs / 2, g.pool.y - 30);
-    if (g.relu && g.pool) arrow(ctx, g.relu.x - 4, mid(g.relu), g.pool.x + g.pool.n * cs + 4, mid(g.relu));
+    ctx.fillText(`stride ${s.stride}` + (p ? `, pad ${p}` : ''), g.win.x, g.win.y + g.win.n * cs + 8);
 
     // the focused position
-    const at = asAt(viz.ui.hover) || s.at;
-    if (at && at[0] === 'conv' && at[1] < d.conv && at[2] < d.conv) {
+    if (conv) {
         const [, r, c] = at;
         box(ctx, g.in, r * s.stride, c * s.stride, s.ksize, 'gold-strong', 2.5, null, 0.22);
-        box(ctx, g.k, 0, 0, s.ksize, 'gold-strong', 2);
+        box(ctx, g.k, 0, 0, s.ksize, 'gold-strong', 2); box(ctx, g.prod, 0, 0, s.ksize, 'gold-strong', 2);
         box(ctx, g.conv, r, c, 1, 'ink', 2.5);
         if (g.relu) box(ctx, g.relu, r, c, 1, 'ink', 2.5);
-        if (g.pool && r >> 1 < g.pool.n && c >> 1 < g.pool.n) box(ctx, g.pool, r >> 1, c >> 1, 1, 'gold-strong', 1.5, [3, 2]);
-        // where the window's numbers go
-        const a = cellAt(g.in, r * s.stride, c * s.stride + s.ksize - 1), b = cellAt(g.conv, r, c);
-        ctx.strokeStyle = col('gold-strong', 0.45); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
-        ctx.beginPath(); ctx.moveTo(a.x + cs, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(a.x + cs, a.y + s.ksize * cs); ctx.lineTo(b.x, b.y + cs); ctx.stroke(); ctx.setLineDash([]);
+        if (g.pool && r >> 1 < g.pool.n && c >> 1 < g.pool.n) {   // the block this cell falls in, and the pool cell it feeds
+            box(ctx, pooledFrom, r & ~1, c & ~1, 2, 'gold-strong', 2.5, [5, 3], 0.2);
+            box(ctx, g.pool, r >> 1, c >> 1, 1, 'gold-strong', 2.5, [5, 3]);
+        }
+        box(ctx, g.win, 0, 0, s.ksize, 'gold-strong', 2);
+        // the window, copied down out of the input
+        const ax = g.in.x + c * s.stride * cs, ay = g.in.y + g.in.n * cs + 3, ww = s.ksize * cs, wy = g.win.y - SIZE.text - 16;
+        ctx.strokeStyle = col('gold-strong', 0.55); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(g.win.x, wy); ctx.moveTo(ax + ww, ay); ctx.lineTo(g.win.x + ww, wy); ctx.stroke(); ctx.setLineDash([]);
+        // the products' sum, beside them, goes up into its feature-map cell
+        const sum = prod.flat().reduce((t, v) => t + v, 0), text = `Σ = ${num(sum)}`, sx = right(g.prod) + 0.6 * cs, sy = mid(g.prod);
+        ctx.font = FigureStyle.get().font(SIZE.text, 'bold'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col('navy');
+        ctx.fillText(text, sx, sy);
+        const b = cellAt(g.conv, r, c), tw = ctx.measureText(text).width;
+        arrowTo(ctx, sx + tw - 4, sy - SIZE.text * 0.7, b.x + cs / 2, g.conv.y + g.conv.n * cs + 3, col('gold-strong'));   // up to the cell's column
     } else if (at && at[0] === 'pool' && g.pool && at[1] < g.pool.n && at[2] < g.pool.n) {
         const [, i, j] = at, f = receptive(s, i, j);
         box(ctx, g.in, f.r, f.c, f.size, 'gold-strong', 2, [5, 3], 0.18);
@@ -211,26 +269,104 @@ function renderPipe(el, s, d, viz) {
 
 }
 
-// ---- the arithmetic for the focused cell ----
+// ---- the code: the figure as Python ----
+// The figure's state written as NumPy, in the book's code look. The kernel's weights are inputs in the code: editing
+// one sets the kernel, as the weight boxes do. While a feature-map cell is picked (or the kernel slides), the loop's
+// lines show its i, j and result as comments and the sum's line is marked. Nothing runs: the code is a view of the state.
 
-function renderCalc(el, s, d, viz) {
-    const t = d.detail;
-    if (!t) { el.innerHTML = '<p class="cnn-empty">Click a cell of the feature map or the pool to see its arithmetic.</p>'; return; }
-    if (t.kind === 'conv') {
-        const k = s.ksize, rows = Array.from({ length: k }, (_, m) => t.terms.filter(q => q.m === m));
-        const nz = t.terms.filter(q => q.p !== 0);
-        el.innerHTML = `<div class="cnn-calc-head"><strong>Feature map (${t.r}, ${t.c})</strong> = Σ input × kernel over the ${k}×${k} window at (${t.r * s.stride}, ${t.c * s.stride})${d.p ? ' in the padded input' : ''}</div>`
-            + `<div class="cnn-calc-body"><table class="cnn-products" aria-label="Products of the window and the kernel">${rows.map(row => '<tr>' + row.map(q =>
-                `<td class="${q.p > 0 ? 'cnn-pos' : q.p < 0 ? 'cnn-neg' : ''}"><span>${short(q.x)}×${short(q.w)}</span></td>`).join('') + '</tr>').join('')}</table>`
-            + `<div class="cnn-sum"><code>${nz.length ? nz.map(q => num(q.p)).join(' + ').replace(/\+ −/g, '− ') : '0'}</code><div>= <strong>${num(t.sum)}</strong>`
-            + (s.relu ? ` → ReLU → <strong>${num(t.out)}</strong>${t.sum < 0 ? ' (negative, so 0)' : ''}` : '') + '</div>'
-            + `<div class="cnn-note">${s.kernel === 'custom' ? 'Your own kernel.' : `${KERNELS[s.kernel].label}: ${KERNELS[s.kernel].note}.`}</div></div></div>`;
-    } else {
-        const fn = s.pool === 'avg' ? 'mean' : 'max', f = t.field;
-        el.innerHTML = `<div class="cnn-calc-head"><strong>${poolName[s.pool]} (${t.r}, ${t.c})</strong> = ${fn} of a 2×2 block of the ${s.relu ? 'ReLU output' : 'feature map'}</div>`
-            + `<div class="cnn-calc-body"><div class="cnn-sum"><code>${fn}(${t.values.map(num).join(', ')})</code><div>= <strong>${num(t.out)}</strong></div>`
-            + `<div class="cnn-note">Its receptive field: a ${f.size}×${f.size} patch of the ${d.p ? 'padded ' : ''}input (dashed). One pool cell summarizes more of the image than one feature-map cell (${s.ksize}×${s.ksize}).</div></div></div>`;
+const KW = new Set(['for', 'in']), BI = new Set(['range']);
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function hl(t) {
+    const cm = t.indexOf('#'), code = cm < 0 ? t : t.slice(0, cm);
+    const out = code.replace(/("[^"]*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)|([^"\w]+)/g, (m, st, nu, id, rest) =>
+        st ? `<span class="st">${esc(st)}</span>` : nu ? `<span class="nu">${nu}</span>`
+        : id ? (KW.has(id) ? `<span class="kw">${id}</span>` : BI.has(id) ? `<span class="bi">${id}</span>` : id) : esc(rest));
+    return out + (cm < 0 ? '' : `<span class="cm">${esc(t.slice(cm))}</span>`);
+}
+const pyNum = v => String(Math.round(v * 1e4) / 1e4);
+/** A weight as code: a long decimal that is a simple fraction is written as one (the blur's 0.1111 → 1/9, valid Python). */
+const pyWeight = v => {
+    const t = pyNum(v);
+    if (t.length <= 5) return t;
+    for (let den = 2; den <= 25; den++) { const n = Math.round(v * den); if (n && Math.abs(v * den - n) < 1e-3 * den) return `${n}/${den}`; }
+    return t;
+};
+
+/** The code's lines: { t: code, c: comment, row: a kernel row (its weights are inputs), tag: what the picked cell notes }. */
+function codeLines(s, d) {
+    const k = s.ksize, C = d.conv, p = d.p, st = s.stride, q = d.pooled ? d.pooled.length : 0;
+    const L = [{ t: s.pixels ? 'X = drawing' : `X = image["${s.image}"]`, c: s.pixels ? 'painted, 8×8, 0 to 1' : '8×8, 0 to 1' }];
+    for (let r = 0; r < k; r++) L.push({ t: r ? '              [' : 'K = np.array([[', row: r, end: r === k - 1 ? ']])' : '],',
+        c: r === k - 1 ? (s.kernel === 'custom' ? 'your kernel' : KERNELS[s.kernel].label.toLowerCase()) : '' });
+    if (p) L.push({ t: `X = np.pad(X, ${p})`, c: `same padding: ${p} zero${p > 1 ? 's' : ''} round it` });
+    L.push({ t: `F = np.zeros((${C}, ${C}))`, c: 'the feature map' });
+    L.push({ t: `for i in range(${C}):`, tag: 'i' });
+    L.push({ t: `    for j in range(${C}):`, tag: 'j' });
+    const at = v => (st === 1 ? v : `${st}*${v}`);
+    L.push({ t: `        F[i, j] = (X[${at('i')}:${at('i')}+${k}, ${at('j')}:${at('j')}+${k}] * K).sum()`, tag: 'f' });
+    if (s.relu) L.push({ t: 'F = np.maximum(F, 0)', c: 'ReLU' });
+    if (q) L.push({ t: `P = ${2 * q === C ? 'F' : `F[:${2 * q}, :${2 * q}]`}.reshape(${q}, 2, ${q}, 2).${s.pool === 'avg' ? 'mean' : 'max'}(axis=(1, 3))`,
+        c: `2×2 ${s.pool === 'avg' ? 'average' : 'max'} pool` });
+    return L;
+}
+
+/** The code's type as large as its column allows, no wider: on a slide the slide's small text size at most (15 px),
+ *  on the page 13 px (the side column is one screen tall); 9 px at least. */
+function fitCode(el) {
+    const fit = () => {
+        const box = el.querySelector('.cnn-code'), src = box && box.querySelector('.src'); if (!src) return;
+        const max = embedded() ? SIZE.small : 13;
+        box.style.fontSize = max + 'px';
+        const need = src.scrollWidth, room = src.clientWidth;
+        if (need > room && room > 0) box.style.fontSize = Math.max(9, Math.floor(max * room / need * 10) / 10) + 'px';
+    };
+    fit();
+    if (!el.dataset.fit) { el.dataset.fit = '1'; new ResizeObserver(fit).observe(el); }
+}
+
+function renderCode(el, s, d, viz) {
+    const k = s.ksize, L = codeLines(s, d);
+    // comments line up a little past the longest line (a kernel row counts its weights as shown)
+    const shown = l => (l.row === undefined ? l.t.length : l.t.length + l.end.length + d.K[l.row].map(pyWeight).join(', ').length);
+    const colm = Math.max(...L.filter(l => l.c).map(shown)) + 3;
+    const html = '<div class="cnn-code" translate="no"><div class="gutter">' + L.map((_, i) => `<div>${i + 1}</div>`).join('') + '</div><div class="src">'
+        + L.map(l => `<div class="ln"${l.tag ? ` data-tag="${l.tag}"` : ''}>`
+            + (l.row === undefined ? hl(l.t) : esc(l.t) + Array.from({ length: k }, (_, c) => `<input class="nu" data-i="${l.row * k + c}" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Weight row ${l.row}, column ${c}">`).join(', ') + esc(l.end))
+            + (l.c ? `<span class="cm" style="margin-left:${colm - shown(l)}ch"># ${esc(l.c)}</span>` : '')
+            + (l.tag ? `<span class="cm ann" style="margin-left:${Math.max(3, colm - shown(l))}ch"></span>` : '') + '</div>').join('') + '</div></div>';
+    if (el.dataset.html !== html) {
+        el.dataset.html = html;
+        const focus = document.activeElement?.closest?.('#' + el.id) ? document.activeElement.dataset.i : null;
+        el.innerHTML = html;
+        if (focus != null) el.querySelector(`input[data-i="${focus}"]`)?.focus();
+        if (!el.dataset.bound) {
+            el.dataset.bound = '1';
+            el.addEventListener('change', e => {
+                const inp = e.target.closest('input[data-i]'); if (!inp) return;
+                const w = viz.derived().K.flat(), m = inp.value.trim().replace(/[−–]/, '-').match(/^(-?\d*\.?\d+)\s*(?:\/\s*(\d*\.?\d+))?$/);
+                if (readonly() || !m || (m[2] && +m[2] === 0)) { inp.value = pyWeight(w[+inp.dataset.i]); return; }
+                w[+inp.dataset.i] = m[2] ? +m[1] / +m[2] : +m[1];
+                viz.set({ kernel: 'custom', weights: w });
+            });
+            el.addEventListener('input', e => { if (e.target.matches('input[data-i]')) e.target.style.width = `${Math.max(1, e.target.value.length)}ch`; });
+            el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[data-i]')) e.target.blur(); });
+        }
     }
+    const flat = d.K.flat();
+    el.querySelectorAll('input[data-i]').forEach(inp => {
+        const v = pyWeight(flat[+inp.dataset.i]);
+        if (document.activeElement !== inp && inp.value !== v) inp.value = v;
+        inp.style.width = `${Math.max(1, inp.value.length)}ch`;
+        inp.readOnly = readonly();
+    });
+    fitCode(el);
+    // the picked feature-map cell: its i, j and result beside the lines that make it
+    const t = d.detail && d.detail.kind === 'conv' ? d.detail : null;
+    const ann = t ? { i: `i = ${t.r}`, j: `j = ${t.c}`, f: `F[${t.r}, ${t.c}] = ${pyNum(t.sum)}` } : {};
+    el.querySelectorAll('.ln[data-tag]').forEach(ln => {
+        ln.classList.toggle('cnn-at', !!t && ln.dataset.tag === 'f');
+        ln.querySelector('.ann').textContent = t ? '# ' + ann[ln.dataset.tag] : '';
+    });
 }
 
 // ---- playback: slide the kernel ----
@@ -285,21 +421,16 @@ function renderPlay(el, s, d, viz) {
 // ---- the kernel editor ----
 
 function renderKernel(el, s, d, viz) {
+    // the weights as a grid of boxes (the choice of preset is the filter row's dropdown); on the page the code holds
+    // the weights instead and these are hidden, so this is for slides (parts=kernel)
     const key = `${s.ksize}`;
     if (el.dataset.key !== key) {
         el.dataset.key = key;
-        el.innerHTML = '<div class="cnn-kernel"><div class="cnn-presets btn-group btn-group-sm" role="radiogroup" aria-label="Kernel">'
-            + KERNEL_ORDER.map(k => `<button type="button" class="btn btn-default" data-k="${k}">${KERNELS[k].label}</button>`).join('')
-            + '<button type="button" class="btn btn-default" data-k="custom" disabled title="Edit a weight to make your own">Custom</button></div>'
-            + `<div class="cnn-weights size-${s.ksize}" role="group" aria-label="Kernel weights">`
+        el.innerHTML = `<div class="cnn-kernel"><div class="cnn-weights size-${s.ksize}" role="group" aria-label="Kernel weights">`
             + Array.from({ length: s.ksize * s.ksize }, (_, i) => `<input type="number" step="0.5" class="form-control input-sm" data-i="${i}" aria-label="Weight row ${Math.floor(i / s.ksize)}, column ${i % s.ksize}">`).join('')
             + '</div></div>';
         if (!el.dataset.bound) {
             el.dataset.bound = '1';
-            el.addEventListener('click', e => {
-                const b = e.target.closest('[data-k]'); if (!b || readonly() || b.dataset.k === 'custom') return;
-                viz.set({ kernel: b.dataset.k, weights: null });
-            });
             el.addEventListener('change', e => {
                 const inp = e.target.closest('[data-i]'); if (!inp) return;
                 if (readonly()) { inp.value = viz.derived().K.flat()[+inp.dataset.i]; return; }
@@ -308,7 +439,6 @@ function renderKernel(el, s, d, viz) {
             });
         }
     }
-    el.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('active', b.dataset.k === s.kernel));
     const flat = d.K.flat();
     el.querySelectorAll('[data-i]').forEach(inp => {
         const v = flat[+inp.dataset.i], shown = Number.isInteger(v) ? String(v) : String(Math.round(v * 1e4) / 1e4);
@@ -348,19 +478,21 @@ const viz = defineViz({
     migrate: migrateState,
     normalize: normalizeState,
     derive,
-    groups: { controls: ['play', 'kernel', 'input', 'shape', 'layers'] },
+    groups: { controls: ['play', 'input', 'filter', 'kernel', 'shape', 'layers'] },
     views: {
         pipe: { el: '#cnn-pipe', figure: true, render: renderPipe },
-        calc: { el: '#cnn-calc', render: renderCalc },
         play: { el: '#cnn-play', render: renderPlay },
         kernel: { el: '#cnn-kernel', render: renderKernel },
+        code: { el: '#cnn-code', render: renderCode },
         settings: {
             el: '#cnn-settings',
             controls: [
                 { part: 'input', controls: [{ type: 'select', key: 'image', label: 'Input', options: IMAGE_ORDER.map(k => ({ value: k, label: IMAGES[k].label })), patch: v => ({ image: v, pixels: null }) },
                  { type: 'button', label: 'Clear', icon: 'fa-eraser', title: 'A blank input to paint on', onClick: v => v.set({ pixels: Array(N * N).fill(0) }) }] },
-                { part: 'shape', controls: [{ type: 'segmented', key: 'ksize', label: 'Kernel', options: [{ value: 3, label: '3×3' }, { value: 5, label: '5×5' }], patch: v => ({ ksize: +v, sweep: false }) },
-                 { type: 'segmented', key: 'stride', label: 'Stride', options: [{ value: 1, label: '1' }, { value: 2, label: '2' }], patch: v => ({ stride: +v, sweep: false }) },
+                { part: 'filter', controls: [{ type: 'select', key: 'kernel', label: 'Kernel', options: [...KERNEL_ORDER.map(k => ({ value: k, label: KERNELS[k].label })), { value: 'custom', label: 'Custom' }],
+                    patch: v => (v === 'custom' ? { kernel: 'custom', weights: viz.derived().K.flat() } : { kernel: v, weights: null }) },
+                 { type: 'segmented', key: 'ksize', label: 'Size', options: [{ value: 3, label: '3×3' }, { value: 5, label: '5×5' }], patch: v => ({ ksize: +v, sweep: false }) }] },
+                { part: 'shape', controls: [{ type: 'segmented', key: 'stride', label: 'Stride', options: [{ value: 1, label: '1' }, { value: 2, label: '2' }], patch: v => ({ stride: +v, sweep: false }) },
                  { type: 'segmented', key: 'pad', label: 'Padding', options: [{ value: 'valid', label: 'Valid' }, { value: 'same', label: 'Same' }], patch: v => ({ pad: v, sweep: false }) }] },
                 { part: 'layers', controls: [{ type: 'toggle', key: 'relu', label: 'ReLU' },
                  { type: 'segmented', key: 'pool', label: 'Pooling', options: [{ value: 'max', label: 'Max' }, { value: 'avg', label: 'Average' }, { value: 'none', label: 'None' }] }] },
