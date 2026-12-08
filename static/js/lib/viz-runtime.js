@@ -466,7 +466,7 @@ export function defineViz(spec) {
         if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
         mountParts();
         if (page) startPage();
-        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        if (document.fonts && document.fonts.ready) { document.fonts.load('16px "AI2AI Omega"', 'Ω').catch(() => {}); await document.fonts.ready; }   // canvas text needs Ω's font loaded first
         renderNow();
         ready = true;
         while (queue.length) viz.load(queue.shift());

@@ -1,0 +1,78 @@
+/* Computation graph. Colours come from the shared palette (visualizations.css): the book's network colours, X red,
+   Ω blue, b grey, Z purple, A and ŷ gold, y green. Controls from viz-runtime.css; the code from viz-runtime.css .viz-code. */
+
+.cg-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
+.cg-head .viz-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 1em; }
+.cg-head .vc-row { margin: 0 !important; }
+/* the question picker tops the answer panel: a.–d. share its width */
+.cg-head { margin: 0 0 10px; }
+.cg-head .viz-controls, .cg-head .vc-row, .cg-head .btn-group { display: flex; width: 100%; }
+.cg-head .btn-group > .btn { flex: 1 1 0; }
+
+.cg-graph { margin: 0; position: relative; }
+.cg-zoom { position: absolute; top: 4px; right: 4px; opacity: 0.85; }
+.cg-zoom .btn { min-width: 2.2em; font-weight: 700; }
+.cg-zoom:hover, .cg-zoom:focus-within { opacity: 1; }
+.cg-given { padding: 4px 0; }
+#cg-drawn .cg-graph { margin-top: 6px; }
+.cg-graph canvas { display: block; width: 100%; aspect-ratio: 1.6; touch-action: manipulation; }
+.cg-graph canvas:focus-visible { outline: 2px solid var(--book-blue); outline-offset: -2px; }
+[data-embed="fig"] .cg-graph canvas { aspect-ratio: auto; }
+
+.cg-footer { padding: 8px 12px; }
+.cg-settings .viz-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; }
+.cg-settings .vc-row { margin: 0 !important; }
+
+/* the symbols, in the network colours */
+.cg-red { color: var(--book-red); }
+.cg-blue { color: var(--book-blue); }
+.cg-purple { color: var(--book-purple); }
+.cg-gold { color: var(--book-gold-text); }
+.cg-green { color: var(--book-green); }
+.cg-gray { color: var(--book-muted); }
+.cg-answer code, .cg-local code { color: var(--book-ink) !important; background: none !important; border: 0 !important; box-shadow: none; padding: 0; font-weight: 600; }   /* over gruvbox-dark's code box, which is !important */
+
+/* the answer */
+.cg-answer { color: var(--book-ink); }
+#main-content code { font-family: var(--viz-mono-font); }   /* the Math tab too: its Ω in the book font */
+.cg-answer p { margin: 0 0 6px; }
+.cg-q { font-size: 1.02em; }
+.cg-sub { color: var(--book-muted); margin: 8px 0 2px !important; font-size: 0.92em; }
+.cg-shape { font-family: var(--viz-mono-font); color: var(--book-muted); font-size: 0.88em; white-space: nowrap; }
+.cg-fmla { margin: 4px 0; padding: 6px 10px; overflow-x: auto; }
+.cg-fmla code { font-size: 15px; white-space: normal; line-height: 1.7; }
+.cg-nested code { white-space: normal; line-height: 1.8; }
+.cg-chain code { white-space: normal; line-height: 1.9; }
+.cg-chain .cg-frac { margin: 0; }
+.cg-chain .cg-f { margin-top: 0.95em; }   /* each line keeps room for its numbers */
+.cg-chain.cg-long code { font-size: 13.5px; }
+.cg-f { display: inline-block; position: relative; padding: 0 1px; border-radius: 4px; }
+.cg-fi { position: absolute; left: 50%; top: -0.95em; transform: translateX(-50%); color: var(--book-red); font-weight: 400; font-size: 0.72em; line-height: 1; }   /* the factor's number, over it */
+.cg-dot { margin: 0 0.12em; }
+.cg-g, .cg-f { transition: background-color 0.12s; }
+.cg-hot { background: rgba(var(--book-gold-rgb), 0.28); border-radius: 3px; }
+.cg-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; }
+.cg-chip { font-family: var(--viz-mono-font); font-weight: 700; min-width: 2.6em; }
+.cg-chip.active, .cg-chip.active:hover, .cg-chip.active:focus { background: rgba(var(--book-red-rgb), 0.1) !important; border-color: var(--book-red) !important; box-shadow: inset 0 0 0 1px var(--book-red); }
+.cg-steps { font-size: 0.88em; margin: 2px 0 4px; width: 100%; }
+.cg-steps td { padding: 2px 6px !important; vertical-align: middle !important; overflow-wrap: anywhere; }
+.cg-steps td:last-child { color: var(--book-muted); font-size: 0.9em; }
+.cg-ok { color: var(--book-green); font-weight: 600; margin-left: 0.4em; }
+.cg-num-h { margin-top: 8px !important; color: var(--book-muted); }
+
+/* the Math tab */
+.cg-local { font-size: 0.9em; }
+
+@media (prefers-reduced-motion: reduce) { .cg-g, .cg-f { transition: none; } }
+
+/* a partial derivative, stacked: ∂L over ∂b₁ */
+.cg-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.15; margin: 0 2px; }
+.cg-frac > span { padding: 0 2px; }
+.cg-frac > span:first-child { border-bottom: 1.5px solid currentColor; }
+.cg-chain code, .cg-fmla code { line-height: 2.6; }
+.cg-chain code { line-height: 3.2; }   /* room for the numbers over the factors */
+.cg-steps code { line-height: 2.3; }
+/* d.)'s answer as the key writes it: plain factors, each number just over its factor */
+.cg-key code { line-height: 1.4; }
+.cg-key .cg-f { line-height: 1.4; margin: 1em 0 0.2em; }
+.cg-key .cg-fi { top: -0.85em; }
