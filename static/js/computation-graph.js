@@ -12,7 +12,7 @@ import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
 import { esc, highlight, fitCode } from './lib/code-view.js';
 import { PRESETS, PRESET_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
-         presetKnobs } from './computation-graph-model.js?v=runtime-12';
+         presetKnobs } from './computation-graph-model.js?v=runtime-13';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const embedded = () => document.documentElement.hasAttribute('data-embed');
@@ -57,7 +57,7 @@ function tagOf(d, s, i) {
     if (s.part === 'c') return { pre: [T(`${CIRC[i]} `)], num: [T('∂'), f.num], den: [T('∂'), f.den] };
     if (f.to === 'L') return [T(CIRC[i])];
     if (f.to === 'yhat') return [T(`${CIRC[i - 1]}·${CIRC[i]} = `), { t: 'ŷ', c: 'gold' }, T(' − '), { t: 'y', c: 'green' }];
-    return f.rule.tag;
+    return [T(`${CIRC[i]} `), ...f.rule.tag];   // the factor's number (red), then what it does
 }
 
 // ---- layout: rows and columns, then the arrows between them ----
