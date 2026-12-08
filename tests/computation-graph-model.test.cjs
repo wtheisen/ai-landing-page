@@ -89,7 +89,7 @@ test('normalize: numbers only on the football net; a target past the last layer 
     assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, numbers: true }).numbers, false);
     assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, layers: 1, target: 'W4' }).target, 'W2');
     assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, target: 'junk' }).target, 'b1');
-    assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, acts: 'rx' }).acts, 'rrr');
+    assert.equal(m.normalizeState({ ...m.STATE_DEFAULTS, acts: 'rx' }).acts, 'rrrr');
 });
 
 const tree = (d, e) => (e.k === 'f' ? `∂${M.symText(d.chain[e.i].num)}/∂${M.symText(d.chain[e.i].den)}` : e.k === 'seq' ? e.items.map(x => tree(d, x)).join(' · ') : `(${e.terms.map(x => tree(d, x)).join(' + ')})`);
@@ -157,4 +157,24 @@ test('random networks: every one is a valid state that the four parts can answer
         assert.ok(d.chain.length >= 3 && d.grad.lines.length >= 1);
         assert.deepEqual(d.grad.shape, d.by[s.target].shape);
     }
+});
+
+test('regression (FFN 6, linear + MSE): ŷ = Z, the chain starts 2(ŷ − y)/n, and the code uses nn.MSELoss', async () => {
+    const m = await model();
+    const s = m.normalizeState({ ...m.STATE_DEFAULTS, ...m.presetKnobs('regress'), part: 'd' });
+    const d = m.derive(s);
+    assert.equal(m.symsText(d.nodes.find(n => n.id === 'yhat').eq), 'ŷ = Z₃');
+    assert.equal(m.symsText(d.nodes.find(n => n.id === 'L').eq), 'L = MSE(ŷ, y)');
+    assert.ok(m.symsText(d.grad.inOrder).startsWith('2(ŷ − y)/n'));
+    assert.ok(d.code.some(l => l.t.includes('nn.MSELoss()')));
+    assert.ok(!d.canNumber);
+});
+
+test('four hidden layers: five weights, and the chain to W1 runs through every layer', async () => {
+    const m = await model();
+    const s = m.normalizeState({ ...m.STATE_DEFAULTS, preset: 'custom', layers: 4, target: 'W1' });
+    const d = m.derive(s);
+    assert.ok(d.by.W5 && !d.by.W6);
+    assert.equal(d.chain.at(-1).den.t ?? m.symText(d.chain.at(-1).den), 'Ω₁');
+    assert.deepEqual(d.grad.shape, d.by.W1.shape);
 });

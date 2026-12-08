@@ -24,17 +24,19 @@
  */
 
 export const PRESETS = {
-    final: { arch: 'ffn', label: 'FFN 1', n0: 784, widths: [100, 64, 32], classes: 10, batch: 'n', layers: 1, acts: 'rrr', head: 'ce', target: 'b1',
+    final: { arch: 'ffn', label: 'FFN 1', n0: 784, widths: [100, 64, 32, 16], classes: 10, batch: 'n', layers: 1, acts: 'rrrr', head: 'ce', target: 'b1',
         src: 'Backprop exercise (old final exam question)' },
-    lecture: { arch: 'ffn', label: 'FFN 2', n0: 2, widths: [32, 16, 8], classes: 2, batch: 'n', layers: 2, acts: 'rrr', head: 'bce', target: 'W2',
+    lecture: { arch: 'ffn', label: 'FFN 2', n0: 2, widths: [32, 16, 8, 4], classes: 2, batch: 'n', layers: 2, acts: 'rrrr', head: 'bce', target: 'W2',
         src: 'Backprop lecture exercise' },
-    pp03: { arch: 'ffn', label: 'FFN 3', n0: 784, widths: [256, 64, 32], classes: 10, batch: 'n', layers: 2, acts: 'sss', head: 'ce', target: 'b1',
+    pp03: { arch: 'ffn', label: 'FFN 3', n0: 784, widths: [256, 64, 32, 16], classes: 10, batch: 'n', layers: 2, acts: 'ssss', head: 'ce', target: 'b1',
         src: 'Practice Packet 03, Q2' },
-    exam3: { arch: 'ffn', label: 'FFN 4', n0: 784, widths: [64, 32, 16], classes: 10, batch: 'n', layers: 1, acts: 'sss', head: 'ce', target: 'b1',
+    exam3: { arch: 'ffn', label: 'FFN 4', n0: 784, widths: [64, 32, 16, 8], classes: 10, batch: 'n', layers: 1, acts: 'ssss', head: 'ce', target: 'b1',
         src: 'Exam 03 (Fall 2024), Q6' },
-    football: { arch: 'ffn', label: 'FFN 5', n0: 2, widths: [2, 2, 2], classes: 2, batch: 141, layers: 1, acts: 'rrr', head: 'bce', target: 'W1', numbers: true,
+    football: { arch: 'ffn', label: 'FFN 5', n0: 2, widths: [2, 2, 2, 2], classes: 2, batch: 141, layers: 1, acts: 'rrrr', head: 'bce', target: 'W1', numbers: true,
         src: 'The Backprop chapter’s worked example (Clemson, 2015)' },
-    custom: { arch: 'ffn', label: 'FFN: your own', n0: 784, widths: [100, 64, 32], classes: 10, batch: 'n', layers: 2, acts: 'rrr', head: 'ce', target: 'W1',
+    regress: { arch: 'ffn', label: 'FFN 6 (regression)', n0: 13, widths: [32, 16, 8, 4], classes: 1, batch: 'n', layers: 2, acts: 'rrrr', head: 'mse', target: 'W2',
+        src: 'Regression: a linear output and MSE (say, a game’s rushing yards from 13 stats)' },
+    custom: { arch: 'ffn', label: 'FFN: your own', n0: 784, widths: [100, 64, 32, 16], classes: 10, batch: 'n', layers: 2, acts: 'rrrr', head: 'ce', target: 'W1',
         src: 'Sizes from the settings, or drawn at random' },
     rnn: { arch: 'rnn', label: 'RNN: “Good Luck”', d: 8, h: 16, V: 22, layers: 1, acts: 'rrr', head: 'ce', target: 'Wx',
         src: 'BPTT lecture (old exam question): two tokens, output at the last' },
@@ -43,20 +45,21 @@ export const PRESETS = {
     transformer: { arch: 'tf', label: 'Transformer: one block', T: 8, d: 768, dff: 3072, V: 50257, layers: 1, acts: 'rrr', head: 'ce', target: 'WV',
         src: 'The Transformer chapter’s pre-norm block, one head' },
 };
-export const PRESET_ORDER = ['final', 'lecture', 'pp03', 'exam3', 'football', 'custom', 'rnn', 'cnn', 'transformer'];
+export const PRESET_ORDER = ['final', 'lecture', 'pp03', 'exam3', 'football', 'regress', 'custom', 'rnn', 'cnn', 'transformer'];
 
 // your own feed-forward net: each layer's width one of these (the sizes exam questions use); at least 2 classes
-export const SIZES = [1, 2, 3, 4, 8, 10, 16, 32, 64, 100, 128, 256, 512, 784];
-const SIZE_KEYS = ['n0', 'h1', 'h2', 'h3', 'nOut'];
+export const SIZES = [1, 2, 3, 4, 8, 10, 13, 16, 32, 64, 100, 128, 256, 512, 784];
+const SIZE_KEYS = ['n0', 'h1', 'h2', 'h3', 'h4', 'nOut'];
+export const MAX_HIDDEN = 4;
 
 /** A feed-forward net drawn at random: its depth, widths, activations, output and the parameter asked about. */
 export function randomNet(rand = Math.random) {
     const pick = a => a[Math.floor(rand() * a.length)];
-    const layers = pick([1, 2, 2, 3]), head = pick(['ce', 'ce', 'bce']);
-    const hidden = [0, 1, 2].map(() => pick([2, 4, 8, 16, 32, 64, 100, 128, 256])).sort((a, b) => b - a);   // narrowing, as nets usually do
+    const layers = pick([2, 3, 4]), head = pick(['ce', 'bce', 'mse']);   // regression as often as either classifier
+    const hidden = [0, 1, 2, 3].map(() => pick([2, 4, 8, 16, 32, 64, 100, 128, 256])).sort((a, b) => b - a);   // narrowing, as nets usually do
     const k = 1 + Math.floor(rand() * (layers + 1));
-    return { preset: 'custom', layers, head, acts: [0, 1, 2].map(() => pick('rrs')).join(''), n0: pick([2, 4, 8, 16, 64, 100, 256, 784]),
-             h1: hidden[0], h2: hidden[1], h3: hidden[2], nOut: pick([2, 3, 4, 10]), target: `${pick('Wb')}${k}`, numbers: false };
+    return { preset: 'custom', layers, head, acts: [0, 1, 2, 3].map(() => pick('rrs')).join(''), n0: pick([2, 4, 8, 13, 16, 64, 100, 256, 784]),
+             h1: hidden[0], h2: hidden[1], h3: hidden[2], h4: hidden[3], nOut: head === 'mse' ? pick([1, 1, 2, 3]) : pick([2, 3, 4, 10]), target: `${pick('Wb')}${k}`, numbers: false };
 }
 export const PARTS = ['a', 'b', 'c', 'd'];
 
@@ -73,7 +76,7 @@ export const symText = x => x.t + (x.s ? `_${x.s}` : '') + (x.a || '');
 export const symsText = xs => xs.map(symText).join('');
 
 const ACT = { relu: 'relu', sigmoid: 'σ', tanh: 'tanh' };
-const HEAD = { bce: { f: 'σ', loss: 'BCE' }, ce: { f: 'softmax', loss: 'CE' } };
+const HEAD = { bce: { f: 'σ', loss: 'BCE' }, ce: { f: 'softmax', loss: 'CE' }, mse: { f: '', loss: 'MSE' } };   // regression: no activation, ŷ = Z
 const shp = (...a) => a;
 const st = a => `<${a.join(', ')}>`;
 
@@ -152,12 +155,12 @@ const rules = {
 /** σ + BCE or softmax + CE on Z: ŷ in row `row`, then L (and y beside it). */
 function headOn(g, Z, head, row) {
     const yh = sy('ŷ', 'gold', 'yhat');
-    g.op('yhat', sy('ŷ', 'gold'), [`${HEAD[head].f}(`, R(Z.id), ')'], Z.shape, row, 0, {
-        [Z.id]: { form: head === 'bce' ? [yh, T('(1 − '), yh, T(')')] : [T('the softmax Jacobian')] },
+    g.op('yhat', sy('ŷ', 'gold'), head === 'mse' ? [R(Z.id)] : [`${HEAD[head].f}(`, R(Z.id), ')'], Z.shape, row, 0, {
+        [Z.id]: { form: head === 'bce' ? [yh, T('(1 − '), yh, T(')')] : head === 'mse' ? [T('1')] : [T('the softmax Jacobian')] },
     });
     g.leaf('y', sy('y', 'green'), Z.shape, row + 1, 1);
     g.op('L', sy('L'), [`${HEAD[head].loss}(`, R('yhat'), ', ', R('y'), ')'], [1], row + 1, 0, {
-        yhat: { form: head === 'bce' ? [T('−(y/ŷ − (1 − y)/(1 − ŷ))')] : [T('−y / ŷ')] },
+        yhat: { form: head === 'bce' ? [T('−(y/ŷ − (1 − y)/(1 − ŷ))')] : head === 'mse' ? [T('2(ŷ − y)/n')] : [T('−y / ŷ')] },
     });
 }
 
@@ -301,8 +304,9 @@ const BUILD = { ffn, rnn, cnn, tf };
 export function specOf(s) {
     const P = PRESETS[s.preset];
     if (P.arch !== 'ffn') return { P, arch: P.arch, layers: P.arch === 'cnn' ? s.layers : 1, head: 'ce', batch: P.arch === 'cnn' ? 'n' : 1 };
-    const own = s.preset === 'custom' ? { n0: s.n0, widths: [s.h1, s.h2, s.h3], classes: s.nOut } : {};
-    const H = s.layers, out = s.head === 'bce' ? 1 : own.classes || P.classes;
+    const own = s.preset === 'custom' ? { n0: s.n0, widths: [s.h1, s.h2, s.h3, s.h4], classes: s.nOut } : {};
+    const k = own.classes || P.classes, H = s.layers;
+    const out = s.head === 'bce' ? 1 : s.head === 'ce' ? Math.max(2, k) : s.preset === 'custom' || P.head === 'mse' ? k : 1;   // a classifier turned regression: one output
     const n = [own.n0 || P.n0, ...(own.widths || P.widths).slice(0, H), out];
     const acts = s.acts.slice(0, H).split('').map(c => (c === 's' ? 'sigmoid' : 'relu'));
     return { P, arch: 'ffn', K: H + 1, H, n, acts, head: s.head, batch: s.numbers ? 1 : P.batch };
@@ -389,12 +393,12 @@ export function chainOf(g, target) {
  */
 export function gradientOf(g, target, chain) {
     const on = new Set(chain.factors.flatMap(f => [f.from, f.to])), expr = {}, lines = [];
-    const yy = E.s(T('('), sy('ŷ', 'gold', 'yhat'), T(' − '), sy('y', 'green', 'y'), T(')'));
-    const bce = g.by.L.eq[2].t.startsWith('BCE');
+    const loss = g.by.L.eq[2].t.slice(0, 3), mse = loss === 'MSE';   // L = BCE(, CE(… or MSE(
+    const yy = E.s(T(mse ? '2(' : '('), sy('ŷ', 'gold', 'yhat'), T(' − '), sy('y', 'green', 'y'), T(mse ? ')/n' : ')'));
     for (const v of g.nodes.filter(n => on.has(n.id) && n.id !== 'L' && n.id !== 'yhat').reverse()) {
         const users = chain.factors.filter(f => f.from === v.id), head = users.some(f => f.to === 'yhat');
         expr[v.id] = head ? yy : E.add(users.map(f => f.rule.go(E.d(f.to))));
-        const note = head ? `the first two factors: ${bce ? 'BCE after σ' : 'CE after softmax'}`
+        const note = head ? `the first two factors: ${{ BCE: 'BCE after σ', 'CE(': 'CE after softmax', MSE: 'MSE, and ŷ = Z (no activation)' }[loss]}`
             : users.length > 1 ? `used ${users.length === 2 ? 'twice' : `${users.length} times`}: the paths add` : users[0].rule.note;
         lines.push({ n: v.id, sym: v.sym, shape: v.shape, note, syms: draw(expr[v.id], n => ({ syms: [T('∂L/∂'), g.by[n].sym], p: 4, k: 'name' })).syms });
     }
@@ -412,7 +416,7 @@ export function gradientOf(g, target, chain) {
         return [{ syms: [T('(')] }, ...e.terms.flatMap((t, i) => [...(i ? [{ syms: [T(' + ')] }] : []), ...ord(t)]), { syms: [T(')')] }];
     };
     const pieces = ord(chain.tree);
-    return { lines, matrix: symsText(whole).length <= 150 ? whole : null, inOrder: pieces.flatMap(x => x.syms), pieces, shape: g.by[target].shape };
+    return { lines, matrix: symsText(whole).length <= 150 ? whole : null, inOrder: pieces.flatMap(x => x.syms), pieces, head: mse ? yy.syms : yy.syms.slice(1, -1), shape: g.by[target].shape };
 }
 
 // ---- numbers: the football net on one game ----
@@ -476,9 +480,10 @@ export function codeOf(sp) {
         line(''); line('    def forward(self, x):', 'X');
         for (let k = 1; k < K; k++) line(`        x = ${acts[k - 1] === 'relu' ? 'F.relu' : 'torch.sigmoid'}(self.fc${k}(x))`, `A${k}`);
         if (head === 'bce') line(`        x = torch.sigmoid(self.fc${K}(x))`, 'yhat');
+        else if (head === 'mse') line(`        x = self.fc${K}(x)`, 'yhat', 'regression: no activation');
         else line(`        x = self.fc${K}(x)`, `Z${K}`, 'softmax: in the loss');
         line('        return x'); end('Net');
-        line(`criterion = ${head === 'bce' ? 'nn.BCELoss()' : 'nn.CrossEntropyLoss()'}`, 'L');
+        line(`criterion = ${{ bce: 'nn.BCELoss()', ce: 'nn.CrossEntropyLoss()', mse: 'nn.MSELoss()' }[head]}`, 'L');
         return L;
     }
     if (sp.arch === 'rnn') {
@@ -525,24 +530,28 @@ export function codeOf(sp) {
 // ---- state ----
 
 export const STATE_VERSION = 1;
-export const STATE_DEFAULTS = { preset: 'final', layers: 1, acts: 'rrr', head: 'ce', part: 'a', target: 'b1', numbers: false, n0: 784, h1: 100, h2: 64, h3: 32, nOut: 10 };
+export const STATE_DEFAULTS = { preset: 'final', layers: 1, acts: 'rrrr', head: 'ce', part: 'a', target: 'b1', numbers: false, n0: 784, h1: 100, h2: 64, h3: 32, h4: 16, nOut: 10 };
 export const LEGACY_PARAMS = {};
 export function migrateState(s) { return s; }
 
 /** A preset's knobs, to set when it is picked. */
 export const presetKnobs = name => { const P = PRESETS[name]; return { preset: name, layers: P.layers, acts: P.acts, head: P.head, target: P.target, numbers: false }; };
 
+/** The football net's numbers: its weights cover three hidden layers, and a classifier's output. */
+const numberable = s => !!PRESETS[s.preset].numbers && s.head !== 'mse' && s.layers <= MORE.length + 1;
+
 export function normalizeState(s) {
     const out = { ...s }, D = STATE_DEFAULTS;
     if (!PRESETS[out.preset]) out.preset = D.preset;
     const P = PRESETS[out.preset];
-    out.layers = [1, 2, 3].includes(+out.layers) ? Math.min(+out.layers, P.arch === 'cnn' ? 2 : 3) : D.layers;
-    out.acts = typeof out.acts === 'string' && /^[rs]{3}$/.test(out.acts) ? out.acts : D.acts;
-    if (!['bce', 'ce'].includes(out.head)) out.head = D.head;
+    out.layers = [1, 2, 3, 4].includes(+out.layers) ? Math.min(+out.layers, P.arch === 'cnn' ? 2 : MAX_HIDDEN) : D.layers;
+    if (typeof out.acts === 'string' && /^[rs]{3}$/.test(out.acts)) out.acts += out.acts[2];   // from before the 4th layer
+    out.acts = typeof out.acts === 'string' && /^[rs]{4}$/.test(out.acts) ? out.acts : D.acts;
+    if (!['bce', 'ce', 'mse'].includes(out.head)) out.head = D.head;
     if (!PARTS.includes(out.part)) out.part = D.part;
-    out.numbers = out.numbers === true && !!P.numbers;
+    out.numbers = out.numbers === true && numberable(out);
     for (const k of SIZE_KEYS) out[k] = SIZES.includes(+out[k]) ? +out[k] : D[k];
-    if (out.nOut < 2) out.nOut = 2;
+    if (out.head === 'ce' && out.nOut < 2) out.nOut = 2;   // a classifier has at least two classes
     const params = paramsOf(graphOf(specOf(out)).g);
     if (!params.includes(out.target)) {
         const m = P.arch === 'ffn' && /^([Wb])\d$/.exec(out.target || '');   // a feed-forward layer past the last: the last
@@ -556,6 +565,6 @@ export function derive(s) {
     return {
         spec: sp, arch: sp.arch, nodes, edges, nested, where, params: paramsOf(g),
         chain: chain.factors, tree: chain.tree, grad: gradientOf(g, s.target, chain),
-        num: s.numbers ? numbersOf(sp) : null, canNumber: !!sp.P.numbers, code: codeOf(sp), by: g.by,
+        num: s.numbers ? numbersOf(sp) : null, canNumber: numberable(s), code: codeOf(sp), by: g.by,
     };
 }

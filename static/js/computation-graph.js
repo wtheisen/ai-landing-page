@@ -12,7 +12,7 @@ import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
 import { esc, highlight, fitCode } from './lib/code-view.js';
 import { PRESETS, PRESET_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
-         presetKnobs, SIZES, randomNet } from './computation-graph-model.js?v=runtime-18';
+         presetKnobs, SIZES, randomNet } from './computation-graph-model.js?v=runtime-19';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const embedded = () => document.documentElement.hasAttribute('data-embed');
@@ -56,7 +56,7 @@ function tagOf(d, s, i) {
     const f = d.chain[i];
     if (s.part === 'c') return { pre: [T(`${CIRC[i]} `)], num: [T('∂'), f.num], den: [T('∂'), f.den] };
     if (f.to === 'L') return [T(CIRC[i])];
-    if (f.to === 'yhat') return [T(`${CIRC[i - 1]}·${CIRC[i]} = `), { t: 'ŷ', c: 'gold' }, T(' − '), { t: 'y', c: 'green' }];
+    if (f.to === 'yhat') return [T(`${CIRC[i - 1]}·${CIRC[i]} = `), ...d.grad.head];   // ŷ − y, or MSE's 2(ŷ − y)/n
     return [T(`${CIRC[i]} `), ...f.rule.tag];   // the factor's number (red), then what it does
 }
 
@@ -519,12 +519,12 @@ defineViz({
             controls: [
                 { part: 'network', controls: [
                     { type: 'select', key: 'preset', label: 'Network', options: PRESET_ORDER.map(k => ({ value: k, label: PRESETS[k].label })), patch: v => presetKnobs(v) },
-                    { type: 'segmented', key: 'layers', label: 'Hidden layers', options: [1, 2, 3].map(v => ({ value: v, label: String(v) })), patch: v => ({ layers: +v }), hidden: s => arch(s) !== 'ffn' },
+                    { type: 'segmented', key: 'layers', label: 'Hidden layers', options: [1, 2, 3, 4].map(v => ({ value: v, label: String(v) })), patch: v => ({ layers: +v }), hidden: s => arch(s) !== 'ffn' },
                     // a stepper whose max is a function: the runtime's clamp leaves it to normalize (a segmented 1|2 would clamp an FFN's 3 layers to 1)
                     { type: 'stepper', key: 'layers', label: 'Conv blocks', min: 1, max: () => 2, hidden: s => arch(s) !== 'cnn' },
-                    { type: 'segmented', key: 'head', label: 'Output', options: [{ value: 'bce', label: 'σ + BCE' }, { value: 'ce', label: 'softmax + CE' }], hidden: s => arch(s) !== 'ffn' },
-                    ...[['n0', 'Input', 0], ['h1', 'Hidden 1', 1], ['h2', 'Hidden 2', 2], ['h3', 'Hidden 3', 3], ['nOut', 'Classes', 0]].map(([key, label, k]) => ({
-                        type: 'select', key, label, options: SIZES.filter(n => key !== 'nOut' || n > 1).map(n => ({ value: n, label: String(n) })), patch: v => ({ [key]: +v }),
+                    { type: 'segmented', key: 'head', label: 'Output', options: [{ value: 'bce', label: 'σ + BCE' }, { value: 'ce', label: 'softmax + CE' }, { value: 'mse', label: 'linear + MSE', title: 'Regression: no activation on the output, mean squared error' }], hidden: s => arch(s) !== 'ffn' },
+                    ...[['n0', 'Input', 0], ['h1', 'Hidden 1', 1], ['h2', 'Hidden 2', 2], ['h3', 'Hidden 3', 3], ['h4', 'Hidden 4', 4], ['nOut', 'Outputs', 0]].map(([key, label, k]) => ({
+                        type: 'select', key, label, options: SIZES.map(n => ({ value: n, label: String(n) })), patch: v => ({ [key]: +v }),
                         hidden: s => s.preset !== 'custom' || k > s.layers || (key === 'nOut' && s.head === 'bce') })),
                     { type: 'button', key: 'random', label: 'Random network', icon: 'fa-dice', title: 'Draw a feed-forward network at random', onClick: viz => viz.set(randomNet()) },
                     { type: 'toggle', key: 'numbers', label: 'Numbers (one game)', hidden: (s, u, d) => !d || !d.canNumber },
