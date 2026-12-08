@@ -12,7 +12,7 @@ import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
 import { esc, highlight, fitCode } from './lib/code-view.js';
 import { PRESETS, PRESET_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
-         presetKnobs } from './computation-graph-model.js?v=runtime-9';
+         presetKnobs } from './computation-graph-model.js?v=runtime-11';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const embedded = () => document.documentElement.hasAttribute('data-embed');
@@ -340,6 +340,8 @@ const C = { red: 'cg-red', blue: 'cg-blue', purple: 'cg-purple', gold: 'cg-gold'
 const symBody = x => esc(x.t) + (x.s ? `<sub>${esc(x.s)}</sub>` : '') + (x.a ? esc(x.a) : '');
 const symHTML = x => (x.c ? `<span class="${C[x.c]}"${x.n ? ` data-n="${x.n}"` : ''}>${symBody(x)}</span>` : symBody(x));
 const symsHTML = syms => syms.map(symHTML).join('');
+/** symsHTML, with each named gradient (∂L/∂ then its block) stacked. */
+const symsFracHTML = syms => syms.map((x, j) => (x.t === '∂L/∂' && syms[j + 1] ? null : j > 0 && syms[j - 1].t === '∂L/∂' ? frac('L', symHTML(x)) : symHTML(x))).filter(h => h !== null).join('');
 const groupHTML = g => (g.parts ? `<span class="cg-g" data-n="${g.n}">${g.parts.map(groupHTML).join('')}</span>` : symHTML(g));
 const fmla = (html, cls = '') => `<div class="math-formula-display cg-fmla ${cls}"><code>${html}</code></div>`;
 /** A partial derivative as a stacked fraction: ∂num over ∂den. */
@@ -360,8 +362,8 @@ function chips(s, d) {
 
 /** c.)'s chain: each factor numbered, the paths that split and meet again in brackets, added. */
 function treeHTML(d, e) {
-    if (e.k === 'f') { const f = d.chain[e.i]; return `<span class="cg-f" data-f="f${e.i}"><span class="cg-fi">${CIRC[e.i]}</span>${frac(symHTML(f.num), symHTML(f.den))}</span>`; }
-    if (e.k === 'seq') return e.items.map(x => treeHTML(d, x)).join(' · ');
+    if (e.k === 'f') { const f = d.chain[e.i]; return `<span class="cg-f" data-f="f${e.i}">${frac(symHTML(f.num), symHTML(f.den))}<span class="cg-fi">${CIRC[e.i]}</span></span>`; }
+    if (e.k === 'seq') return e.items.map(x => treeHTML(d, x)).join('<span class="cg-dot">·</span>');
     return `(${e.terms.map(x => treeHTML(d, x)).join(' + ')})`;
 }
 
@@ -381,13 +383,13 @@ function answerHTML(s, d) {
     const pick = chips(s, d), splits = JSON.stringify(d.tree).includes('"sum"');
     if (s.part === 'c') {
         return q('c', `Give the derivative chain for calculating the gradient of ${T}.`) + pick
-            + fmla(`${frac('L', T)} = ${treeHTML(d, d.tree)}`, 'cg-chain')
+            + fmla(`${frac('L', T)} = ${treeHTML(d, d.tree)}`, d.chain.length > 6 ? 'cg-chain cg-long' : 'cg-chain')
             + `<p class="formula-desc">One factor per red arrow, from L back to ${T}: ${d.chain.length} of them.`
             + (splits ? ' Where the paths split and meet again, they add: a weight used twice, or the residual stream around a layer.' : '')
             + ' Pick another weight or bias here or in the graph.</p>';
     }
     const G = d.grad, ok = `<span class="cg-ok">✓ the shape of ${T}</span>`;
-    const lines = G.lines.map(l => `<tr data-n="${l.n}"><td><code>∂L/∂${symHTML(l.sym)} = ${symsHTML(l.syms)}</code></td><td class="cg-shape">${shapeHTML(l.shape)}</td><td>${esc(l.note)}</td></tr>`).join('');
+    const lines = G.lines.map(l => `<tr data-n="${l.n}"><td><code>${frac('L', symHTML(l.sym))} = ${symsFracHTML(l.syms)}</code></td><td class="cg-shape">${shapeHTML(l.shape)}</td><td>${esc(l.note)}</td></tr>`).join('');
     let numbers = '';
     if (d.num) {
         const M = d.num.grad[s.target];
