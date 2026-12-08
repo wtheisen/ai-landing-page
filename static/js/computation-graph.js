@@ -5,14 +5,14 @@
  * Parts: graph (figure: the network as Eric draws it, each block its equation and shape, on a grid of rows and
  * columns; in c.) and d.) beside a backward copy, ∂L/∂ each block, where every path from L back to the picked
  * parameter runs red, each arrow a factor), answer (the current part answered, as the key would), code (the network
- * in PyTorch); question (a.–d., atop the answer); network (the settings bar: preset, and the knobs that preset has).
+ * in PyTorch); question (a.–d., atop the answer, in the Answer tab); network (the settings bar: preset, and the knobs that preset has).
  * The part and the picked parameter travel in the state.
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
 import { esc, highlight, fitCode } from './lib/code-view.js';
 import { PRESETS, PRESET_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
-         presetKnobs } from './computation-graph-model.js?v=runtime-13';
+         presetKnobs } from './computation-graph-model.js?v=runtime-14';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const embedded = () => document.documentElement.hasAttribute('data-embed');
@@ -175,7 +175,7 @@ function plan(s, d, width, maxH) {
         });
         const total = placed.reduce((t, G) => t + G.hi - G.lo, 0) + sep * (placed.length - 1);
         if ((total <= width - 8 && H <= maxH) || F === 11) {
-            const k = Math.min(1, (width - 8) / total);   // past the smallest type: shrink the whole drawing to fit across
+            const k = Math.min(1, (width - 8) / total, maxH / H);   // past the smallest type: shrink the whole drawing to fit the screen
             let x0 = Math.max(4, (width / k - total) / 2);
             for (const G of placed) {
                 const dx = x0 - G.lo;
