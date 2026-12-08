@@ -177,9 +177,13 @@ function renderPipe(el, s, d, viz) {
 
     // shared colour scale for the feature map, ReLU and pool, so they compare
     const big = Math.max(1e-9, ...d.feat.flat().map(Math.abs));
-    const div = v => (v < 0 ? col('blue', 0.1 + 0.75 * Math.min(1, -v / big)) : col('red', 0.1 + 0.75 * Math.min(1, v / big)));
-    const gray = v => col('ink', 0.06 + 0.8 * clamp(v, 0, 1));
-    const inkOn = v => (v > 0.55 ? col('surface') : col('ink'));
+    // soft tints: zero is no colour; red for positive, blue for negative, up to a light-to-mid strength, so the
+    // numbers stay dark and readable on every cell. The input is a grey ramp (its pixels run 0 to 1), so blue keeps meaning negative.
+    const strong = (document.documentElement.getAttribute('data-theme') || '').includes('dark') ? 0.75 : 0.5;   // a dark surface needs more to show the hue
+    const signed = top => v => { const t = Math.min(1, Math.abs(v) / top); return t < 1e-6 ? col('surface') : col(v < 0 ? 'blue' : 'red', strong * Math.pow(t, 0.8)); };
+    const div = signed(big);
+    const gray = v => col('ink', 0.32 * clamp(v, 0, 1));
+    const inkOn = () => col('ink');
     const wBig = Math.max(1e-9, ...d.K.flat().map(Math.abs));
 
     // the slide: positions after the current one are not computed yet
@@ -189,7 +193,7 @@ function renderPipe(el, s, d, viz) {
 
     const isPad = (r, c) => r < p || c < p || r >= p + N || c >= p + N;
     drawGrid(ctx, g.in, (r, c) => d.padded[r][c], gray, { pad: isPad, ink: inkOn });
-    drawGrid(ctx, g.k, (r, c) => d.K[r][c], v => (v < 0 ? col('blue', 0.12 + 0.6 * -v / wBig) : col('red', 0.12 + 0.6 * v / wBig)));
+    drawGrid(ctx, g.k, (r, c) => d.K[r][c], signed(wBig));
     // the products: the focused window's values times the kernel's weights, which sum to the feature-map cell
     const at = asAt(viz.ui.hover) || s.at;
     const conv = at && at[0] === 'conv' && at[1] < d.conv && at[2] < d.conv ? at : null;
@@ -197,7 +201,7 @@ function renderPipe(el, s, d, viz) {
     const pBig = prod ? Math.max(1e-9, ...prod.flat().map(Math.abs)) : 1;
     const winAt = (m, n) => (conv ? d.padded[conv[1] * s.stride + m][conv[2] * s.stride + n] : 0);
     drawGrid(ctx, g.win, winAt, gray, { ink: inkOn, dim: () => !conv });
-    drawGrid(ctx, g.prod, (r, c) => (prod ? prod[r][c] : 0), v => (v < 0 ? col('blue', 0.12 + 0.6 * -v / pBig) : col('red', 0.12 + 0.6 * v / pBig)), { dim: () => !prod });
+    drawGrid(ctx, g.prod, (r, c) => (prod ? prod[r][c] : 0), signed(pBig), { dim: () => !prod });
     drawGrid(ctx, g.conv, (r, c) => d.feat[r][c], div, { dim: notYet });
     if (g.relu) drawGrid(ctx, g.relu, (r, c) => d.act[r][c], div, { dim: notYet });
     if (g.pool) drawGrid(ctx, g.pool, (r, c) => d.pooled[r][c], div, { dim: poolNotYet });
@@ -205,7 +209,7 @@ function renderPipe(el, s, d, viz) {
     const pooledFrom = g.pool && (g.relu || g.conv);
     if (pooledFrom) {
         const n = 2 * g.pool.n, x0 = pooledFrom.x, y0 = pooledFrom.y;
-        ctx.strokeStyle = col('ink-soft'); ctx.lineWidth = 2; ctx.beginPath();
+        ctx.strokeStyle = col('muted'); ctx.lineWidth = 2; ctx.beginPath();
         for (let i = 0; i <= n; i += 2) { ctx.moveTo(x0 + i * cs, y0); ctx.lineTo(x0 + i * cs, y0 + n * cs); ctx.moveTo(x0, y0 + i * cs); ctx.lineTo(x0 + n * cs, y0 + i * cs); }
         ctx.stroke();
     }
