@@ -12,7 +12,7 @@ import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
 import { esc, highlight, fitCode } from './lib/code-view.js';
 import { PRESETS, PRESET_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
-         presetKnobs } from './computation-graph-model.js?v=runtime-6';
+         presetKnobs } from './computation-graph-model.js?v=runtime-7';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const embedded = () => document.documentElement.hasAttribute('data-embed');
@@ -216,7 +216,18 @@ function hit(canvas, e) {
 }
 const clickable = (d, id) => !!id && (d.params.includes(id) || !!(d.by[id] && d.by[id].act));
 
+// a.) gives the code and asks for the drawing: the code takes the graph's place on the left, the graph moves to the answer
+function placeGraph(el, s) {
+    if (embedded()) return;
+    const home = document.getElementById(s.part === 'a' ? 'cg-drawn' : 'cg-left');
+    if (home && el.parentNode !== home) home.appendChild(el);
+    document.getElementById('cg-given').hidden = s.part !== 'a';
+    const title = document.getElementById('cg-left-title');
+    if (title) title.textContent = s.part === 'a' ? 'The network’s code' : 'Computation graph';
+}
+
 function renderGraph(el, s, d, viz) {
+    placeGraph(el, s);
     const canvas = el.querySelector('canvas');
     if (!canvas.dataset.bound) {
         canvas.dataset.bound = '1';
@@ -243,7 +254,7 @@ function renderGraph(el, s, d, viz) {
         geo = plan(s, d, W, H);
     } else {
         const box0 = canvas.getBoundingClientRect(), width = box0.width || 600;
-        const below = document.getElementById('cg-settings'), under = below && below.offsetParent ? below.getBoundingClientRect().bottom - box0.bottom : 0;
+        const below = document.getElementById('cg-settings'), under = below && below.offsetParent && s.part !== 'a' ? below.getBoundingClientRect().bottom - box0.bottom : 0;
         const maxH = embedded() ? 560 : Math.max(320, window.innerHeight - (box0.top + window.scrollY) - under - 24);
         geo = plan(s, d, width, maxH);
         canvas.style.aspectRatio = (width / Math.max(geo.height, 200)).toFixed(4);
@@ -337,10 +348,8 @@ function answerHTML(s, d) {
     const tn = d.by[s.target], T = symHTML({ ...tn.sym, n: undefined });
     const q = (letter, text) => `<p class="cg-q"><strong>${letter}.)</strong> ${text}</p>`;
     if (s.part === 'a') {
-        const ops = d.nodes.filter(n => n.kind === 'op').sort((a, b) => a.row - b.row || a.col - b.col);
-        return q('a', 'Draw the computation graph for the network.')
-            + '<ol class="cg-eqs">' + ops.map(n => `<li data-n="${n.id}"><code>${symsHTML(n.eq)}</code> <span class="cg-shape">${shapeHTML(n.shape)}</span></li>`).join('') + '</ol>'
-            + `<p class="formula-desc">${DRAWN[d.arch]}</p>`;
+        return q('a', 'Draw the computation graph for the network in the code.')
+            + `<p class="formula-desc">${DRAWN[d.arch]} Point at a line of the code to find its block.</p>`;
     }
     if (s.part === 'b') {
         const where = d.where.map(w => `<br>where ${symHTML(w.sym)} = ${groupHTML(w.group)}`).join('');
@@ -386,7 +395,7 @@ function renderAnswer(el, s, d, viz) {
         el.addEventListener('mouseleave', () => viz.setUI({ hover: null }));
     }
     const h = viz.ui.hover;
-    el.querySelectorAll('.cg-g, li[data-n], tr[data-n], .cg-f').forEach(x => x.classList.toggle('cg-hot', !!h && (x.dataset.n === h || x.dataset.f === h)));
+    el.querySelectorAll('.cg-g, tr[data-n], .cg-f').forEach(x => x.classList.toggle('cg-hot', !!h && (x.dataset.n === h || x.dataset.f === h)));
 }
 
 // ---- the code: the network in PyTorch, as the questions write it ----
@@ -428,6 +437,7 @@ defineViz({
         graph: { el: '#cg-graph', figure: true, render: renderGraph },
         answer: { el: '#cg-answer', render: renderAnswer },
         code: { el: '#cg-code', render: renderCode },
+        given: { el: '#cg-given', render: renderCode },   // a.)'s question: shown by placeGraph
         head: {
             el: '#cg-head',
             controls: [

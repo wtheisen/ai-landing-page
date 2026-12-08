@@ -7,7 +7,7 @@ navigation:
     link: "index.html"
     icon: "fa-home"
 permalink: "computation-graph.html"
-extraModule: "static/js/computation-graph.js?v=runtime-6"
+extraModule: "static/js/computation-graph.js?v=runtime-7"
 tags: visualization
 cardTitle: "Computation Graph"
 cardIcon: fa-project-diagram
@@ -22,7 +22,7 @@ cardImage: static/img/vis_cards/computation-graph.png
 
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/computation-graph.css?v=runtime-4">
+<link rel="stylesheet" href="static/css/computation-graph.css?v=runtime-5">
 
 {# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): graph (the figure), answer (the current
    part answered), code; question (a. b. c. d., in the heading), network (the settings bar, numbers
@@ -33,10 +33,11 @@ cardImage: static/img/vis_cards/computation-graph.png
         <div class="panel panel-default">
             <div class="panel-heading">
                 <div class="panel-heading-content cg-heading">
-                    <span class="panel-title-text"><i class="fa fa-project-diagram"></i> Computation graph</span>
+                    <span class="panel-title-text"><i class="fa fa-project-diagram"></i> <span id="cg-left-title">Computation graph</span></span>
                 </div>
             </div>
-            <div class="panel-body canvas-panel-body">
+            <div class="panel-body canvas-panel-body" id="cg-left">
+                <div id="cg-given" class="cg-given" hidden></div>
                 <figure id="cg-graph" class="cg-graph">
                     <canvas data-fig-canvas tabindex="0" aria-label="The network as a computation graph: X at the top, then each layer's Z and A, then y-hat and the loss L at the bottom; each weight fed in from the left, each bias and y from the right. In parts c and d a backward copy sits beside it, a loss derivative for each block, with the path from L back to the picked weight or bias in red, one factor per arrow. Click a weight or bias to pick it, or an activation to swap ReLU and sigmoid."></canvas>
                 </figure>
@@ -50,7 +51,7 @@ cardImage: static/img/vis_cards/computation-graph.png
             <div class="panel-heading">
                 <h3 class="panel-title"><i class="fa fa-pencil-alt"></i> The answer</h3>
             </div>
-            <div class="panel-body compact-panel"><div id="cg-head" class="cg-head"></div><div id="cg-answer" class="cg-answer" role="status"></div></div>
+            <div class="panel-body compact-panel"><div id="cg-head" class="cg-head"></div><div id="cg-answer" class="cg-answer" role="status"></div><div id="cg-drawn"></div></div>
         </div>
         {{ infoTabs(
             tabs=[
@@ -75,7 +76,7 @@ cardImage: static/img/vis_cards/computation-graph.png
                     </p>
                     <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
                     <ul>
-                        <li>Step through <strong>a.</strong> to <strong>d.</strong> atop the answer; pick a network under the graph.</li>
+                        <li>Step through <strong>a.</strong> to <strong>d.</strong> atop the answer; pick a network under the graph. In <strong>a.</strong> the code is the question, on the left, and the graph is the answer.</li>
                         <li>In <strong>c.</strong> and <strong>d.</strong> the graph is drawn twice, forward and backward, row for row: each backward block is the loss derivative of the block beside it, with the same shape.</li>
                         <li><strong>Click a weight or bias</strong> (or its button in the answer) to ask for its gradient.</li>
                         <li><strong>Click an activation</strong> block (feed-forward nets) to swap ReLU and σ; set the hidden layers (or the CNN&rsquo;s conv blocks) and the output under the graph.</li>
