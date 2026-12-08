@@ -29,18 +29,26 @@ const short = n => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 
 // flatten and the fully connected layers (bars: the height grows with the number of units). A bent arrow joins them.
 let geo = null, measure = null;
 const isMap = l => l.kind === 'input' || l.kind === 'conv' || l.kind === 'pool' || l.kind === 'error';
-const sub1 = l => (l.kind === 'error' ? 'no room' : shapeText(l.shape, '×'));
-const sub2 = l => (l.kind === 'error' ? '' : l.weights ? short(l.weights) + ' w' : '—');
+const plural = (n, one, many = one + 's') => `${fmt(n)} ${n === 1 ? one : many}`;
+const wts = l => (l.weights ? `${short(l.weights)} weights` : 'no weights');
+/** What a layer's output is, in words, three lines: what and how many, their size, its weights. */
+function caption(l) {
+    if (l.kind === 'error') return ['no room', '', ''];
+    if (l.kind === 'input') return [plural(l.shape[0], 'channel'), `${l.shape[1]}×${l.shape[2]} pixels`, wts(l)];
+    if (isMap(l)) return [plural(l.shape[0], 'map'), `${l.shape[1]}×${l.shape[2]} each`, wts(l)];
+    if (l.kind === 'flatten') return [fmt(l.shape[0]), 'numbers', wts(l)];
+    return [l.out ? plural(l.shape[0], 'score') : plural(l.shape[0], 'unit'), '', wts(l)];
+}
+const KEY = { f: 40, z: 14 };   // the key: a box with its three sides named
 
 function textWidth(t, font) { measure = measure || document.createElement('canvas').getContext('2d'); measure.font = font; return measure.measureText(t).width; }
 
 function plan(d, width, maxH) {
-    const fs = FigureStyle.get(), name = fs.font(SIZE.text, 'bold'), small = fs.mono(SIZE.small);
+    const fs = FigureStyle.get(), name = fs.font(SIZE.text, 'bold');
     const L = d.layers, maps = L.map((l, i) => i).filter(i => isMap(L[i])), flats = L.map((l, i) => i).filter(i => !isMap(L[i]));
-    const labelW = L.map(l => Math.max(textWidth(l.name, name), textWidth(sub1(l), small), textWidth(sub2(l), small)));
     const maxN = Math.max(...L.filter(isMap).map(l => (l.shape ? l.shape[1] : l.n))), maxC = Math.max(...L.filter(l => l.kind !== 'error').map(l => (isMap(l) ? l.shape[0] : 1)));
     const maxUnits = Math.max(2, ...L.filter(l => !isMap(l)).map(l => l.shape[0]));
-    const head = SIZE.text + 12, feet = 2 * SIZE.small + 18, gap = 34, rowGap = 26;
+    const head = SIZE.text + 12, gap = 30, rowGap = 26;
     // a map's face side is in proportion to its height in pixels; its depth to log2(channels), so 3 and 256 both show
     const dims = F => L.map(l => {
         if (l.kind === 'error') return { f: F * 0.25, z: 0 };
@@ -48,32 +56,44 @@ function plan(d, width, maxH) {
         return { f: Math.max(10, F * 0.13), z: 0, h: Math.max(8, F * Math.log10(l.shape[0] + 1) / Math.log10(maxUnits + 1)) };
     });
     const ob = 0.62;   // how far back a box's depth goes, per unit, to the right and up
-    const slotW = (D, i) => Math.max(labelW[i], D[i].f + D[i].z * ob) + gap;
-    const rowW = (D, idx) => idx.reduce((t, i) => t + slotW(D, i), -gap);
-    const totalW = textWidth(`${fmt(d.total)} weights`, fs.font(SIZE.text, 'bold')) + gap;
-    const tall = (D, idx) => Math.max(0, ...idx.map(i => (D[i].h !== undefined ? D[i].h : D[i].f + D[i].z * ob)));
-    const height = (D) => head + tall(D, maps) + feet + (flats.length ? rowGap + head + tall(D, flats) + feet : 0) + (d.broken ? SIZE.text + 14 : 0);
-    let F = 150;
-    for (let i = 0; i < 30; i++) {
-        const D = dims(F);
-        if (rowW(D, maps) <= width - 12 && rowW(D, flats) + totalW <= width - 12 && height(D) <= maxH) break;
-        F *= 0.92;
-    }
-    F = Math.max(F, 24);
-    const D = dims(F), items = [];
-    let y = head;
-    for (const idx of [maps, flats]) {
-        if (!idx.length) continue;
-        const h = tall(D, idx), mid = y + h / 2;
-        let cx = Math.max(6, (width - rowW(D, idx) - (idx === flats ? totalW : 0)) / 2);
-        for (const i of idx) {
-            const w = slotW(D, i) - gap, it = { i, x: cx, w, f: D[i].f, z: D[i].z * ob, top: y, bottom: y + h, mid };
-            if (D[i].h !== undefined) { it.bar = true; it.h = D[i].h; }
-            items.push(it); cx += w + gap;
+    // beside the last row: the total, and under it the key
+    const small = cs => fs.font(cs);
+    const keyW = textWidth('height', small(SIZE.small)) + 8 + KEY.f + KEY.z + 6 + textWidth('channels (maps)', small(SIZE.small));
+    const sideW = (d.broken ? 0 : Math.max(textWidth(`${fmt(d.total)} weights`, name), keyW)) + gap;
+    const sideH = d.broken ? 0 : SIZE.text + SIZE.small + 24 + KEY.z + KEY.f + SIZE.small + 10;
+    // the captions shrink (to 11px) before the boxes do, on a narrow panel
+    let cs, labelW, D, F;
+    for (cs of [SIZE.small, 14, 13, 12, 11]) {
+        labelW = L.map(l => Math.max(textWidth(l.name, name), ...caption(l).map(t => textWidth(t, small(cs)))));
+        const feet = 3 * (cs + 4) + 12;
+        const slotW = i => Math.max(labelW[i], D[i].f + D[i].z * ob) + gap;
+        const rowW = idx => idx.reduce((t, i) => t + slotW(i), -gap);
+        const tall = (idx, min = 0) => Math.max(min, ...idx.map(i => (D[i].h !== undefined ? D[i].h : D[i].f + D[i].z * ob)));
+        const height = () => head + tall(maps) + feet + (flats.length ? rowGap + head + tall(flats, sideH - head) + feet : 0) + (d.broken ? SIZE.text + 14 : 0);
+        F = 150;
+        for (let i = 0; i < 30; i++) {
+            D = dims(F);
+            if (rowW(maps) <= width - 12 && rowW(flats) + sideW <= width - 12 && height() <= maxH) break;
+            F *= 0.92;
         }
-        y += h + feet + rowGap + head;
+        F = Math.max(F, 24); D = dims(F);
+        if ((rowW(maps) <= width - 12 && rowW(flats) + sideW <= width - 12) || cs === 11) {
+            const items = [];
+            let y = head;
+            for (const idx of [maps, flats]) {
+                if (!idx.length) continue;
+                const h = tall(idx, idx === flats ? sideH - head : 0), mid = y + h / 2;
+                let cx = Math.max(6, (width - rowW(idx) - (idx === flats ? sideW : 0)) / 2);
+                for (const i of idx) {
+                    const w = slotW(i) - gap, it = { i, x: cx, w, f: D[i].f, z: D[i].z * ob, top: y, bottom: y + h, mid };
+                    if (D[i].h !== undefined) { it.bar = true; it.h = D[i].h; }
+                    items.push(it); cx += w + gap;
+                }
+                y += h + feet + rowGap + head;
+            }
+            return { items, height: height(), head, feet, cs, width };
+        }
     }
-    return { items, height: height(D), head, feet, width };
 }
 
 /** A layer's drawn shape: the box (front face plus the oblique top and side) or the bar, centred in its slot. */
@@ -123,6 +143,21 @@ function arrow(ctx, pts) {
     ctx.beginPath(); pts.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
     const [x1, y1] = pts[pts.length - 2], [x2, y2] = pts[pts.length - 1], a = Math.atan2(y2 - y1, x2 - x1), h = 8;
     ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - h * Math.cos(a - 0.4), y2 - h * Math.sin(a - 0.4)); ctx.lineTo(x2 - h * Math.cos(a + 0.4), y2 - h * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill();
+}
+
+/** The key, its top-left corner at (x, y): a box whose sides are named height, width and channels. */
+function drawKey(ctx, x, y) {
+    const fs = FigureStyle.get(), { f, z } = KEY;
+    ctx.font = fs.font(SIZE.small); const hw = ctx.measureText('height').width;
+    const bx = x + hw + 8, by = y + z;
+    ctx.strokeStyle = col('axis'); ctx.lineWidth = 1.2; ctx.fillStyle = col('ink', 0.06);
+    [[[bx, by], [bx + z, by - z], [bx + f + z, by - z], [bx + f, by]], [[bx + f, by], [bx + f + z, by - z], [bx + f + z, by + f - z], [bx + f, by + f]]]
+        .forEach(pts => { ctx.beginPath(); pts.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+    ctx.fillRect(bx, by, f, f); ctx.strokeRect(bx, by, f, f);
+    ctx.fillStyle = col('muted');
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('height', bx - 6, by + f / 2);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText('width', bx + f / 2, by + f + 4);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('channels (maps)', bx + f + z + 6, by - z);
 }
 
 function renderNet(el, s, d, viz) {
@@ -182,10 +217,11 @@ function renderNet(el, s, d, viz) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'alphabetic'; ctx.font = fs.font(SIZE.text, 'bold'); ctx.fillStyle = on ? col('gold-strong') : l.kind === 'error' ? col('red') : col('navy');
         ctx.fillText(l.name, cx, it.top - 10);
-        ctx.textBaseline = 'top'; ctx.font = fs.mono(SIZE.small);
-        ctx.fillStyle = l.kind === 'error' ? col('red') : col('ink');
-        ctx.fillText(sub1(l), cx, it.bottom + 8);
-        ctx.fillStyle = col('muted'); ctx.fillText(sub2(l), cx, it.bottom + 10 + SIZE.small);
+        ctx.textBaseline = 'top'; ctx.font = fs.font(geo.cs);
+        caption(l).forEach((t, j) => {
+            ctx.fillStyle = l.kind === 'error' ? col('red') : j === 2 ? col('muted') : col('ink');
+            ctx.fillText(t, cx, it.bottom + 8 + j * (geo.cs + 4));
+        });
     }
 
     // the total, after the last layer; or what went wrong
@@ -195,21 +231,30 @@ function renderNet(el, s, d, viz) {
         ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = fs.font(SIZE.text); ctx.fillStyle = col('red');
         ctx.fillText(`${e.name}: ${e.msg}.`, 8, last.bottom + geo.feet + 6, W - 16);
     } else {
-        const tx = last.x + last.w + 30, big = L[d.biggest];
+        const tx = last.x + last.w + 30, big = L[d.biggest], ty = last.top - geo.head + SIZE.text;
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        ctx.font = fs.font(SIZE.text, 'bold'); ctx.fillStyle = col('ink'); ctx.fillText(`${fmt(d.total)} weights`, tx, last.mid);
-        ctx.font = fs.font(SIZE.small); ctx.fillStyle = col('muted'); ctx.fillText(`${pct(d.share)} in ${big.name}`, tx, last.mid + SIZE.small + 6);
+        ctx.font = fs.font(SIZE.text, 'bold'); ctx.fillStyle = col('ink'); ctx.fillText(`${fmt(d.total)} weights`, tx, ty);
+        ctx.font = fs.font(SIZE.small); ctx.fillStyle = col('muted'); ctx.fillText(`${pct(d.share)} in ${big.name}`, tx, ty + SIZE.small + 6);
+        drawKey(ctx, tx, ty + SIZE.small + 24);
     }
 }
 
 // ---- the picked layer ----
+
+/** A layer's output in words: "32 maps of 32 × 32", "512 units". */
+function outWords(l) {
+    if (l.kind === 'error') return '';
+    if (isMap(l)) return `${plural(l.shape[0], l.kind === 'input' ? 'channel' : 'map')} of ${l.shape[1]}${x}${l.shape[2]}`;
+    if (l.kind === 'flatten') return plural(l.shape[0], 'number');
+    return plural(l.shape[0], l.out ? 'score' : 'unit');
+}
 
 function layerHTML(s, d) {
     const L = d.layers, l = L[s.at ?? 0], P = PRESETS[s.preset];
     if (!l) return '';
     const share = d.total ? ` (${pct(l.weights / d.total)} of the network)` : '';
     const f = (a, b) => `<div class="math-formula-display"><code>${a}</code></div>${b ? `<p class="formula-desc">${b}</p>` : ''}`;
-    const head = `<p class="cd-layer-name"><strong>${esc(l.name)}</strong> <span class="cd-shape">${l.kind === 'error' ? '' : shapeText(l.shape, x)}</span></p>`;
+    const head = `<p class="cd-layer-name"><strong>${esc(l.name)}</strong> <span class="cd-shape">${outWords(l)}</span></p>`;
     if (l.kind === 'input') return head + `<p>${P.what}: ${l.shape[0]} channel${l.shape[0] > 1 ? 's' : ''} of ${l.shape[1]}${x}${l.shape[2]} pixels, ${fmt(l.shape[0] * l.shape[1] * l.shape[2])} numbers. No weights.</p>`;
     if (l.kind === 'error') return head + `<p class="cd-bad">${esc(l.msg)}.</p><p class="formula-desc">out = ⌊(${l.n} + 2·${s.pad} − ${s.k}) / ${s.stride}⌋ + 1 is less than 1 here. Add padding, or use a smaller kernel, stride 1 or fewer blocks.</p>`;
     if (l.kind === 'conv') {
@@ -269,7 +314,7 @@ function renderCode(el, s, d, viz) {
 function renderTable(el, s, d, viz) {
     const rows = d.layers.map((l, i) => `<tr data-at="${i}"${i === s.at ? ' class="cd-at"' : ''}><td>${esc(l.name)}</td><td>${l.kind === 'error' ? '<span class="cd-bad">no room</span>' : shapeText(l.shape, x)}</td><td>${l.weights ? fmt(l.weights) : '—'}</td></tr>`).join('');
     const html = '<h4><i class="fa fa-table"></i> Layer by layer</h4>'
-        + `<table class="table table-condensed cd-table"><thead><tr><th>Layer</th><th>Output shape</th><th>Weights</th></tr></thead><tbody>${rows}</tbody>`
+        + `<table class="table table-condensed cd-table"><thead><tr><th>Layer</th><th title="channels × height × width">Output: maps × H × W</th><th>Weights</th></tr></thead><tbody>${rows}</tbody>`
         + (d.broken ? '' : `<tfoot><tr><td>Total</td><td></td><td>${fmt(d.total)}</td></tr></tfoot>`) + '</table>'
         + '<h4><i class="fa fa-arrows-alt"></i> Output size</h4>'
         + '<div class="math-formula-display"><code>out = ⌊(n + 2p − k) / s⌋ + 1</code></div>'
