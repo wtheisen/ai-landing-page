@@ -1,0 +1,105 @@
+---
+layout: base.njk
+title: Computation Graph
+icon: fa-project-diagram
+navigation:
+  - name: "Home"
+    link: "index.html"
+    icon: "fa-home"
+permalink: "computation-graph.html"
+extraModule: "static/js/computation-graph.js?v=runtime-1"
+tags: visualization
+cardTitle: "Computation Graph"
+cardIcon: fa-project-diagram
+cardDescription: "The four-part backprop question on one network: draw the graph, nest the loss, write the derivative chain, then the gradient with every shape checked."
+cardTags:
+  - Deep Learning
+  - Training
+cardHaystack: "computation graph computational graph backpropagation chain rule derivative gradient nested function loss shapes transpose relu sigmoid softmax cross entropy bce pytorch exam"
+cardOrder: 19
+cardImage: static/img/vis_cards/computation-graph.png
+---
+
+{% from "components/info-tabs.njk" import infoTabs %}
+
+<link rel="stylesheet" href="static/css/computation-graph.css?v=runtime-1">
+
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): graph (the figure), answer (the current
+   part answered), code; question (a. b. c. d., in the heading), network (the settings bar, numbers
+   included). controls = question + network. #}
+<div class="row" id="main-content">
+    {% include "components/share-button.njk" %}
+    <div class="col-md-7">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <div class="panel-heading-content cg-heading">
+                    <span class="panel-title-text"><i class="fa fa-project-diagram"></i> Computation graph</span>
+                    <div id="cg-head" class="cg-head"></div>
+                </div>
+            </div>
+            <div class="panel-body canvas-panel-body">
+                <figure id="cg-graph" class="cg-graph">
+                    <canvas data-fig-canvas tabindex="0" aria-label="The network as a computation graph: X at the top, then each layer's Z and A, then y-hat and the loss L at the bottom; each weight fed in from the left, each bias and y from the right. In parts c and d the path from L back to the picked weight or bias is red, one factor per arrow. Click a weight or bias to pick it, or an activation to swap ReLU and sigmoid."></canvas>
+                </figure>
+            </div>
+            <div class="panel-footer cg-footer"><div id="cg-settings" class="cg-settings"></div></div>
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-pencil-alt"></i> The answer</h3>
+            </div>
+            <div class="panel-body compact-panel"><div id="cg-answer" class="cg-answer" role="status"></div></div>
+        </div>
+        {{ infoTabs(
+            tabs=[
+                {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
+                    <h4><i class="fa fa-project-diagram"></i> Four questions, one picture</h4>
+                    <p>
+                        Backprop questions on the exams come in four parts, all about the same network:
+                        <strong>a.</strong> draw its computation graph, <strong>b.</strong> write its loss as one nested
+                        function, <strong>c.</strong> give the derivative chain for one weight or bias, and
+                        <strong>d.</strong> give the equation that actually calculates it.
+                    </p>
+                    <p>
+                        Each part is the graph read a different way. The nested loss is the graph written inside out. The
+                        chain is the path from L back to the weight, one factor per arrow. The gradient swaps each factor
+                        for its local derivative, with transposes where the shapes need them.
+                    </p>
+                    <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
+                    <ul>
+                        <li>Step through <strong>a.</strong> to <strong>d.</strong> in the heading.</li>
+                        <li><strong>Click a weight or bias</strong> (or its button in the answer) to ask for its gradient.</li>
+                        <li><strong>Click an activation</strong> block to swap ReLU and σ; set the hidden layers and the output under the graph.</li>
+                        <li>Point at a block, a line of code or a piece of the answer to see where it is in the others.</li>
+                        <li><strong>Numbers</strong> (the book football net only) puts one game through it: values on the way down, derivatives on the way back.</li>
+                    </ul>
+                '},
+                {id: 'code', icon: 'fa-code', label: 'Code', content: '<div id="cg-code" class="cg-code"></div><p class="formula-desc">The network as the questions write it. Point at a line to find it in the graph.</p>'},
+                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
+                    <h4><i class="fa fa-link"></i> Local derivatives</h4>
+                    <table class="table table-condensed cg-local">
+                        <thead><tr><th>Block</th><th>Its derivative</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>Z = A Ωᵀ + b</code></td><td><code>∂Z/∂A = Ω</code>, <code>∂Z/∂Ω = A</code>, <code>∂Z/∂b = 1</code></td></tr>
+                            <tr><td><code>A = relu(Z)</code></td><td><code>𝟙[Z &gt; 0]</code>: 1 where Z is positive, else 0</td></tr>
+                            <tr><td><code>A = σ(Z)</code></td><td><code>σ(Z)(1 − σ(Z))</code></td></tr>
+                            <tr><td><code>σ</code> then <code>BCE</code></td><td><code>∂L/∂Z = ŷ − y</code></td></tr>
+                            <tr><td><code>softmax</code> then <code>CE</code></td><td><code>∂L/∂Z = ŷ − y</code></td></tr>
+                        </tbody>
+                    </table>
+                    <h4><i class="fa fa-th"></i> Making the shapes work</h4>
+                    <ul>
+                        <li>Going back through <code>Z = A Ωᵀ + b</code> multiplies by <code>Ω</code>: <code>&lt;n, out&gt; × &lt;out, in&gt;</code> gives <code>&lt;n, in&gt;</code>.</li>
+                        <li>An activation acts on each number by itself, so its derivative multiplies elementwise (<code>⊙</code>) and the shape stays.</li>
+                        <li>For a weight, turn the result (<code>ᵀ</code>) and multiply by the layer input: <code>&lt;out, n&gt; × &lt;n, in&gt;</code> gives <code>&lt;out, in&gt;</code>, the weight shape, summed over the batch.</li>
+                        <li>For a bias, add up the rows: one number per unit.</li>
+                    </ul>
+                    <p class="formula-desc">The gradient always has the shape of the thing it is the gradient of. That is the check.</p>
+                '}
+            ]
+        ) }}
+    </div>
+</div>
