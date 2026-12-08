@@ -9,6 +9,7 @@
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
+import { esc, highlight, fitCode } from './lib/code-view.js';
 import { N, IMAGES, IMAGE_ORDER, KERNELS, KERNEL_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState,
          normalizeState, derive, sizeText, padOf, receptive } from './cnn-model.js';
 
@@ -274,15 +275,7 @@ function renderPipe(el, s, d, viz) {
 // one sets the kernel, as the weight boxes do. While a feature-map cell is picked (or the kernel slides), the loop's
 // lines show its i, j and result as comments and the sum's line is marked. Nothing runs: the code is a view of the state.
 
-const KW = new Set(['for', 'in']), BI = new Set(['range']);
-const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-function hl(t) {
-    const cm = t.indexOf('#'), code = cm < 0 ? t : t.slice(0, cm);
-    const out = code.replace(/("[^"]*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)|([^"\w]+)/g, (m, st, nu, id, rest) =>
-        st ? `<span class="st">${esc(st)}</span>` : nu ? `<span class="nu">${nu}</span>`
-        : id ? (KW.has(id) ? `<span class="kw">${id}</span>` : BI.has(id) ? `<span class="bi">${id}</span>` : id) : esc(rest));
-    return out + (cm < 0 ? '' : `<span class="cm">${esc(t.slice(cm))}</span>`);
-}
+const WORDS = { kw: ['for', 'in'], bi: ['range'] }, hl = t => highlight(t, WORDS);
 const pyNum = v => String(Math.round(v * 1e4) / 1e4);
 /** A weight as code: a long decimal that is a simple fraction is written as one (the blur's 0.1111 → 1/9, valid Python). */
 const pyWeight = v => {
@@ -312,24 +305,12 @@ function codeLines(s, d) {
 
 /** The code's type as large as its column allows, no wider: on a slide the slide's small text size at most (15 px),
  *  on the page 13 px (the side column is one screen tall); 9 px at least. */
-function fitCode(el) {
-    const fit = () => {
-        const box = el.querySelector('.cnn-code'), src = box && box.querySelector('.src'); if (!src) return;
-        const max = embedded() ? SIZE.small : 13;
-        box.style.fontSize = max + 'px';
-        const need = src.scrollWidth, room = src.clientWidth;
-        if (need > room && room > 0) box.style.fontSize = Math.max(9, Math.floor(max * room / need * 10) / 10) + 'px';
-    };
-    fit();
-    if (!el.dataset.fit) { el.dataset.fit = '1'; new ResizeObserver(fit).observe(el); }
-}
-
 function renderCode(el, s, d, viz) {
     const k = s.ksize, L = codeLines(s, d);
     // comments line up a little past the longest line (a kernel row counts its weights as shown)
     const shown = l => (l.row === undefined ? l.t.length : l.t.length + l.end.length + d.K[l.row].map(pyWeight).join(', ').length);
     const colm = Math.max(...L.filter(l => l.c).map(shown)) + 3;
-    const html = '<div class="cnn-code" translate="no"><div class="gutter">' + L.map((_, i) => `<div>${i + 1}</div>`).join('') + '</div><div class="src">'
+    const html = '<div class="viz-code" translate="no"><div class="gutter">' + L.map((_, i) => `<div>${i + 1}</div>`).join('') + '</div><div class="src">'
         + L.map(l => `<div class="ln"${l.tag ? ` data-tag="${l.tag}"` : ''}>`
             + (l.row === undefined ? hl(l.t) : esc(l.t) + Array.from({ length: k }, (_, c) => `<input class="nu" data-i="${l.row * k + c}" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Weight row ${l.row}, column ${c}">`).join(', ') + esc(l.end))
             + (l.c ? `<span class="cm" style="margin-left:${colm - shown(l)}ch"># ${esc(l.c)}</span>` : '')
@@ -359,12 +340,12 @@ function renderCode(el, s, d, viz) {
         inp.style.width = `${Math.max(1, inp.value.length)}ch`;
         inp.readOnly = readonly();
     });
-    fitCode(el);
+    fitCode(el, embedded() ? SIZE.small : 13);
     // the picked feature-map cell: its i, j and result beside the lines that make it
     const t = d.detail && d.detail.kind === 'conv' ? d.detail : null;
     const ann = t ? { i: `i = ${t.r}`, j: `j = ${t.c}`, f: `F[${t.r}, ${t.c}] = ${pyNum(t.sum)}` } : {};
     el.querySelectorAll('.ln[data-tag]').forEach(ln => {
-        ln.classList.toggle('cnn-at', !!t && ln.dataset.tag === 'f');
+        ln.classList.toggle('viz-at', !!t && ln.dataset.tag === 'f');
         ln.querySelector('.ann').textContent = t ? '# ' + ann[ln.dataset.tag] : '';
     });
 }

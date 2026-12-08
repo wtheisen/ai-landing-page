@@ -1,0 +1,78 @@
+---
+layout: base.njk
+title: CNN Dimensions
+icon: fa-cubes
+navigation:
+  - name: "Home"
+    link: "index.html"
+    icon: "fa-home"
+permalink: "cnn-dimensions.html"
+extraModule: "static/js/cnn-dimensions.js?v=runtime-2"
+tags: visualization
+cardTitle: "CNN Dimensions"
+cardIcon: fa-cubes
+cardDescription: "A whole CNN as blocks: watch each layer's shape and weight count change as you set the filters, kernel, padding and stride."
+cardTags:
+  - Deep Learning
+  - CNN
+cardHaystack: "cnn dimensions shape output size parameters weights count conv2d maxpool flatten linear padding stride kernel filters channels pytorch"
+cardOrder: 21
+cardImage: static/img/vis_cards/cnn-dimensions.png
+---
+
+{% from "components/info-tabs.njk" import infoTabs %}
+
+<link rel="stylesheet" href="static/css/cnn-dimensions.css?v=runtime-4">
+
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): net (the network), layer (the picked
+   layer worked out), code, table (the Math tab), preset / kernel / shape (settings = those three rows; controls = the same). #}
+<div class="row" id="main-content">
+    {% include "components/share-button.njk" %}
+    <div class="col-md-7">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <span class="panel-title-text"><i class="fa fa-cubes"></i> The network, layer by layer</span>
+            </div>
+            <div class="panel-body canvas-panel-body">
+                <figure id="cd-net" class="cd-net">
+                    <canvas data-fig-canvas tabindex="0" aria-label="The network: the input, each convolution and pooling as a box (face: height and width; depth: channels), then flatten and the fully connected layers as bars, each with its output shape and weights. Click a layer to see it worked out."></canvas>
+                </figure>
+            </div>
+            <div class="panel-footer cd-footer"><div id="cd-settings" class="cd-settings"></div></div>
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title"><i class="fa fa-crosshairs"></i> This layer</h3>
+            </div>
+            <div class="panel-body compact-panel"><div id="cd-layer" class="cd-layer" role="status"></div></div>
+        </div>
+        {{ infoTabs(
+            tabs=[
+                {id: 'code', icon: 'fa-code', label: 'Code', active: true, content: '<div id="cd-code" class="cd-code"></div><p class="formula-desc">Click a line to pick its layer.</p>'},
+                {id: 'about', icon: 'fa-info-circle', label: 'About', content: '
+                    <h4><i class="fa fa-cubes"></i> Shapes through a CNN</h4>
+                    <p>
+                        An image enters as <strong>channels × height × width</strong>: 3 × 32 × 32 for a colour photo.
+                        Each <strong>convolution</strong> swaps the channels for its number of filters and keeps or shrinks
+                        the sides, by the output-size formula. Each <strong>2 × 2 pool</strong> halves the sides. Then
+                        <strong>flatten</strong> lays the maps out in a row for the fully connected layers.
+                    </p>
+                    <p>
+                        Count the weights and one layer usually dominates: the first fully connected one, which connects
+                        every flattened number to every unit. A filter is shared across the image, so convolutions stay small.
+                    </p>
+                    <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
+                    <ul>
+                        <li><strong>Click a layer</strong> (or a line of the code, or a row of the Math table) to see its size and weights worked out.</li>
+                        <li><strong>Network</strong> loads the book\'s CIFAR-10 net or the MNIST exercise; the knobs then change every conv layer at once.</li>
+                        <li>Turn <strong>Pooling</strong> off and watch the first linear layer grow; try a 7 × 7 kernel with no padding, or stride 2.</li>
+                    </ul>
+                '},
+                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '<div id="cd-table"></div>'}
+            ]
+        ) }}
+    </div>
+</div>
