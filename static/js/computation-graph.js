@@ -222,10 +222,11 @@ function renderGraph(el, s, d, viz) {
         // the blocks
         for (const n of G.nodes) {
             const r = G.at[n.id], c = nodeColour(n.id), hot = hov === n.id, target = G.back && n.id === s.target;
-            ctx.save(); if (G.back && !onPath(n.id)) ctx.globalAlpha = 0.45;
+            const lit = G.back && onPath(n.id);
+            ctx.save(); if (G.back && !lit) ctx.globalAlpha = 0.45;
             rrect(ctx, r.x, r.y, r.w, r.h, 8);
             ctx.fillStyle = FILL(c); ctx.fill();
-            ctx.lineWidth = target ? 3.5 : hot ? 3 : 2; ctx.strokeStyle = target ? red : LINE(c); ctx.stroke();
+            ctx.lineWidth = target ? 3.5 : hot || lit ? 3 : 2; ctx.strokeStyle = lit ? red : LINE(c); ctx.stroke();
             ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
             const eqF = fs.mono(F, 'bold'), eq = G.eq(n), ew = symsW(eq, eqF);
             drawSyms(ctx, eq, r.x + (r.w - ew) / 2, r.y + r.pad + F / 2, eqF);
