@@ -177,10 +177,10 @@ function renderPipe(el, s, d, viz) {
 
     // shared colour scale for the feature map, ReLU and pool, so they compare
     const big = Math.max(1e-9, ...d.feat.flat().map(Math.abs));
-    // soft tints: zero is no colour; red for positive, blue for negative, up to a light-to-mid strength, so the
-    // numbers stay dark and readable on every cell. The input is a grey ramp (its pixels run 0 to 1), so blue keeps meaning negative.
+    // soft tints: zero is no colour; blue for positive (the pattern found), red for negative (its reverse), up to a light-to-mid strength, so the
+    // numbers stay dark and readable on every cell. The input is a grey ramp (its pixels run 0 to 1), so blue keeps meaning positive.
     const strong = (document.documentElement.getAttribute('data-theme') || '').includes('dark') ? 0.75 : 0.5;   // a dark surface needs more to show the hue
-    const signed = top => v => { const t = Math.min(1, Math.abs(v) / top); return t < 1e-6 ? col('surface') : col(v < 0 ? 'blue' : 'red', strong * Math.pow(t, 0.8)); };
+    const signed = top => v => { const t = Math.min(1, Math.abs(v) / top); return t < 1e-6 ? col('surface') : col(v < 0 ? 'red' : 'blue', strong * Math.pow(t, 0.8)); };
     const div = signed(big);
     const gray = v => col('ink', 0.32 * clamp(v, 0, 1));
     const inkOn = () => col('ink');
