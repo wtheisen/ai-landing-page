@@ -12,7 +12,7 @@ import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
 import { esc, highlight, fitCode } from './lib/code-view.js';
 import { PRESETS, PRESET_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
-         presetKnobs } from './computation-graph-model.js?v=runtime-7';
+         presetKnobs } from './computation-graph-model.js?v=runtime-9';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const embedded = () => document.documentElement.hasAttribute('data-embed');
@@ -40,7 +40,7 @@ const twin = s => s.part === 'c' || s.part === 'd';
 /** A graph to draw: forward (each block's equation; its shape or, with numbers, its values) or backward (∂L/∂ each). */
 function graphFor(s, d, back) {
     const nodes = back ? d.nodes.filter(n => n.id !== 'y') : d.nodes;
-    const eq = n => (!back ? n.eq : [T('∂L/∂'), n.sym]);
+    const eq = n => (!back ? n.eq : { num: [T('∂'), T('L')], den: [T('∂'), n.sym] });
     const lines = n => {
         if (back && n.id === 'L') return [{ t: '= 1' }];
         const M = d.num && (back ? d.num.grad[n.id] : d.num.val[n.id]);
@@ -54,7 +54,7 @@ function graphFor(s, d, back) {
 /** What a path arrow says: c.) its factor, d.) what it does to the gradient coming back. */
 function tagOf(d, s, i) {
     const f = d.chain[i];
-    if (s.part === 'c') return [T(`${CIRC[i]} ∂`), f.num, T('/∂'), f.den];
+    if (s.part === 'c') return { pre: [T(`${CIRC[i]} `)], num: [T('∂'), f.num], den: [T('∂'), f.den] };
     if (f.to === 'L') return [T(CIRC[i])];
     if (f.to === 'yhat') return [T(`${CIRC[i - 1]}·${CIRC[i]} = `), { t: 'ŷ', c: 'gold' }, T(' − '), { t: 'y', c: 'green' }];
     return f.rule.tag;
@@ -67,6 +67,13 @@ function tw(t, font) { measure = measure || document.createElement('canvas').get
 const subFont = font => font.replace(/(\d+(\.\d+)?)px/, (m, px) => `${Math.round(px * 0.72)}px`);
 const symW = (x, font) => tw(x.t, font) + (x.s ? tw(x.s, subFont(font)) : 0) + (x.a ? tw(x.a, font) : 0);
 const symsW = (syms, font) => syms.reduce((w, x) => w + symW(x, font), 0);
+
+// a label: a run of symbols, or a partial derivative stacked, ∂ over ∂ (after what comes before it, pre)
+const isFrac = c => !Array.isArray(c);
+const pxOf = font => parseFloat(/(\d+(\.\d+)?)px/.exec(font)[1]);
+const fracW = (c, font) => Math.max(symsW(c.num, font), symsW(c.den, font)) + 4;
+const labW = (c, font) => (isFrac(c) ? symsW(c.pre || [], font) + fracW(c, font) : symsW(c, font));
+const labH = (c, font) => (isFrac(c) ? 2 * pxOf(font) + 6 : pxOf(font));
 
 /**
  * Each arrow as a polyline from its source to its target, and where its tag goes:
@@ -130,13 +137,14 @@ function plan(s, d, width, maxH) {
     let F;
     for (F of [SIZE.text, 17, 16, 15, 14, 13, 12, 11]) {
         const eqF = fs.mono(F, 'bold'), smF = fs.mono(F - 3), tagF = fs.mono(F - 3);
-        const lh = F - 3 + 4, pad = F >= 15 ? 8 : 5, arm = Math.max(two ? 22 : 30, F * (two ? 1.6 : 2.2)), gap = Math.max(F + 6, 18);
+        const lh = F - 3 + 4, pad = F >= 15 ? 8 : 5, arm = Math.max(two ? 22 : 30, F * (two ? 1.6 : 2.2)), gap = s.part === 'c' ? 2 * F + 4 : Math.max(F + 6, 18);   // c.)'s tags are fractions
         const head = two ? F + 10 : 0, sep = two ? F * 1.6 : 0;
         const boxes = Gs.map(G => {
             const B = {};
             for (const n of G.nodes) {
                 const lines = G.lines(n);
-                B[n.id] = { w: Math.max(symsW(G.eq(n), eqF), ...lines.map(l => tw(l.t, smF))) + 2 * pad + 8, h: pad + F + 3 + lines.length * lh + pad - 2, lines, pad };
+                const eq = G.eq(n), eqH = labH(eq, eqF);
+                B[n.id] = { w: Math.max(labW(eq, eqF), ...lines.map(l => tw(l.t, smF))) + 2 * pad + 8, h: pad + eqH + 3 + lines.length * lh + pad - 2, lines, pad, eqH };
             }
             return B;
         });
@@ -159,8 +167,8 @@ function plan(s, d, width, maxH) {
             if (G.back) for (const p of path) {
                 const r = routes.find(q => q.e[0] === p.from && q.e[1] === p.to);
                 if (!r) continue;
-                const syms = tagOf(d, s, p.i), w = symsW(syms, tagF), x0 = r.lab.align === 'center' ? r.lab.x - w / 2 : r.lab.x;
-                tags.push({ i: p.i, syms, x: x0, y: r.lab.y, w });
+                const lab = tagOf(d, s, p.i), w = labW(lab, tagF), x0 = r.lab.align === 'center' ? r.lab.x - w / 2 : r.lab.x;
+                tags.push({ i: p.i, lab, x: x0, y: r.lab.y, w, h: labH(lab, tagF) });
                 lo = Math.min(lo, x0 - 4); hi = Math.max(hi, x0 + w + 4);
             }
             return { ...G, at, routes, tags, lo, hi, cx: colX[0] + colW[0] / 2 };
@@ -191,6 +199,17 @@ function drawSyms(ctx, syms, x, y, font, dim) {
         if (s.s) { ctx.font = subFont(font); ctx.fillText(s.s, x, y + parseFloat(/(\d+(\.\d+)?)px/.exec(font)[1]) * 0.28); x += ctx.measureText(s.s).width; }
         if (s.a) { ctx.font = font; ctx.fillText(s.a, x, y); x += ctx.measureText(s.a).width; }
     }
+}
+
+/** A label (see labW), its middle at y. */
+function drawLab(ctx, c, x, y, font) {
+    if (!isFrac(c)) { drawSyms(ctx, c, x, y, font); return; }
+    const pre = c.pre || [], h = pxOf(font), fx = x + symsW(pre, font), fw = fracW(c, font);
+    drawSyms(ctx, pre, x, y, font);
+    drawSyms(ctx, c.num, fx + (fw - symsW(c.num, font)) / 2, y - h / 2 - 2, font);
+    drawSyms(ctx, c.den, fx + (fw - symsW(c.den, font)) / 2, y + h / 2 + 2, font);
+    ctx.strokeStyle = col('ink'); ctx.lineWidth = Math.max(1, h / 12);
+    ctx.beginPath(); ctx.moveTo(fx + 1, y); ctx.lineTo(fx + fw - 1, y); ctx.stroke();
 }
 
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
@@ -289,8 +308,9 @@ function renderGraph(el, s, d, viz) {
         ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
         for (const t of G.tags) {
             const font = fs.mono(F - 3, t.i === fHot ? 'bold' : '');
-            ctx.fillStyle = col('surface'); ctx.fillRect(t.x - 3, t.y - F / 2, t.w + 6, F);
-            drawSyms(ctx, t.syms.map((x, j) => (j === 0 ? { ...x, c: 'red-strong' } : x)), t.x, t.y, font);
+            const red1 = syms => syms.map((x, j) => (j === 0 ? { ...x, c: 'red-strong' } : x));   // the factor's number in red
+            ctx.fillStyle = col('surface'); ctx.fillRect(t.x - 3, t.y - t.h / 2 - 1, t.w + 6, t.h + 2);
+            drawLab(ctx, isFrac(t.lab) ? { ...t.lab, pre: red1(t.lab.pre) } : red1(t.lab), t.x, t.y, font);
         }
         // the blocks
         for (const n of G.nodes) {
@@ -300,13 +320,13 @@ function renderGraph(el, s, d, viz) {
             ctx.fillStyle = FILL(c); ctx.fill();
             ctx.lineWidth = target ? 3.5 : hot || lit ? 3 : 2; ctx.strokeStyle = lit ? red : LINE(c); ctx.stroke();
             ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-            const eqF = fs.mono(F, 'bold'), eq = G.eq(n), ew = symsW(eq, eqF);
-            drawSyms(ctx, eq, r.x + (r.w - ew) / 2, r.y + r.pad + F / 2, eqF);
+            const eqF = fs.mono(F, 'bold'), eq = G.eq(n);
+            drawLab(ctx, eq, r.x + (r.w - labW(eq, eqF)) / 2, r.y + r.pad + r.eqH / 2, eqF);
             ctx.font = fs.mono(F - 3);
             r.lines.forEach((l, j) => {
                 const lw = ctx.measureText(l.t).width;
                 ctx.fillStyle = l.c === 'red-strong' ? red : symInk(l.c);
-                ctx.fillText(l.t, r.x + (r.w - lw) / 2, r.y + r.pad + F + 3 + (F - 3) / 2 + 2 + j * (F + 1));
+                ctx.fillText(l.t, r.x + (r.w - lw) / 2, r.y + r.pad + r.eqH + 3 + (F - 3) / 2 + 2 + j * (F + 1));
             });
             ctx.restore();
         }
@@ -322,7 +342,8 @@ const symHTML = x => (x.c ? `<span class="${C[x.c]}"${x.n ? ` data-n="${x.n}"` :
 const symsHTML = syms => syms.map(symHTML).join('');
 const groupHTML = g => (g.parts ? `<span class="cg-g" data-n="${g.n}">${g.parts.map(groupHTML).join('')}</span>` : symHTML(g));
 const fmla = (html, cls = '') => `<div class="math-formula-display cg-fmla ${cls}"><code>${html}</code></div>`;
-const dL = n => `∂L/∂${symHTML(n.sym)}`;
+/** A partial derivative as a stacked fraction: ∂num over ∂den. */
+const frac = (num, den) => `<span class="cg-frac"><span>∂${num}</span><span>∂${den}</span></span>`;
 
 const DRAWN = {
     ffn: 'Top to bottom, each weight fed in from the left, each bias (and y) from the right. Click an activation to swap ReLU and σ.',
@@ -339,7 +360,7 @@ function chips(s, d) {
 
 /** c.)'s chain: each factor numbered, the paths that split and meet again in brackets, added. */
 function treeHTML(d, e) {
-    if (e.k === 'f') { const f = d.chain[e.i]; return `<span class="cg-f" data-f="f${e.i}"><span class="cg-fi">${CIRC[e.i]}</span>∂${symHTML(f.num)}/∂${symHTML(f.den)}</span>`; }
+    if (e.k === 'f') { const f = d.chain[e.i]; return `<span class="cg-f" data-f="f${e.i}"><span class="cg-fi">${CIRC[e.i]}</span>${frac(symHTML(f.num), symHTML(f.den))}</span>`; }
     if (e.k === 'seq') return e.items.map(x => treeHTML(d, x)).join(' · ');
     return `(${e.terms.map(x => treeHTML(d, x)).join(' + ')})`;
 }
@@ -360,7 +381,7 @@ function answerHTML(s, d) {
     const pick = chips(s, d), splits = JSON.stringify(d.tree).includes('"sum"');
     if (s.part === 'c') {
         return q('c', `Give the derivative chain for calculating the gradient of ${T}.`) + pick
-            + fmla(`∂L/∂${T} = ${treeHTML(d, d.tree)}`, 'cg-chain')
+            + fmla(`${frac('L', T)} = ${treeHTML(d, d.tree)}`, 'cg-chain')
             + `<p class="formula-desc">One factor per red arrow, from L back to ${T}: ${d.chain.length} of them.`
             + (splits ? ' Where the paths split and meet again, they add: a weight used twice, or the residual stream around a layer.' : '')
             + ' Pick another weight or bias here or in the graph.</p>';
@@ -370,13 +391,13 @@ function answerHTML(s, d) {
     let numbers = '';
     if (d.num) {
         const M = d.num.grad[s.target];
-        numbers = `<p class="cg-num-h">On one game (${esc(d.num.game)}):</p>` + fmla(`∂L/∂${T} = ${M.length > 1 ? '[' + M.map(r => rowText(r)).join(', ') + ']' : rowText(M[0])}`);
+        numbers = `<p class="cg-num-h">On one game (${esc(d.num.game)}):</p>` + fmla(`${frac('L', T)} = ${M.length > 1 ? '[' + M.map(r => rowText(r)).join(', ') + ']' : rowText(M[0])}`);
     }
     return q('d', 'Give the equation you’d use to actually calculate the gradient.') + pick
-        + '<p class="cg-sub">As the key writes it, factor by factor</p>' + fmla(`∂L/∂${T} = ${symsHTML(G.inOrder)}`)
+        + '<p class="cg-sub">As the key writes it, factor by factor</p>' + fmla(`${frac('L', T)} = ${symsHTML(G.inOrder)}`)
         + '<p class="cg-sub">Block by block, back from L, with the shapes</p>'
         + `<table class="table table-condensed cg-steps"><tbody>${lines}</tbody></table>`
-        + (G.matrix ? fmla(`∂L/∂${T} = ${symsHTML(G.matrix)}`) + `<p class="formula-desc">${shapeHTML(G.shape)} ${ok}</p>`
+        + (G.matrix ? fmla(`${frac('L', T)} = ${symsHTML(G.matrix)}`) + `<p class="formula-desc">${shapeHTML(G.shape)} ${ok}</p>`
             : `<p class="formula-desc">Too long to write as one line: work down the table. ${shapeHTML(G.shape)} ${ok}</p>`)
         + numbers;
 }
