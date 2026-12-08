@@ -201,6 +201,14 @@ function renderPipe(el, s, d, viz) {
     drawGrid(ctx, g.conv, (r, c) => d.feat[r][c], div, { dim: notYet });
     if (g.relu) drawGrid(ctx, g.relu, (r, c) => d.act[r][c], div, { dim: notYet });
     if (g.pool) drawGrid(ctx, g.pool, (r, c) => d.pooled[r][c], div, { dim: poolNotYet });
+    // the pool's 2×2 blocks, ruled on the map it pools (ReLU's output, or the feature map without ReLU)
+    const pooledFrom = g.pool && (g.relu || g.conv);
+    if (pooledFrom) {
+        const n = 2 * g.pool.n, x0 = pooledFrom.x, y0 = pooledFrom.y;
+        ctx.strokeStyle = col('ink-soft'); ctx.lineWidth = 2; ctx.beginPath();
+        for (let i = 0; i <= n; i += 2) { ctx.moveTo(x0 + i * cs, y0); ctx.lineTo(x0 + i * cs, y0 + n * cs); ctx.moveTo(x0, y0 + i * cs); ctx.lineTo(x0 + n * cs, y0 + i * cs); }
+        ctx.stroke();
+    }
 
     // each row's names share one line, each kept clear of the next grid's
     const gap = 10, t2 = g.win.y;
@@ -230,7 +238,10 @@ function renderPipe(el, s, d, viz) {
         box(ctx, g.k, 0, 0, s.ksize, 'gold-strong', 2); box(ctx, g.prod, 0, 0, s.ksize, 'gold-strong', 2);
         box(ctx, g.conv, r, c, 1, 'ink', 2.5);
         if (g.relu) box(ctx, g.relu, r, c, 1, 'ink', 2.5);
-        if (g.pool && r >> 1 < g.pool.n && c >> 1 < g.pool.n) box(ctx, g.pool, r >> 1, c >> 1, 1, 'gold-strong', 1.5, [3, 2]);
+        if (g.pool && r >> 1 < g.pool.n && c >> 1 < g.pool.n) {   // the block this cell falls in, and the pool cell it feeds
+            box(ctx, pooledFrom, r & ~1, c & ~1, 2, 'gold-strong', 2.5, [5, 3], 0.2);
+            box(ctx, g.pool, r >> 1, c >> 1, 1, 'gold-strong', 2.5, [5, 3]);
+        }
         box(ctx, g.win, 0, 0, s.ksize, 'gold-strong', 2);
         // the window, copied down out of the input
         const ax = g.in.x + c * s.stride * cs, ay = g.in.y + g.in.n * cs + 3, ww = s.ksize * cs, wy = g.win.y - SIZE.text - 16;
