@@ -383,12 +383,19 @@ export function gradientOf(g, target, chain) {
     }
     const inl = n => draw(expr[n], inl);
     const whole = on.has(target) ? draw(expr[target], inl).syms : [];
+    // in order, in pieces: each factor's local derivative with the factors it stands for (①② meet as ŷ − y)
     const ord = e => {
-        if (e.k === 'f') { const f = chain.factors[e.i]; return f.to === 'L' ? [] : f.to === 'yhat' ? yy.syms : f.rule.form[0].t.startsWith('(') ? f.rule.form : [T('('), ...f.rule.form, T(')')]; }
+        if (e.k === 'f') {
+            const f = chain.factors[e.i];
+            if (f.to === 'L') return [];
+            if (f.to === 'yhat') return [{ syms: yy.syms, fs: [e.i - 1, e.i] }];
+            return [{ syms: f.rule.form[0].t.startsWith('(') ? f.rule.form : [T('('), ...f.rule.form, T(')')], fs: [e.i] }];
+        }
         if (e.k === 'seq') return e.items.flatMap(ord);
-        return [T('('), ...e.terms.flatMap((t, i) => [...(i ? [T(' + ')] : []), ...ord(t)]), T(')')];
+        return [{ syms: [T('(')] }, ...e.terms.flatMap((t, i) => [...(i ? [{ syms: [T(' + ')] }] : []), ...ord(t)]), { syms: [T(')')] }];
     };
-    return { lines, matrix: symsText(whole).length <= 150 ? whole : null, inOrder: ord(chain.tree), shape: g.by[target].shape };
+    const pieces = ord(chain.tree);
+    return { lines, matrix: symsText(whole).length <= 150 ? whole : null, inOrder: pieces.flatMap(x => x.syms), pieces, shape: g.by[target].shape };
 }
 
 // ---- numbers: the football net on one game ----

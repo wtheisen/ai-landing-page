@@ -12,7 +12,7 @@ import { defineViz, fitCanvas } from './lib/viz-runtime.js';
 import { FigureStyle } from './lib/figure-style.js';
 import { esc, highlight, fitCode } from './lib/code-view.js';
 import { PRESETS, PRESET_ORDER, STATE_VERSION, STATE_DEFAULTS, LEGACY_PARAMS, migrateState, normalizeState, derive,
-         presetKnobs } from './computation-graph-model.js?v=runtime-11';
+         presetKnobs } from './computation-graph-model.js?v=runtime-12';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
 const embedded = () => document.documentElement.hasAttribute('data-embed');
@@ -396,7 +396,7 @@ function answerHTML(s, d) {
         numbers = `<p class="cg-num-h">On one game (${esc(d.num.game)}):</p>` + fmla(`${frac('L', T)} = ${M.length > 1 ? '[' + M.map(r => rowText(r)).join(', ') + ']' : rowText(M[0])}`);
     }
     return q('d', 'Give the equation you’d use to actually calculate the gradient.') + pick
-        + '<p class="cg-sub">As the key writes it, factor by factor</p>' + fmla(`${frac('L', T)} = ${symsHTML(G.inOrder)}`)
+        + '<p class="cg-sub">As the key writes it, factor by factor</p>' + fmla(`${frac('L', T)} = ${G.pieces.map(x => (x.fs ? `<span class="cg-f" data-f="f${x.fs[x.fs.length - 1]}">${symsHTML(x.syms)}<span class="cg-fi">${x.fs.map(i => CIRC[i]).join('')}</span></span>` : symsHTML(x.syms))).join('')}`, 'cg-chain cg-key')
         + '<p class="cg-sub">Block by block, back from L, with the shapes</p>'
         + `<table class="table table-condensed cg-steps"><tbody>${lines}</tbody></table>`
         + (G.matrix ? fmla(`${frac('L', T)} = ${symsHTML(G.matrix)}`) + `<p class="formula-desc">${shapeHTML(G.shape)} ${ok}</p>`
