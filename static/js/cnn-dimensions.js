@@ -31,15 +31,15 @@ let geo = null, measure = null;
 const isMap = l => l.kind === 'input' || l.kind === 'conv' || l.kind === 'pool' || l.kind === 'error';
 const plural = (n, one, many = one + 's') => `${fmt(n)} ${n === 1 ? one : many}`;
 const wts = l => (l.weights ? `${short(l.weights)} weights` : 'no weights');
-/** What a layer's output is, in words, three lines: what and how many, their size, its weights. */
+/** What a layer's output is, in words: what and how many, their size (maps only), its weights. */
 function caption(l) {
     if (l.kind === 'error') return ['no room', '', ''];
     if (l.kind === 'input') return [plural(l.shape[0], 'channel'), `${l.shape[1]}×${l.shape[2]} pixels`, wts(l)];
     if (isMap(l)) return [plural(l.shape[0], 'map'), `${l.shape[1]}×${l.shape[2]} each`, wts(l)];
-    if (l.kind === 'flatten') return [fmt(l.shape[0]), 'numbers', wts(l)];
-    return [l.out ? plural(l.shape[0], 'score') : plural(l.shape[0], 'unit'), '', wts(l)];
+    if (l.kind === 'flatten') return [plural(l.shape[0], 'number'), wts(l)];
+    return [plural(l.shape[0], l.out ? 'score' : 'unit'), wts(l)];
 }
-const KEY = { f: 40, z: 14 };   // the key: a box with its three sides named
+const KEY = { f: 32, z: 11 };   // the key: a box with its three sides named
 
 function textWidth(t, font) { measure = measure || document.createElement('canvas').getContext('2d'); measure.font = font; return measure.measureText(t).width; }
 
@@ -53,7 +53,7 @@ function plan(d, width, maxH) {
     const dims = F => L.map(l => {
         if (l.kind === 'error') return { f: F * 0.25, z: 0 };
         if (isMap(l)) return { f: Math.max(5, F * l.shape[1] / maxN), z: Math.max(3, F * 0.42 * Math.log2(l.shape[0] + 1) / Math.log2(maxC + 1)) };
-        return { f: Math.max(10, F * 0.13), z: 0, h: Math.max(8, F * Math.log10(l.shape[0] + 1) / Math.log10(maxUnits + 1)) };
+        return { f: Math.max(10, F * 0.13), z: 0, h: Math.max(8, 0.6 * F * Math.log10(l.shape[0] + 1) / Math.log10(maxUnits + 1)) };
     });
     const ob = 0.62;   // how far back a box's depth goes, per unit, to the right and up
     // beside the last row: the total, and under it the key
@@ -65,11 +65,11 @@ function plan(d, width, maxH) {
     let cs, labelW, D, F;
     for (cs of [SIZE.small, 14, 13, 12, 11]) {
         labelW = L.map(l => Math.max(textWidth(l.name, name), ...caption(l).map(t => textWidth(t, small(cs)))));
-        const feet = 3 * (cs + 4) + 12;
+        const feet = 3 * (cs + 4) + 12, feet2 = 2 * (cs + 4) + 12;   // the bars' captions have no size line
         const slotW = i => Math.max(labelW[i], D[i].f + D[i].z * ob) + gap;
         const rowW = idx => idx.reduce((t, i) => t + slotW(i), -gap);
         const tall = (idx, min = 0) => Math.max(min, ...idx.map(i => (D[i].h !== undefined ? D[i].h : D[i].f + D[i].z * ob)));
-        const height = () => head + tall(maps) + feet + (flats.length ? rowGap + head + tall(flats, sideH - head) + feet : 0) + (d.broken ? SIZE.text + 14 : 0);
+        const height = () => head + tall(maps) + feet + (flats.length ? rowGap + head + tall(flats, sideH - head - feet2) + feet2 : 0) + (d.broken ? SIZE.text + 14 : 0);
         F = 150;
         for (let i = 0; i < 30; i++) {
             D = dims(F);
@@ -82,7 +82,7 @@ function plan(d, width, maxH) {
             let y = head;
             for (const idx of [maps, flats]) {
                 if (!idx.length) continue;
-                const h = tall(idx, idx === flats ? sideH - head : 0), mid = y + h / 2;
+                const h = tall(idx, idx === flats ? sideH - head - feet2 : 0), mid = y + h / 2;   // the key may sit beside the bars' captions
                 let cx = Math.max(6, (width - rowW(idx) - (idx === flats ? sideW : 0)) / 2);
                 for (const i of idx) {
                     const w = slotW(i) - gap, it = { i, x: cx, w, f: D[i].f, z: D[i].z * ob, top: y, bottom: y + h, mid };
@@ -114,9 +114,9 @@ function hit(canvas, e) {
 
 function fillsOf(l, on, hover) {
     const dark = (document.documentElement.getAttribute('data-theme') || '').includes('dark'), k = dark ? 1.5 : 1;
-    if (on) return { name: 'gold', a: 0.32 * k, line: col('gold-strong') };
     const base = l.kind === 'input' ? ['ink', 0.12] : l.kind === 'conv' ? ['blue', 0.2] : l.kind === 'pool' ? ['blue', 0.09] : l.kind === 'error' ? ['red', 0.1] : ['ink', 0.07];
-    return { name: base[0], a: base[1] * k * (hover ? 1.6 : 1), line: l.kind === 'error' ? col('red') : col(base[0] === 'blue' ? 'blue' : 'axis') };
+    // picked: its own colour, outlined in gold, so the gold cell the window makes shows on it
+    return { name: base[0], a: base[1] * k * (hover || on ? 1.6 : 1), line: on ? col('gold-strong') : l.kind === 'error' ? col('red') : col(base[0] === 'blue' ? 'blue' : 'axis') };
 }
 
 function drawShape(ctx, l, it, on, hover) {
@@ -143,6 +143,25 @@ function arrow(ctx, pts) {
     ctx.beginPath(); pts.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
     const [x1, y1] = pts[pts.length - 2], [x2, y2] = pts[pts.length - 1], a = Math.atan2(y2 - y1, x2 - x1), h = 8;
     ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - h * Math.cos(a - 0.4), y2 - h * Math.sin(a - 0.4)); ctx.lineTo(x2 - h * Math.cos(a + 0.4), y2 - h * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill();
+}
+
+function drawWindow(ctx, l, lp, prev, sel) {
+    const P = shapeOf(prev), S = shapeOf(sel), k = l.kind === 'conv' ? l.k : 2;
+    const win = clamp(P.w * k / lp.shape[1], 12, P.w * 0.6), cell = clamp(S.w / l.shape[1], 6, S.w * 0.4);
+    // a third of the way in, on both, so the lines between them clear the boxes' edges
+    const wx = P.x + (P.w - win) * 0.3, wy = P.y + (P.h - win) * 0.3, sx = S.x + (S.w - cell) * 0.3, sy = S.y + (S.h - cell) * 0.3;
+    const gold = col('gold-strong'), z = l.kind === 'conv' ? P.z || 0 : 0;   // a pool works on one map at a time
+    ctx.strokeStyle = gold; ctx.lineWidth = 1.5;
+    if (z) {   // the window runs back through every channel: a gold bar into the box
+        const face = pts => { ctx.beginPath(); pts.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+        ctx.fillStyle = col('gold-strong', 0.3);
+        face([[wx, wy], [wx + z, wy - z], [wx + z + win, wy - z], [wx + win, wy]]);
+        face([[wx + win, wy], [wx + z + win, wy - z], [wx + z + win, wy - z + win], [wx + win, wy + win]]);
+    }
+    ctx.fillStyle = col('gold-strong', 0.55); ctx.fillRect(wx, wy, win, win); ctx.strokeRect(wx, wy, win, win);
+    ctx.fillStyle = gold; ctx.fillRect(sx, sy, cell, cell);
+    ctx.setLineDash([4, 3]); ctx.lineWidth = 1.3; ctx.beginPath();
+    ctx.moveTo(wx + win + z, wy - z); ctx.lineTo(sx, sy); ctx.moveTo(wx + win, wy + win); ctx.lineTo(sx, sy + cell); ctx.stroke(); ctx.setLineDash([]);
 }
 
 /** The key, its top-left corner at (x, y): a box whose sides are named height, width and channels. */
@@ -219,10 +238,15 @@ function renderNet(el, s, d, viz) {
         ctx.fillText(l.name, cx, it.top - 10);
         ctx.textBaseline = 'top'; ctx.font = fs.font(geo.cs);
         caption(l).forEach((t, j) => {
-            ctx.fillStyle = l.kind === 'error' ? col('red') : j === 2 ? col('muted') : col('ink');
+            ctx.fillStyle = l.kind === 'error' ? col('red') : t.endsWith('weights') ? col('muted') : col('ink');
             ctx.fillText(t, cx, it.bottom + 8 + j * (geo.cs + 4));
         });
     }
+
+    // the picked conv or pool: its window on the layer before (k × k, through all that layer's channels) and the
+    // one cell of one output map it makes, joined by dashed lines
+    const sel = its.find(it => it.i === at), prev = sel && its.find(it => it.i === at - 1);
+    if (sel && prev && (L[at].kind === 'conv' || L[at].kind === 'pool')) drawWindow(ctx, L[at], L[at - 1], prev, sel);
 
     // the total, after the last layer; or what went wrong
     const last = its[its.length - 1];
@@ -254,20 +278,23 @@ function layerHTML(s, d) {
     if (!l) return '';
     const share = d.total ? ` (${pct(l.weights / d.total)} of the network)` : '';
     const f = (a, b) => `<div class="math-formula-display"><code>${a}</code></div>${b ? `<p class="formula-desc">${b}</p>` : ''}`;
-    const head = `<p class="cd-layer-name"><strong>${esc(l.name)}</strong> <span class="cd-shape">${outWords(l)}</span></p>`;
+    const lp = L[(s.at ?? 0) - 1];
+    const io = lp ? `<div class="cd-io"><div><span>In</span>${outWords(lp)}</div><div><span>Out</span>${outWords(l)}</div></div>` : '';
+    const head = `<p class="cd-layer-name"><strong>${esc(l.name)}</strong> <span class="cd-shape">${lp ? '' : outWords(l)}</span></p>`;
     if (l.kind === 'input') return head + `<p>${P.what}: ${l.shape[0]} channel${l.shape[0] > 1 ? 's' : ''} of ${l.shape[1]}${x}${l.shape[2]} pixels, ${fmt(l.shape[0] * l.shape[1] * l.shape[2])} numbers. No weights.</p>`;
     if (l.kind === 'error') return head + `<p class="cd-bad">${esc(l.msg)}.</p><p class="formula-desc">out = ⌊(${l.n} + 2·${s.pad} − ${s.k}) / ${s.stride}⌋ + 1 is less than 1 here. Add padding, or use a smaller kernel, stride 1 or fewer blocks.</p>`;
     if (l.kind === 'conv') {
-        const o = l.shape[1];
-        return head + `<p>${l.cout} filters, each ${l.k}${x}${l.k}${x}${l.cin}, slide over the ${l.n}${x}${l.n} map${l.cin > 1 ? `, each summing over all ${l.cin} input channels` : ''}; then ReLU, which has no weights.</p>`
-            + f(`out = ⌊(${l.n} + 2·${l.pad} − ${l.k}) / ${l.stride}⌋ + 1 = ${o}`, `Each filter makes one ${o}${x}${o} map; ${l.cout} filters make ${l.cout} channels.`)
+        const o = l.shape[1], what = lp.kind === 'input' ? 'image' : 'maps';
+        return head + io + `<p>One filter is a ${l.k}${x}${l.k} window that runs through all ${l.cin} input channel${l.cin > 1 ? 's' : ''} (gold, on the ${what} before): ${l.k}·${l.k}·${l.cin} = ${l.k * l.k * l.cin} weights times the numbers under it, summed, give <strong>one number</strong>: the gold cell. `
+            + `Sliding it across the ${l.n}${x}${l.n} ${what} gives <strong>one ${o}${x}${o} map</strong>. ${l.cout} filters give <strong>${l.cout} maps</strong>. Then ReLU, which has no weights.</p>`
+            + f(`out = ⌊(${l.n} + 2·${l.pad} − ${l.k}) / ${l.stride}⌋ + 1 = ${o}`, 'The side of each map: n in, k the window, p the padding, s the stride.')
             + f(`${l.cout} × (${l.k}·${l.k}·${l.cin}) + ${l.cout} = ${fmt(l.weights)}`, `Weights per filter, times filters, plus one bias each${share}.`);
     }
-    if (l.kind === 'pool') return head + `<p>2${x}2 max pooling, stride 2: keeps the largest of each block. The ${l.shape[0]} channels stay; each side halves.</p>`
+    if (l.kind === 'pool') return head + io + `<p>A 2${x}2 window (gold, on one map) keeps the largest of the 4 numbers under it: one cell of the output. It steps by 2, so each side halves, and works on each map by itself, so the ${l.shape[0]} maps stay ${l.shape[0]}.</p>`
         + f(`⌊${l.n} / 2⌋ = ${l.shape[1]}`, 'No weights: it only picks.');
-    if (l.kind === 'flatten') return head + `<p>Lays the ${shapeText(l.from, x)} maps out in one row, for the fully connected layers.</p>`
+    if (l.kind === 'flatten') return head + io + `<p>Lays the ${shapeText(l.from, x)} maps out in one row, for the fully connected layers.</p>`
         + f(`${l.from.join(' · ')} = ${fmt(l.shape[0])}`, 'No weights.');
-    return head + `<p>${l.out ? 'The output: one score per class. ' : ''}Every one of the ${fmt(l.nin)} inputs connects to each of the ${fmt(l.nout)} units${l.out ? '' : ', then ReLU'}.</p>`
+    return head + io + `<p>${l.out ? 'The output: one score per class. ' : ''}Every one of the ${fmt(l.nin)} inputs connects to each of the ${fmt(l.nout)} units${l.out ? '' : ', then ReLU'}.</p>`
         + f(`${fmt(l.nin)} × ${fmt(l.nout)} + ${fmt(l.nout)} = ${fmt(l.weights)}`, `A weight per connection, plus one bias per unit${share}.`);
 }
 
