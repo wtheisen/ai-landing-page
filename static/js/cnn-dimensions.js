@@ -162,6 +162,14 @@ function drawWindow(ctx, l, lp, prev, sel) {
     ctx.fillStyle = gold; ctx.fillRect(sx, sy, cell, cell);
     ctx.setLineDash([4, 3]); ctx.lineWidth = 1.3; ctx.beginPath();
     ctx.moveTo(wx + win + z, wy - z); ctx.lineTo(sx, sy); ctx.moveTo(wx + win, wy + win); ctx.lineTo(sx, sy + cell); ctx.stroke(); ctx.setLineDash([]);
+    // name the filter by its full size, depth included: most diagrams draw it flat, and that's what hides it
+    const fs = FigureStyle.get(), tag = l.kind === 'conv' ? [`${k}×${k}×${lp.shape[0]}`, 'filter'] : ['2×2', 'window'];
+    ctx.font = fs.font(SIZE.small, 'bold'); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    tag.forEach((t, j) => {
+        const ty = wy + win + 4 + j * (SIZE.small + 2);
+        ctx.lineWidth = 4; ctx.strokeStyle = col('surface'); ctx.strokeText(t, wx + win / 2, ty);
+        ctx.fillStyle = gold; ctx.fillText(t, wx + win / 2, ty);
+    });
 }
 
 /** The key, its top-left corner at (x, y): a box whose sides are named height, width and channels. */
@@ -285,7 +293,7 @@ function layerHTML(s, d) {
     if (l.kind === 'error') return head + `<p class="cd-bad">${esc(l.msg)}.</p><p class="formula-desc">out = ⌊(${l.n} + 2·${s.pad} − ${s.k}) / ${s.stride}⌋ + 1 is less than 1 here. Add padding, or use a smaller kernel, stride 1 or fewer blocks.</p>`;
     if (l.kind === 'conv') {
         const o = l.shape[1], what = lp.kind === 'input' ? 'image' : 'maps';
-        return head + io + `<p>One filter is a ${l.k}${x}${l.k} window that runs through all ${l.cin} input channel${l.cin > 1 ? 's' : ''} (gold, on the ${what} before): ${l.k}·${l.k}·${l.cin} = ${l.k * l.k * l.cin} weights times the numbers under it, summed, give <strong>one number</strong>: the gold cell. `
+        return head + io + `<p>A filter is 3D: <strong>${l.k}${x}${l.k}${x}${l.cin}</strong>, as deep as its input (${l.cin} ${l.cin > 1 ? 'channels' : 'channel'}). <code>kernel_size=${l.k}</code> sets only its width and height; it covers every channel at once and never slides through them. On one spot its ${l.k}·${l.k}·${l.cin} = ${l.k * l.k * l.cin} weights times the numbers under it, summed, give <strong>one number</strong>: the gold cell. `
             + `Sliding it across the ${l.n}${x}${l.n} ${what} gives <strong>one ${o}${x}${o} map</strong>. ${l.cout} filters give <strong>${l.cout} maps</strong>. Then ReLU, which has no weights.</p>`
             + f(`out = ⌊(${l.n} + 2·${l.pad} − ${l.k}) / ${l.stride}⌋ + 1 = ${o}`, 'The side of each map: n in, k the window, p the padding, s the stride.')
             + f(`${l.cout} × (${l.k}·${l.k}·${l.cin}) + ${l.cout} = ${fmt(l.weights)}`, `Weights per filter, times filters, plus one bias each${share}.`);
