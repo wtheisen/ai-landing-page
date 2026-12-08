@@ -3,16 +3,14 @@
 .cnn-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4em 1em; }
 
 .cnn-pipe { margin: 0; }
-/* the pipeline on the left, what you read and click on the right: one screen on a laptop */
-.cnn-stage { display: flex; gap: 0 18px; align-items: flex-start; }
-.cnn-stage > .cnn-left { flex: 1 1 auto; min-width: 0; }
-/* the settings in a row under the pipeline; beside it, the code holds the kernel's weights, so the boxes are left to slides */
-.cnn-settings { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 6px 0 4px 12px; }
+/* the page: the pipeline's panel on the left with its settings in a bar under it; on the right "This cell" (the
+   arithmetic) and the tabs, Kernel first (its presets and the code, which holds the weights: the weight boxes are for
+   slides). The pipeline fits the window's height, so the whole left panel is one screen. */
+.cnn-footer { padding: 6px 12px; }
+.cnn-settings { display: flex; flex-wrap: wrap; gap: 6px 22px; }
 .cnn-settings > * { margin: 0 !important; }
-.cnn-side .cnn-weights { display: none; }
-.cnn-side { flex: 0 0 410px; padding: 4px 12px 8px 0; }
-.cnn-side .cnn-calc { margin: 0 0 14px; }
-@media (max-width: 991px) { .cnn-stage { display: block; } .cnn-side { padding: 0 12px 10px; } }
+html:not([data-embed]) .cnn-kernel-tab .cnn-weights { display: none; }
+.cnn-kernel-tab .cnn-kernel { margin-bottom: 10px; }
 .cnn-pipe canvas { display: block; width: 100%; aspect-ratio: 1.6; touch-action: manipulation; }
 .cnn-pipe canvas:focus-visible { outline: 2px solid var(--book-blue); outline-offset: -2px; }
 
@@ -51,12 +49,12 @@
 .cnn-table { font-size: 0.88em; }
 .cnn-table td:last-child { font-family: var(--viz-mono-font); }
 
-/* the kernel presets beside the pipeline (and in a slide's side column): an even two-column grid of separate buttons, the weights to their right */
-:is(.cnn-side, [data-viz-side]) .cnn-kernel { gap: 8px 12px; }
-:is(.cnn-side, [data-viz-side]) .cnn-kernel > .cnn-presets.btn-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; flex: 1 1 196px; }   /* below that the weights wrap under */
-:is(.cnn-side, [data-viz-side]) .cnn-presets > .btn { margin: 0 !important; border-radius: 6px !important; white-space: nowrap; padding-left: 2px; padding-right: 2px; font-size: 13px; }
-:is(.cnn-side, [data-viz-side]) .cnn-weights.size-5 { grid-template-columns: repeat(5, 34px); }
-:is(.cnn-side, [data-viz-side]) .cnn-weights.size-5 input { font-size: 12px; padding: 0; }
+/* the kernel presets in a slide's side column: an even two-column grid of separate buttons, the weights to their right */
+[data-viz-side] .cnn-kernel { gap: 8px 12px; }
+[data-viz-side] .cnn-kernel > .cnn-presets.btn-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; flex: 1 1 196px; }   /* below that the weights wrap under */
+[data-viz-side] .cnn-presets > .btn { margin: 0 !important; border-radius: 6px !important; white-space: nowrap; padding-left: 2px; padding-right: 2px; font-size: 13px; }
+[data-viz-side] .cnn-weights.size-5 { grid-template-columns: repeat(5, 34px); }
+[data-viz-side] .cnn-weights.size-5 input { font-size: 12px; padding: 0; }
 /* in a slide the runtime sizes the canvas to the frame and the pipeline fits inside it */
 [data-embed="fig"] .cnn-pipe canvas { aspect-ratio: auto; }
 
@@ -74,3 +72,4 @@
 .cnn-code input.nu { font: inherit; font-weight: 700; color: var(--book-red); background: transparent; border: 0; border-bottom: 1px dashed rgba(var(--book-red-rgb), 0.55); padding: 0; margin: 0; text-align: center; min-width: 1ch; }
 .cnn-code input.nu:focus { outline: none; background: rgba(var(--book-gold-rgb), 0.25); border-bottom-style: solid; }
 .cnn-code input.nu[readonly] { border-bottom-color: transparent; }
+.panel-body > .cnn-calc { margin: 0; }

@@ -220,7 +220,7 @@ function renderCalc(el, s, d, viz) {
     if (t.kind === 'conv') {
         const k = s.ksize, rows = Array.from({ length: k }, (_, m) => t.terms.filter(q => q.m === m));
         const nz = t.terms.filter(q => q.p !== 0);
-        el.innerHTML = `<div class="cnn-calc-head"><strong>Feature map (${t.r}, ${t.c})</strong> = Σ input × kernel over the ${k}×${k} window at (${t.r * s.stride}, ${t.c * s.stride})${d.p ? ' in the padded input' : ''}</div>`
+        el.innerHTML = `<div class="cnn-calc-head"><strong>Feature map (${t.r}, ${t.c})</strong> = Σ input × kernel, window at (${t.r * s.stride}, ${t.c * s.stride})${d.p ? ' of the padded input' : ''}</div>`
             + `<div class="cnn-calc-body"><table class="cnn-products" aria-label="Products of the window and the kernel">${rows.map(row => '<tr>' + row.map(q =>
                 `<td class="${q.p > 0 ? 'cnn-pos' : q.p < 0 ? 'cnn-neg' : ''}"><span>${short(q.x)}×${short(q.w)}</span></td>`).join('') + '</tr>').join('')}</table>`
             + `<div class="cnn-sum"><code>${nz.length ? nz.map(q => num(q.p)).join(' + ').replace(/\+ −/g, '− ') : '0'}</code><div>= <strong>${num(t.sum)}</strong>`
