@@ -141,6 +141,7 @@ if (!window._eaiFit) {
 // A figure with viz="address of a visualizer state" is a snapshot of that visualizer: the PDF and the editor show the
 // picture; the web page lays the live visualizer (its figure mode: the canvas alone) over the picture once it has
 // loaded and restored the state.
+function eaiVizLink(u) { var m = /[?&]link=([^&#]+)/.exec(u || ''); return m ? decodeURIComponent(m[1]) : null; }
 function eaiLiveFig(fig) {
   var u = fig.getAttribute('viz'); if (fig._viz || !u || !/^https?:\/\//.test(u)) return; fig._viz = 1; fig.classList.add('viz');
   var io = new IntersectionObserver(function (es) {
@@ -149,6 +150,15 @@ function eaiLiveFig(fig) {
     f.src = u + (u.indexOf('?') < 0 ? '?' : '&') + 'embed=fig&theme=light';
     var a = document.createElement('a'); a.className = 'vizl'; a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Live \u00b7 open the full tool \u2197';
     addEventListener('message', function on(e) { if (e.source !== f.contentWindow || !e.data || e.data.type !== 'eai-ready') return; removeEventListener('message', on); fig.classList.add('viz-on'); });
+    // the pieces of one visualizer laid out apart (link= in their addresses) follow each other: a change on one is
+    // given to the rest (a visualizer sends no change for a state it was given, so none comes back)
+    var link = eaiVizLink(u);
+    if (link) addEventListener('message', function (e) {
+      if (e.source !== f.contentWindow || !e.data || e.data.type !== 'eai-changed') return;
+      [].forEach.call(document.querySelectorAll('b-fig[viz] > iframe.vizf'), function (g) {
+        if (g !== f && g.contentWindow && eaiVizLink(g.parentNode.getAttribute('viz')) === link) g.contentWindow.postMessage({ type: 'eai-set-state', state: e.data.state }, '*');
+      });
+    });
     fig.appendChild(f); fig.appendChild(a);
   }, { rootMargin: '300px' }); io.observe(fig);
 }
@@ -455,7 +465,7 @@ function eaiRunCode() {
   function colabBar(block) {
     if (block._run) return; block._run = true;
     var out = block.nextElementSibling && block.nextElementSibling.tagName === 'B-OUT' ? block.nextElementSibling : null;
-    if (!out) { out = document.createElement('b-out'); out.className = 'run-new'; out.innerHTML = '<div class="label">Output</div><pre></pre>'; block.after(out); }
+    if (!out) { out = document.createElement('b-out'); out.className = 'run-new'; out.innerHTML = '<div class="label">Output</div><pre></pre>'; if (block.hasAttribute('data-view')) out.setAttribute('data-view', block.getAttribute('data-view')); block.after(out); }
     var bar = document.createElement('span'); bar.className = 'run-bar run-colab web-only';
     bar.innerHTML = '<span class="run-status"></span><span class="colab-tag" title="Needs a GPU, packages or a model the browser can\'t run">Colab only</span><button type="button" data-a="colab">Open in Colab ↗</button><button type="button" data-a="molab" hidden>Open in molab ↗</button>';
     out.querySelector('.label').appendChild(bar);
@@ -488,7 +498,7 @@ function eaiRunCode() {
     var storedFigs = out && out.querySelector(':scope > .run-figs') ? out.querySelector(':scope > .run-figs').cloneNode(true) : null;
     // a block with no printed output gets a collapsed one (just the Run bar, over the code's bottom right corner), so
     // making code runnable never adds height to a page; it opens once the code has run
-    if (!out) { out = document.createElement('b-out'); out.className = 'run-new'; out.innerHTML = '<div class="label">Output</div><pre></pre>'; block.after(out); }
+    if (!out) { out = document.createElement('b-out'); out.className = 'run-new'; out.innerHTML = '<div class="label">Output</div><pre></pre>'; if (block.hasAttribute('data-view')) out.setAttribute('data-view', block.getAttribute('data-view')); block.after(out); }
     var label = out.querySelector('.label'), bar = document.createElement('span'); bar.className = 'run-bar web-only';
     bar.innerHTML = '<span class="run-status"></span><button type="button" data-a="reset" hidden>Reset</button><button type="button" data-a="edit">Edit</button><button type="button" data-a="prior" title="Start Python over, run every code cell above this one in order, then this one" hidden>\u25b6\u25b6 Run prior</button><button type="button" data-a="run">\u25b6 Run</button>';
     label.appendChild(bar);
