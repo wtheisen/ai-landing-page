@@ -22,7 +22,7 @@ defineViz({
     dropParams: ['regression-data'], // read once at load; the points then travel in ?state=
     views: {
         scene: { el: '.reg-scene', figure: true },          // the 3D landscape, its view buttons and Reset
-        penalty: { el: '.reg-type-toggle' },               // None, L1, L2, Elastic
+        penalty: { el: '#reg-penalty' },                    // None, L1, L2, Elastic
         surfaces: { el: '#reg-surface-toggles' },          // the surfaces shown
         budget: { el: '#reg-budget-control' },             // budget t
         strength: { el: '#reg-lambda-control' },           // strength λ (linked to t)

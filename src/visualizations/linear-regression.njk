@@ -22,10 +22,8 @@ cardImage: static/img/vis_cards/linear-regression.png
 ---
 
 {% from "components/info-tabs.njk" import infoTabs %}
-{% from "components/speed-control.njk" import speedControl %}
-{% from "components/stepper-control.njk" import stepperControl %}
 
-<link rel="stylesheet" href="static/css/linear-regression.css?v=runtime-7">
+<link rel="stylesheet" href="static/css/linear-regression.css?v=kit-1">
 
 <div class="row" id="main-content">
     {% include "components/share-button.njk" %}
@@ -33,8 +31,8 @@ cardImage: static/img/vis_cards/linear-regression.png
     <div class="col-md-7">
         <div class="panel panel-default lr-main-panel">
             <div class="panel-heading">
-                <div class="panel-heading-content lr-data-row">
-                    <select id="dataset-select" class="form-control input-sm" title="Dataset">
+                <div class="panel-heading-content lr-data-row vc-row">
+                    <div class="vc vc-select"><label for="dataset-select">Data</label><select id="dataset-select" class="form-control input-sm" title="Dataset">
                             <option value="custom" selected>Custom (click to add)</option>
                             <option value="linear">Linear + Noise</option>
                             <option value="quadratic">Quadratic</option>
@@ -43,23 +41,23 @@ cardImage: static/img/vis_cards/linear-regression.png
                             <option value="outliers">With Outliers</option>
                             <option value="nd-football">Notre Dame football: yards → points</option>
                             <option value="nd-five">Notre Dame: five games (worked example)</option>
-                        </select>
-                    <select id="method-select" class="form-control input-sm" title="Method">
+                        </select></div>
+                    <div class="vc vc-select"><label for="method-select">Method</label><select id="method-select" class="form-control input-sm" title="Method">
                             <option value="normal" selected>Normal Equation</option>
                             <option value="gradient">Gradient Descent</option>
-                        </select>
+                        </select></div>
                     <div class="edit-toolbar active" id="edit-toolbar">
-                        <div class="btn-group edit-mode-buttons" role="group">
+                        <div class="vc vc-segmented" role="group" aria-label="Click to"><div class="btn-group btn-group-sm edit-mode-buttons">
                             <button type="button" class="btn btn-sm btn-default active" data-mode="add" title="Add data points">
                                 <i class="fa fa-plus"></i>
                             </button>
                             <button type="button" class="btn btn-sm btn-default" data-mode="delete" title="Delete points">
                                 <i class="fa fa-minus"></i>
                             </button>
-                        </div>
-                        <button id="btn-clear-points" class="btn btn-sm btn-danger" title="Clear all points">
-                            <i class="fa fa-trash"></i>
-                        </button>
+                        </div></div>
+                        <div class="vc vc-button"><button id="btn-clear-points" class="btn btn-sm btn-default" title="Clear all points">
+                            <i class="fa fa-trash"></i> Clear
+                        </button></div>
                     </div>
                 </div>
             </div>
@@ -69,27 +67,18 @@ cardImage: static/img/vis_cards/linear-regression.png
                 </div>
             </div>
             <div class="panel-footer lr-footer">
-                <div class="lr-footer-controls">
-                    <div class="btn-toolbar" role="toolbar">
-                        <button id="btn-fit" class="btn btn-sm btn-success" title="Fit line">
-                            <i class="fa fa-play"></i> Fit
-                        </button>
-                        <button id="btn-step" class="btn btn-sm btn-info" title="Step (GD mode)" disabled>
-                            <i class="fa fa-step-forward"></i>
-                        </button>
-                        <button id="btn-reset" class="btn btn-sm btn-danger" title="Reset fit">
-                            <i class="fa fa-refresh"></i>
-                        </button>
+                <div class="lr-footer-controls viz-controls">
+                    <div class="vc-row">
+                        <div class="vc vc-button"><button id="btn-fit" class="btn btn-sm btn-success" title="Fit line"><i class="fa fa-play"></i> Fit</button></div>
+                        <div class="vc vc-button"><button id="btn-step" class="btn btn-sm btn-default" title="Step (gradient descent)" aria-label="Step" disabled><i class="fa fa-step-forward"></i> Step</button></div>
+                        <div class="vc vc-button"><button id="btn-reset" class="btn btn-sm btn-default" title="Reset fit" aria-label="Reset fit"><i class="fa fa-refresh"></i> Reset</button></div>
+                        <div class="vc vc-slider"><label for="speed-slider"><i class="fa fa-tachometer" aria-hidden="true"></i> Speed</label><input type="range" id="speed-slider" min="1" max="10" value="6"></div>
+                        <span id="playback-step" class="lr-footer-status">Ready</span>
                     </div>
-                    <div class="lr-gd-inline" id="gd-options" style="display: none;">
-                        <label>LR:</label>
-                        <input type="range" id="lr-slider" min="0.001" max="0.5" step="0.001" value="0.02">
-                        <span id="lr-value" class="range-value">0.020</span>
-                        <label>Iters:</label>
-                        {{ stepperControl(id='iter', value='100', title='', inputWidth='48px') }}
+                    <div class="vc-row" id="gd-options" style="display: none;">
+                        <div class="vc vc-slider"><label for="lr-slider">Learning rate</label><input type="range" id="lr-slider" min="0.001" max="0.5" step="0.001" value="0.02"><output id="lr-value" class="vc-value" for="lr-slider">0.020</output></div>
+                        <div class="vc vc-stepper" role="group" aria-label="Iterations"><span class="vc-label">Iterations</span><span class="vc-stepper-box"><button type="button" id="iter-minus" class="btn btn-default btn-sm vc-step" title="Fewer iterations" aria-label="Fewer iterations">−</button><output id="iter-value" class="vc-value">100</output><button type="button" id="iter-plus" class="btn btn-default btn-sm vc-step" title="More iterations" aria-label="More iterations">+</button></span></div>
                     </div>
-                    {{ speedControl(value='6') }}
-                    <span id="playback-step" class="lr-footer-status">Ready</span>
                 </div>
             </div>
         </div>
@@ -107,15 +96,11 @@ cardImage: static/img/vis_cards/linear-regression.png
                     <span class="lr-eq-op">+</span>
                     <span class="lr-eq-b">5.00</span>
                 </div>
-                <div class="lr-degree-controls">
-                        <button id="btn-remove-term" class="btn btn-sm btn-default" title="Remove highest term" disabled>
-                            <i class="fa fa-minus"></i>
-                        </button>
-                        <span id="lr-degree-label" class="lr-degree-label">Linear</span>
-                        <button id="btn-add-term" class="btn btn-sm btn-default" title="Add polynomial term">
-                            <i class="fa fa-plus"></i>
-                        </button>
-                    </div>
+                <div class="vc vc-stepper lr-degree-controls" role="group" aria-label="Degree"><span class="vc-stepper-box">
+                        <button type="button" id="btn-remove-term" class="btn btn-default btn-sm vc-step" title="Remove highest term" aria-label="Remove highest term" disabled>−</button>
+                        <output id="lr-degree-label" class="vc-value lr-degree-label">Linear</output>
+                        <button type="button" id="btn-add-term" class="btn btn-default btn-sm vc-step" title="Add polynomial term" aria-label="Add polynomial term">+</button>
+                    </span></div>
                 <span class="lr-header-metrics">
                     <span class="lr-header-metric" id="header-mse" title="Mean Squared Error">MSE <span>-</span></span>
                     <span class="lr-header-metric" id="header-r2" title="R-squared">R² <span>-</span></span>

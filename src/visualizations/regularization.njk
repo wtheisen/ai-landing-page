@@ -23,7 +23,7 @@ cardImage: static/img/vis_cards/regularization.png
 
 {% from "components/info-tabs.njk" import infoTabs %}
 
-<link rel="stylesheet" href="static/css/regularization.css?v=runtime-7">
+<link rel="stylesheet" href="static/css/regularization.css?v=kit-1">
 <script src="static/js/regularization-scene.js?v=figure-snapshot-1"></script>
 <script src="static/js/regularized-regression.js?v=equivalent-formulations-1"></script>
 
@@ -34,36 +34,31 @@ cardImage: static/img/vis_cards/regularization.png
         <div class="panel panel-default">
             <div class="panel-heading reg-weight-heading"><span class="panel-title">Weight space</span><div id="reg-model-legend" class="reg-model-legend"><span id="reg-model-loss-key"><i></i>Loss <b>L(w)</b></span><span id="reg-model-penalty-key"><i></i>Penalty <b>λR(w)</b></span><span id="reg-model-budget-key"><i></i>Budget <b>R(w) ≤ t</b></span><span id="reg-model-total-key" hidden><i></i>Combined Objective <b>L(w) + λR(w)</b></span></div></div>
             <div class="panel-body">
-                <div class="reg-scene"><div class="reg-viewport-toolbar">                    <div class="btn-group btn-group-sm reg-view-toggle" role="group">
+                <div class="reg-scene"><div class="reg-viewport-toolbar vc-row">
+                    <div class="vc vc-segmented" role="group" aria-label="View"><div class="btn-group btn-group-sm reg-view-toggle">
                         <button type="button" class="btn btn-default active" data-view="3d"><i class="fa fa-cube"></i> 3D</button>
                         <button type="button" class="btn btn-default" data-view="top">2D Top</button><button type="button" class="btn btn-default" data-view="side">2D Side</button><button type="button" class="btn btn-default" data-view="contour" hidden>Contours (fallback)</button>
-                    </div><button type="button" id="reg-optimal-fit" class="btn btn-default btn-sm" title="Reset fit and camera view">Reset</button></div><canvas id="reg-3d-canvas" tabindex="0" aria-label="3D loss and penalty surfaces. Drag or use arrow keys to orbit, scroll to zoom, shift-drag to pan."></canvas><div id="reg-scene-labels" aria-hidden="true" data-fig-overlay></div></div>
+                    </div></div>
+                    <div class="vc vc-button"><button type="button" id="reg-optimal-fit" class="btn btn-default btn-sm" title="Reset fit and camera view">Reset</button></div></div><canvas id="reg-3d-canvas" tabindex="0" aria-label="3D loss and penalty surfaces. Drag or use arrow keys to orbit, scroll to zoom, shift-drag to pan."></canvas><div id="reg-scene-labels" aria-hidden="true" data-fig-overlay></div></div>
                 <canvas id="reg-contour-canvas" aria-label="Weight space. Drag to choose intercept and slope." style="display:none;"></canvas>
-                <div class="reg-view-options">
-                    <div class="btn-group btn-group-sm reg-type-toggle" role="group">
+                <div class="viz-controls reg-controls">
+                <div class="vc-row">
+                    <div id="reg-penalty" class="vc vc-segmented" role="group" aria-label="Penalty"><span class="vc-label">Penalty</span><div class="btn-group btn-group-sm reg-type-toggle">
                         <button type="button" class="btn btn-default" data-reg="none">None</button>
                         <button type="button" class="btn btn-default" data-reg="l1">L1</button>
                         <button type="button" class="btn btn-default active" data-reg="l2">L2</button>
                         <button type="button" class="btn btn-default" data-reg="elastic">Elastic</button>
+                    </div></div>
+                    <div class="vc-row" id="reg-surface-toggles" role="group" aria-label="Surfaces shown">
+                        <label class="vc vc-toggle"><input type="checkbox" data-layer="showLoss" checked> Loss</label>
+                        <label class="vc vc-toggle"><input type="checkbox" data-layer="showConstraint" checked aria-describedby="reg-budget-explanation"> Budget</label>
+                        <label class="vc vc-toggle"><input type="checkbox" data-layer="showPenalty" checked> Penalty</label>
+                        <label class="vc vc-toggle"><input type="checkbox" data-layer="showTotal"> Combined</label>
                     </div>
-
-                <div class="reg-surface-toggles" id="reg-surface-toggles" role="group" aria-label="Surface to display">
-                    <label class="reg-layer-option"><input type="checkbox" data-layer="showLoss" checked> Loss</label>
-                    <label class="reg-layer-option"><input type="checkbox" data-layer="showConstraint" checked aria-describedby="reg-budget-explanation"> Budget</label>
-                    <label class="reg-layer-option"><input type="checkbox" data-layer="showPenalty" checked> Penalty</label>
-                    <label class="reg-layer-option"><input type="checkbox" data-layer="showTotal"> Combined</label>
                 </div>
+                <div class="vc-row" id="reg-budget-control"><div class="vc vc-slider reg-linked"><label for="reg-budget-slider">Weight budget t</label><input id="reg-budget-slider" type="range" min="0" max="10" step="0.05" value="1"><output class="vc-value" id="reg-budget-badge" for="reg-budget-slider">t = <span id="reg-budget-value">1.00</span></output></div></div>
+                <div class="vc-row" id="reg-lambda-control"><div class="vc vc-slider reg-linked"><label for="reg-lambda-slider">Strength &lambda;</label><input type="range" id="reg-lambda-slider" min="0" max="3" step="0.05" value="1"><output class="vc-value" id="reg-strength-badge" for="reg-lambda-slider">λ = <span id="reg-lambda-value">1.00</span></output></div></div>
                 </div>
-                <div class="reg-experiment-controls reg-inline-controls"><div class="panel-body">
-                <div id="reg-budget-control" class="reg-primary-control"><div class="option-row"><label for="reg-budget-slider">Weight budget t</label><span class="reg-slider-value-box" id="reg-budget-badge">t = <span id="reg-budget-value">1.00</span></span><input id="reg-budget-slider" type="range" min="0" max="10" step="0.05" value="1"></div></div>
-                <div id="reg-lambda-control" class="reg-primary-control">
-                    <div class="option-row">
-                            <label for="reg-lambda-slider">Regularization strength &lambda;</label>
-                            <span class="reg-slider-value-box" id="reg-strength-badge">λ = <span id="reg-lambda-value">1.00</span></span>
-                            <input type="range" id="reg-lambda-slider" min="0" max="3" step="0.05" value="1">
-                        </div>
-                </div>
-                </div></div>
 
             </div>
         </div>
@@ -134,10 +129,10 @@ cardImage: static/img/vis_cards/regularization.png
                     <section id="reg-data-panel">
 
                     <canvas id="reg-data-canvas" aria-label="Regression data and fitted lines. Click to add a point; shift-click to remove a point."></canvas>
-                    <div class="reg-data-source"><label for="reg-dataset">Data</label><select id="reg-dataset" class="form-control input-sm"><option value="linear">Linear + noise</option><option value="outlier">With an outlier</option><option value="flat">Weak relationship</option></select><button id="reg-data-reset" class="btn btn-default btn-sm">Reset data</button></div>
+                    <div class="vc-row reg-data-source"><div class="vc vc-select"><label for="reg-dataset">Data</label><select id="reg-dataset" class="form-control input-sm"><option value="linear">Linear + noise</option><option value="outlier">With an outlier</option><option value="flat">Weak relationship</option></select></div><div class="vc vc-button"><button id="reg-data-reset" class="btn btn-default btn-sm">Reset data</button></div></div>
                     <p class="reg-plot-note">Drag the line to shift it · Shift-drag to rotate it · Click to add a point · Shift-click to remove · Both lines refit immediately; axes stay fixed. Soft blue dashed: unregularized fit · Light violet: optimal fit · Soft amber: selected line</p>
                     <div class="reg-readout" id="reg-live-readout" aria-live="polite"></div>
-                    <label class="reg-bias-option"><input id="reg-penalize-intercept" type="checkbox" checked> Also penalize the intercept</label>
+                    <div class="vc-row"><label class="vc vc-toggle"><input id="reg-penalize-intercept" type="checkbox" checked> Also penalize the intercept</label></div>
                     <p id="reg-fit-explanation" class="reg-plot-note">Model: y = b + mx. The landscape uses these points’ mean squared error. By default, both intercept b and slope m are penalized, producing a bowl or pyramid. Uncheck the intercept option to penalize only the slope, producing a trough.</p>
                 </section>
 
@@ -147,7 +142,7 @@ cardImage: static/img/vis_cards/regularization.png
                     </div>
                 '},
                 {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '
-                    <div class="reg-controls-panel">
+                    <div class="reg-controls-panel viz-controls">
                         <h4>Reading the plot</h4>
                 <p id="reg-budget-explanation" class="reg-plot-note" hidden>The equivalent budget t = R(w*) is calculated at the optimum for λ. The linked sliders show the matching constraint R(w) ≤ t.</p>
                 <p id="reg-pan-controls" class="reg-plot-note"><span id="reg-pan-help">Trackpad: click-drag to pan · Two-finger swipe to rotate · Pinch to zoom.</span></p>
@@ -155,73 +150,36 @@ cardImage: static/img/vis_cards/regularization.png
 
                 <p class="reg-plot-note" id="reg-scale-note">Linear height preserves the curve shape. Use vertical stretch to emphasize the sides.</p>
                         <h4>View settings</h4>
-                        <div class="reg-height-controls"><label for="reg-input-device">Input device</label><select id="reg-input-device" class="form-control input-sm"><option value="trackpad" selected>Trackpad</option><option value="mouse">Mouse</option></select></div>
-                <div id="reg-camera-controls" class="reg-camera-controls" role="group" aria-label="Camera zoom">
-                    <button type="button" id="reg-zoom-out" class="btn btn-default btn-sm" aria-label="Zoom out">−</button>
-                    <output id="reg-zoom-value">100% · weights ±3.0</output>
-                    <button type="button" id="reg-zoom-in" class="btn btn-default btn-sm" aria-label="Zoom in">+</button>
-                    <button type="button" id="reg-camera-reset" class="reg-camera-reset" title="Reset camera">Reset view</button>
+                        <div class="vc-row"><div class="vc vc-select"><label for="reg-input-device">Input device</label><select id="reg-input-device" class="form-control input-sm"><option value="trackpad" selected>Trackpad</option><option value="mouse">Mouse</option></select></div></div>
+                <div id="reg-camera-controls" class="vc-row">
+                    <div class="vc vc-stepper" role="group" aria-label="Camera zoom"><span class="vc-label">Zoom</span><span class="vc-stepper-box"><button type="button" id="reg-zoom-out" class="btn btn-default btn-sm vc-step" aria-label="Zoom out">−</button><output id="reg-zoom-value" class="vc-value">100%</output><button type="button" id="reg-zoom-in" class="btn btn-default btn-sm vc-step" aria-label="Zoom in">+</button></span></div>
+                    <div class="vc vc-button"><button type="button" id="reg-camera-reset" class="btn btn-default btn-sm" title="Reset camera">Reset view</button></div>
                 </div>
-                <div id="reg-height-controls" class="reg-height-controls">
-                    <label for="reg-height-mode">Height</label>
-                    <select id="reg-height-mode" class="form-control input-sm"><option value="linear">Linear (true shape)</option><option value="log">Log (compressed)</option></select>
-                    <label for="reg-stretch">Vertical stretch</label>
-                    <input id="reg-stretch" type="range" min="0.5" max="2.5" step="0.1" value="1.3">
-                    <output id="reg-stretch-value">1.3×</output>
+                <div id="reg-height-controls" class="vc-row">
+                    <div class="vc vc-select"><label for="reg-height-mode">Height</label><select id="reg-height-mode" class="form-control input-sm"><option value="linear">Linear (true shape)</option><option value="log">Log (compressed)</option></select></div>
+                    <div class="vc vc-slider"><label for="reg-stretch">Vertical stretch</label><input id="reg-stretch" type="range" min="0.5" max="2.5" step="0.1" value="1.3"><output id="reg-stretch-value" class="vc-value" for="reg-stretch">1.3×</output></div>
                 </div>
-                <div id="reg-rim-controls" class="reg-height-controls">
-                    <label><input id="reg-auto-height" type="checkbox" checked> Fit height to optimum + selected weights</label>
-                    <label for="reg-rim-height">Manual rim height above minimum</label>
-                    <input id="reg-rim-height" type="range" min="0.1" max="18" step="0.1" value="6">
-                    <output id="reg-rim-value">6</output>
+                <div id="reg-rim-controls" class="vc-row">
+                    <label class="vc vc-toggle"><input id="reg-auto-height" type="checkbox" checked> Fit height to optimum + selected weights</label>
+                    <div class="vc vc-slider"><label for="reg-rim-height">Rim height</label><input id="reg-rim-height" type="range" min="0.1" max="18" step="0.1" value="6"><output id="reg-rim-value" class="vc-value" for="reg-rim-height">6</output></div>
                 </div>
-                <div id="reg-component-controls" class="reg-component-controls">
-                    <label><input id="reg-components" type="checkbox"> Compare loss + penalty wireframes</label>
+                <div id="reg-component-controls" class="vc-row">
+                    <label class="vc vc-toggle"><input id="reg-components" type="checkbox"> Compare loss + penalty wireframes</label>
                     <span class="reg-component-legend"><span>Loss</span> &middot; <span>Penalty</span> &middot; reference overlays</span>
                 </div>
 
                 <p id="reg-scene-help" class="reg-plot-note">Drag to orbit 360° · Scroll to zoom · Shift-drag or right-drag to pan · Touch: pinch and two-finger pan</p>
                         <h4>Loss settings</h4>
-                        <div class="option-row">
-                            <label>Eccentricity:</label>
-                            <input type="range" id="reg-ecc-slider" min="1" max="8" step="0.5" value="4">
-                            <span id="reg-ecc-value" class="range-value">4.0</span>
-                        </div>
-                        <div class="option-row">
-                            <label>Loss center w<sub>0</sub>:</label>
-                            <input type="range" id="reg-cx-slider" min="-2" max="2" step="0.1" value="1.5">
-                            <span id="reg-cx-value" class="range-value">1.50</span>
-                        </div>
-                        <div class="option-row">
-                            <label>Loss center w<sub>1</sub>:</label>
-                            <input type="range" id="reg-cy-slider" min="-2" max="2" step="0.1" value="1.0">
-                            <span id="reg-cy-value" class="range-value">1.00</span>
-                        </div>
-                        <div class="option-row">
-                            <label>Elastic &alpha;:</label>
-                            <input type="range" id="reg-alpha-slider" min="0" max="1" step="0.05" value="0.5">
-                            <span id="reg-alpha-value" class="range-value">0.50</span>
-                        </div>
-                        <div class="option-row">
-                            <label>Loss rotation:</label>
-                            <input type="range" id="reg-rot-slider" min="0" max="90" step="5" value="30">
-                            <span id="reg-rot-value" class="range-value">30&deg;</span>
-                        </div>
-                        <div style="margin-top:4px;padding-top:8px;border-top:1px solid var(--viz-border);font-size:11px;font-weight:600;color:var(--viz-text-muted);">
-                            <i class="fa fa-circle"></i> Gradient Descent
-                        </div>
-                        <div class="option-row">
-                            <label>Learning rate:</label>
-                            <input type="range" id="reg-lr-slider" min="0.005" max="0.3" step="0.005" value="0.05">
-                            <span id="reg-lr-value" class="range-value">0.050</span>
-                        </div>
-                        <div class="reg-actions-row">
-                            <button id="reg-clear-path-btn" class="btn btn-sm btn-default">
-                                <i class="fa fa-eraser"></i> Clear Path
-                            </button>
-                            <button id="reg-reset-btn" class="btn btn-sm btn-danger">
-                                <i class="fa fa-undo"></i> Reset
-                            </button>
+                        <div class="vc-row"><div class="vc vc-slider"><label for="reg-ecc-slider">Eccentricity</label><input type="range" id="reg-ecc-slider" min="1" max="8" step="0.5" value="4"><output class="vc-value" id="reg-ecc-value" for="reg-ecc-slider">4.0</output></div></div>
+                        <div class="vc-row"><div class="vc vc-slider"><label for="reg-cx-slider">Loss center w<sub>0</sub></label><input type="range" id="reg-cx-slider" min="-2" max="2" step="0.1" value="1.5"><output class="vc-value" id="reg-cx-value" for="reg-cx-slider">1.50</output></div></div>
+                        <div class="vc-row"><div class="vc vc-slider"><label for="reg-cy-slider">Loss center w<sub>1</sub></label><input type="range" id="reg-cy-slider" min="-2" max="2" step="0.1" value="1.0"><output class="vc-value" id="reg-cy-value" for="reg-cy-slider">1.00</output></div></div>
+                        <div class="vc-row"><div class="vc vc-slider"><label for="reg-alpha-slider">Elastic &alpha;</label><input type="range" id="reg-alpha-slider" min="0" max="1" step="0.05" value="0.5"><output class="vc-value" id="reg-alpha-value" for="reg-alpha-slider">0.50</output></div></div>
+                        <div class="vc-row"><div class="vc vc-slider"><label for="reg-rot-slider">Loss rotation</label><input type="range" id="reg-rot-slider" min="0" max="90" step="5" value="30"><output class="vc-value" id="reg-rot-value" for="reg-rot-slider">30&deg;</output></div></div>
+                        <h4>Gradient descent</h4>
+                        <div class="vc-row"><div class="vc vc-slider"><label for="reg-lr-slider">Learning rate</label><input type="range" id="reg-lr-slider" min="0.005" max="0.3" step="0.005" value="0.05"><output class="vc-value" id="reg-lr-value" for="reg-lr-slider">0.050</output></div></div>
+                        <div class="vc-row">
+                            <div class="vc vc-button"><button id="reg-clear-path-btn" class="btn btn-sm btn-default"><i class="fa fa-eraser"></i> Clear path</button></div>
+                            <div class="vc vc-button"><button id="reg-reset-btn" class="btn btn-sm btn-default"><i class="fa fa-undo"></i> Reset all</button></div>
                         </div>
                     </div>
                 '}
