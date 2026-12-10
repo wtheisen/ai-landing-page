@@ -39,7 +39,7 @@ test('v1, frozen: outline on the square, 5 × 5, stride 2, same padding, average
     const st = { v: 1, image: 'square', pixels: null, kernel: 'outline', weights: null, ksize: 5, stride: 2, pad: 'same', relu: false, pool: 'avg', at: ['pool', 1, 0], sweep: false };
     const s = await loadFrom(stateParam(st));
     const { v, ...rest } = st;
-    assert.deepEqual(s, { ...rest, rgb: false, ch: 0 });   // saved before 3D mode: opens flat
+    assert.deepEqual(s, { ...rest, rgb: false, ch: 0, levels: 1 });   // saved before 3D mode: opens flat (and before levels: 0 to 1)
     const m = await model(), d = m.derive(s);
     assert.deepEqual([d.conv, d.pooled.length, d.detail.kind], [4, 2, 'pool']);
 });
@@ -59,7 +59,7 @@ test('v1, frozen: 3D mode, a hand-edited 3 × 3 × 3 kernel, the blue channel in
     const st = { v: 1, image: 'square', pixels: null, kernel: 'custom', weights, ksize: 3, stride: 1, pad: 'valid', relu: false, pool: 'none', at: ['conv', 0, 0], sweep: false, rgb: true, ch: 2 };
     const s = await loadFrom(stateParam(st));
     const { v, ...rest } = st;
-    assert.deepEqual(s, rest);
+    assert.deepEqual(s, { ...rest, levels: 1 });   // saved before levels: 0 to 1
     const m = await model(), d = m.derive(s);
     // red's centre minus blue's centre: the square's pixel x minus (1 − x)
     const x = d.imgs[0][1][1];

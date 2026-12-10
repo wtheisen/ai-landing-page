@@ -33,8 +33,9 @@ const fill = (k, v) => Array.from({ length: k }, () => Array(k).fill(v));
 const centre = (k, v, rest = 0) => { const m = fill(k, rest); m[k >> 1][k >> 1] = v; return m; };
 export const KERNELS = {
     identity: { label: 'Identity', 3: centre(3, 1), 5: centre(5, 1), note: 'copies the input' },
-    'edge-v': { label: 'Vertical edges', 3: [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]], 5: Array(5).fill([-1, -1, 0, 1, 1]).map(r => r.slice()), note: 'right minus left: lights up where brightness changes across' },
-    'edge-h': { label: 'Horizontal edges', 3: [[-1, -1, -1], [0, 0, 0], [1, 1, 1]], 5: [[-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1], [0, 0, 0, 0, 0], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1]], note: 'below minus above: lights up where brightness changes downward' },
+    // as the CNN lecture's filters (Eric, 2026-12-10): left minus right, top minus bottom
+    'edge-v': { label: 'Vertical edges', 3: [[1, 0, -1], [1, 0, -1], [1, 0, -1]], 5: Array(5).fill([1, 1, 0, -1, -1]).map(r => r.slice()), note: 'left minus right: lights up where brightness changes across' },
+    'edge-h': { label: 'Horizontal edges', 3: [[1, 1, 1], [0, 0, 0], [-1, -1, -1]], 5: [[1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1]], note: 'above minus below: lights up where brightness changes from top to bottom' },
     outline: { label: 'Outline', 3: centre(3, 8, -1), 5: centre(5, 24, -1), note: 'centre minus its neighbours: zero on flat areas, large at outlines' },
     sharpen: { label: 'Sharpen', 3: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]], 5: [[0, 0, -1, 0, 0], [0, -1, -2, -1, 0], [-1, -2, 17, -2, -1], [0, -1, -2, -1, 0], [0, 0, -1, 0, 0]], note: 'the pixel, plus how much it differs from its neighbours' },
     blur: { label: 'Blur (average)', 3: fill(3, 1 / 9), 5: fill(5, 1 / 25), note: 'the average of the window' },
@@ -50,9 +51,11 @@ const r4 = v => Math.round(v * 1e4) / 1e4;
 export const padOf = s => (s.pad === 'same' ? s.ksize >> 1 : 0);
 export const outSize = (n, k, stride, p) => Math.max(0, Math.floor((n - k + 2 * p) / stride) + 1);
 
+/** The input, 0 to 1, or (levels 16) whole numbers 0 to 16, as the lecture's handwritten digits are (Eric, 2026-12-10). */
 export function imageOf(s) {
-    if (Array.isArray(s.pixels)) return Array.from({ length: N }, (_, r) => s.pixels.slice(r * N, r * N + N));
-    return IMAGES[s.image].px.map(r => r.slice());
+    const L = s.levels > 1 ? s.levels : 1, up = v => (L === 1 ? v : Math.round(v * L * 1e4) / 1e4);
+    if (Array.isArray(s.pixels)) return Array.from({ length: N }, (_, r) => s.pixels.slice(r * N, r * N + N).map(up));
+    return IMAGES[s.image].px.map(r => r.map(up));
 }
 
 export const CHANNELS = [{ name: 'red', colour: 'red' }, { name: 'green', colour: 'green' }, { name: 'blue', colour: 'blue' }];
@@ -116,7 +119,7 @@ export function receptive(s, i, j) {
 export const STATE_VERSION = 1;
 export const STATE_DEFAULTS = {
     image: 'seven', pixels: null, kernel: 'edge-v', weights: null, ksize: 3, stride: 1, pad: 'valid',
-    relu: true, pool: 'max', at: ['conv', 1, 1], sweep: false, rgb: false, ch: 0,
+    relu: true, pool: 'max', at: ['conv', 1, 1], sweep: false, rgb: false, ch: 0, levels: 1,
 };
 /**
  * The old page's params: base.njk bound a URLStateManager to its selects (id minus -select), rewriting the URL on every
@@ -150,6 +153,7 @@ export function normalizeState(s) {
     out.pool = ['max', 'avg', 'none'].includes(out.pool) ? out.pool : D.pool;
     out.rgb = out.rgb === true;   // 3D: three channels and a k × k × 3 kernel; ch is the channel in front
     out.ch = out.rgb && [0, 1, 2].includes(out.ch) ? out.ch : 0;
+    out.levels = +out.levels === 16 && !out.rgb ? 16 : 1;   // pixels shown and computed as 0 to 16 (2D only: 3D makes its colours from 0 to 1)
     const num = v => (Number.isFinite(+v) && v !== null && v !== '' ? +v : 0);
     out.pixels = Array.isArray(out.pixels) && out.pixels.length === N * N ? out.pixels.map(v => r4(clamp(num(v), 0, 1))) : null;
     if (out.kernel === 'custom' || Array.isArray(out.weights)) {

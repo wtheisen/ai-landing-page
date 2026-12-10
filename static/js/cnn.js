@@ -196,7 +196,7 @@ function renderPipe(el, s, d, viz) {
             if (h[0] === 'in') {   // paint: toggle a real (unpadded) pixel between 0 and 1
                 const p = padOf(st), r = h[1] - p, c = h[2] - p;
                 if (r < 0 || c < 0 || r >= N || c >= N) return;
-                const px = viz.derived().img.flat();
+                const px = viz.derived().img.flat().map(v => v / (st.levels || 1));   // (stored 0 to 1 whatever the levels)
                 px[r * N + c] = px[r * N + c] >= 0.5 ? 0 : 1;
                 return viz.set({ pixels: px });
             }
@@ -230,8 +230,8 @@ function renderPipe(el, s, d, viz) {
     const strong = (document.documentElement.getAttribute('data-theme') || '').includes('dark') ? 0.75 : 0.5;   // a dark surface needs more to show the hue
     const signed = top => v => { const t = Math.min(1, Math.abs(v) / top); return t < 1e-6 ? col('surface') : col(v < 0 ? 'red' : 'blue', strong * Math.pow(t, 0.8)); };
     const div = signed(big);
-    const gray = pixel, white = () => col('surface');
-    const inkOn = v => (v > 0.55 ? col('surface') : col('navy'));   // white on the dark pixels, as the drawings
+    const L = s.levels || 1, gray = v => pixel(v / L), white = () => col('surface');
+    const inkOn = v => (v > 0.55 * L ? col('surface') : col('navy'));   // white on the dark pixels, as the drawings
     const wBig = Math.max(1e-9, ...d.K.flat().map(Math.abs));
 
     // the slide: positions after the current one are not computed yet
@@ -354,7 +354,7 @@ const pyWeight = v => {
 function codeLines(s, d) {
     const k = s.ksize, C = d.conv, p = d.p, st = s.stride, q = d.pooled ? d.pooled.length : 0;
     const what = s.kernel === 'custom' ? 'your kernel' : KERNELS[s.kernel].label.toLowerCase();
-    const L = [{ t: s.pixels ? 'X = drawing' : `X = image["${s.image}"]`, c: s.pixels ? 'painted, 8×8, 0 to 1' : '8×8, 0 to 1' }];
+    const L = [{ t: s.pixels ? 'X = drawing' : `X = image["${s.image}"]`, c: `${s.pixels ? 'painted, ' : ''}8×8, 0 to ${s.levels || 1}` }];
     if (s.rgb) {   // three channels; the kernel one slice per channel (rows are numbered across all of them)
         L.push({ t: 'X = np.stack([X, X / 2, 1 - X])', c: '3×8×8: red, green, blue' });
         for (let ch = 0; ch < 3; ch++) for (let r = 0; r < k; r++) {

@@ -25,7 +25,7 @@ test('a window: products of the input patch and the kernel, summed', async () =>
     const s = m.normalizeState({ image: 'square', kernel: 'edge-v', at: ['conv', 0, 0] }), d = m.derive(s);
     // the square's top-left: rows 0..2, cols 0..2 = [0,0,0],[0,1,1],[0,1,0]
     assert.deepEqual(d.detail.terms.map(t => t.x), [0, 0, 0, 0, 1, 1, 0, 1, 0]);
-    assert.equal(d.detail.sum, 0 * -1 + 1 * 1 + 0 * -1 + 1 * 0 + 0 + 0 * 1 + 0);
+    assert.equal(d.detail.sum, -1);   // left minus right: only the middle row's right 1 counts, × −1
     close(d.detail.sum, d.detail.terms.reduce((a, t) => a + t.p, 0));
 });
 
@@ -98,4 +98,17 @@ test('3D: each feature-map cell sums window × slice over all three channels', a
     const flat = m.normalizeState({ ...s, kernel: 'custom', weights: d.Kflat.map((v, i) => i), rgb: false });
     assert.equal(flat.weights.length, 9);
     assert.equal(m.normalizeState({ ...flat, rgb: true }).weights.length, 27);
+});
+
+test('levels 16: the lecture zero in whole numbers 0 to 16, its top patch times Eric\'s edge kernel is 32', async () => {
+    const m = await model();
+    const zero = [0, 0, 5, 13, 9, 1, 0, 0, 0, 0, 13, 15, 10, 15, 5, 0, 0, 3, 15, 2, 0, 11, 8, 0, 0, 4, 12, 0, 0, 8, 8, 0,
+        0, 5, 8, 0, 0, 9, 8, 0, 0, 4, 11, 0, 1, 12, 7, 0, 0, 2, 14, 5, 10, 12, 0, 0, 0, 0, 6, 13, 10, 0, 0, 0].map(v => v / 16);   // sklearn's digits[0]
+    const s = m.normalizeState({ pixels: zero, levels: 16, kernel: 'custom', weights: [1, 1, 1, 0, 0, 0, -1, -1, -1], relu: false, pool: 'none' });
+    const d = m.derive(s);
+    assert.equal(s.levels, 16);
+    assert.deepEqual(d.img[1].slice(0, 8), [0, 0, 13, 15, 10, 15, 5, 0]);
+    assert.equal(d.feat[1][3], 32);   // the patch 15 10 15, 2 0 11, 0 0 8: 15 + 10 + 15 − 8
+    assert.equal(m.normalizeState({ levels: 16, rgb: true }).levels, 1, '3D stays 0 to 1');
+    assert.equal(m.normalizeState({ levels: 7 }).levels, 1);
 });
