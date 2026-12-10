@@ -8,11 +8,20 @@
  * settings, math (the Math tab). Group controls = steps + source + settings.
  */
 import { defineViz, fitCanvas } from './lib/viz-runtime.js';
+import { FigureStyle } from './lib/figure-style.js';
 import { SOURCES, SOURCE_ORDER, SENTENCES, SENTENCE_ORDER, DIMS, STAGES, MAX_TOY_WORDS, STATE_VERSION, STATE_DEFAULTS,
          LEGACY_PARAMS, migrateState, normalizeState, derive as deriveModel, describe, dataFile, layerWeights, isCausal,
          toyWords } from './attention-model.js';
 
 const col = (name, a) => window.EAIColor(name, a);
+const TILE_CYCLE = ['purple', 'green', 'gold', 'red', 'blue'];   // token tiles take these families in turn (ai2ai-book style.json tokens.cycle)
+// Eric's attention grids run red (little) through yellow to green (most), relative to the biggest weight shown
+const RAMP = [[0, [0xE0, 0x66, 0x66]], [0.33, [0xFF, 0xD9, 0x66]], [1, [0x6A, 0xA8, 0x4F]]];
+const ramp = t => {
+    t = clamp(t, 0, 1);
+    const k = t <= RAMP[1][0] ? 0 : 1, [a, ca] = RAMP[k], [b, cb] = RAMP[k + 1], u = (t - a) / (b - a);
+    return `rgb(${ca.map((c, i) => Math.round(c + (cb[i] - c) * u)).join(', ')})`;
+};
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const readonly = () => document.documentElement.hasAttribute('data-readonly');
 const mono = () => getComputedStyle(document.documentElement).getPropertyValue('--viz-mono-font').trim() || 'monospace';
@@ -97,9 +106,11 @@ function renderPattern(el, s, d, viz) {
     const qShow = hov && hov.q != null ? hov.q : d.q;
     const W0 = width;
     if (s.view === 'lines') {
-        const rowH = clamp(W0 / 18, 24, 36), top = 26, height = top + n * rowH + 14;
-        canvas.style.aspectRatio = (W0 / height).toFixed(4);
+        let rowH = clamp(W0 / 18, 24, 36);
+        const top = 26;
+        canvas.style.aspectRatio = (W0 / (top + n * rowH + 14)).toFixed(4);
         const { ctx, width: W, height: H } = fitCanvas(canvas);
+        rowH = Math.max(12, Math.min(rowH, (H - top - 14) / n));   // on a slide the box is the slide's
         ctx.clearRect(0, 0, W, H);
         ctx.font = `${clamp(rowH * 0.46, 11, 15)}px ${M}`;
         const tw = Math.max(...d.tokens.map(t => ctx.measureText(t).width)) + 18;
@@ -137,34 +148,66 @@ function renderPattern(el, s, d, viz) {
             ctx.font = `${clamp(rowH * 0.46, 11, 15)}px ${M}`;
         }
     } else {
-        const label = 64, cs = clamp((W0 - label - 10) / n, 18, 64), height = 26 + n * cs + 10;
-        canvas.style.aspectRatio = (W0 / height).toFixed(4);
+        // as Eric draws an attention grid (transformer fdunz): the words as token tiles, cells red to yellow to green
+        // split by white lines, the weights in Consolas, the picked query boxed in navy, a grey note underneath
+        const fs = FigureStyle.get(), f = fs.fig;
+        const probe = fitCanvas(canvas).ctx, noteH = f.label + 10;
+        // the words' size, the tiles, the cells: the tiles keep inside their row (and, turned, beside each other)
+        const layout = (wordPx, Wd, Hd) => {
+            probe.font = fs.font(wordPx, 'bold');
+            const padX = wordPx * 0.45, tileH = wordPx * 1.55;
+            const tileW = Math.max(...d.tokens.map(t => probe.measureText(t).width)) + 2 * padX;
+            const lw = Math.min(Wd * 0.3, tileW + 10);
+            const headOf = cs => (tileW <= cs - 4 ? tileH + 10 : Math.min(tileW, 140) * Math.SQRT1_2 + tileH + 6);
+            let csz = clamp((Wd - lw - 4) / n, 12, 72);
+            if (Hd) for (let k = 0; k < 2; k++) csz = Math.max(12, Math.min(csz, (Hd - headOf(csz) - noteH - 4) / n));
+            return { wordPx, padX, tileH, tileW, lw, csz, flat: tileW <= csz - 4, headH: headOf(csz) };
+        };
+        const best = Hd => { let L; for (let px = clamp(W0 / 34, 11, f.label); px >= 8; px -= 1) { L = layout(px, W0, Hd); if (L.tileH <= L.csz * 0.75) break; } return L; };
+        let L = best(0);
+        canvas.style.aspectRatio = (W0 / (L.headH + n * L.csz + noteH + 4)).toFixed(4);
         const { ctx, width: W, height: H } = fitCanvas(canvas);
+        L = best(H);   // on a slide (embed=fig) the box is the slide's: everything shrinks to fit its height too
+        const { wordPx, padX, tileH, tileW, lw, csz, flat, headH } = L;
         ctx.clearRect(0, 0, W, H);
-        ctx.font = `12px ${M}`;
-        const lw = Math.min(W * 0.3, Math.max(...d.tokens.map(t => ctx.measureText(t).width)) + 12);
-        const csz = clamp((W - lw - 10) / n, 18, 64), x0 = lw + Math.max(0, (W - lw - 10 - csz * n) / 2), y0 = 26;
+        const x0 = lw + Math.max(0, (W - lw - 4 - csz * n) / 2), y0 = headH;
         geo = { view: 'grid', n, cs: csz, x0, y0 };
-        ctx.textBaseline = 'middle';
+        const top = Math.max(...d.weights.flat().filter(Number.isFinite), 1e-6);
+        const tile = (word, i, cx, cy, ink) => {
+            const fam = TILE_CYCLE[i % TILE_CYCLE.length], tw = ctx.measureText(word).width + 2 * padX;
+            ctx.beginPath(); ctx.roundRect(cx - tw / 2, cy - tileH / 2, tw, tileH, f.corner);
+            ctx.fillStyle = col(fam + '-fill'); ctx.fill();
+            ctx.strokeStyle = col(fam + '-mid'); ctx.lineWidth = Math.max(1, wordPx * 0.1); ctx.stroke();
+            ctx.fillStyle = ink; ctx.fillText(word, cx, cy + 0.5);
+        };
+        ctx.font = fs.font(wordPx, 'bold'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         for (let i = 0; i < n; i++) {
-            ctx.fillStyle = col(i === qShow ? 'ink' : 'ink-soft'); ctx.font = `${i === qShow ? '600 ' : ''}12px ${M}`; ctx.textAlign = 'right';
-            ctx.fillText(d.tokens[i], x0 - 6, y0 + i * csz + csz / 2);
-            ctx.save(); ctx.translate(x0 + i * csz + csz / 2, y0 - 5); ctx.rotate(-Math.PI / 5);
-            ctx.textAlign = 'left'; ctx.font = `11px ${M}`; ctx.fillStyle = col('ink-soft'); ctx.fillText(d.tokens[i], 0, 0); ctx.restore();
-            for (let j = 0; j < n; j++) {
-                const w = d.weights[i][j], x = x0 + j * csz, y = y0 + i * csz, masked = d.causal && j > i;
-                ctx.fillStyle = masked ? col('sunken') : col('blue', 0.04 + 0.86 * w);
-                ctx.fillRect(x, y, csz - 1, csz - 1);
-                if (csz >= 30) {
-                    ctx.fillStyle = w > 0.55 ? col('surface') : col('ink-soft'); ctx.font = `${clamp(csz * 0.28, 9, 12)}px ${M}`; ctx.textAlign = 'center';
-                    ctx.fillText(masked ? '·' : w.toFixed(2).replace(/^0/, ''), x + csz / 2, y + csz / 2);
-                }
+            const dim = d.causal && i > qShow ? col('muted') : '#000';
+            tile(d.tokens[i], i, x0 - 8 - (tileW - 2 * padX) / 2 - padX, y0 + i * csz + csz / 2, i === qShow ? col('navy') : '#000');
+            if (flat) tile(d.tokens[i], i, x0 + i * csz + csz / 2, y0 - 6 - tileH / 2, dim);
+            else {
+                ctx.save(); ctx.translate(x0 + i * csz + csz / 2, y0 - 6); ctx.rotate(-Math.PI / 4);
+                const tw = ctx.measureText(d.tokens[i]).width + 2 * padX;
+                tile(d.tokens[i], i, tw / 2 + tileH * 0.2, -tileH * 0.2, dim); ctx.restore();
             }
         }
-        ctx.strokeStyle = col('gold-strong'); ctx.lineWidth = 2.2; ctx.strokeRect(x0 - 1, y0 + qShow * csz - 1, n * csz + 1, csz + 1);
-        if (hov && hov.k != null) { ctx.strokeStyle = col('ink'); ctx.lineWidth = 1.5; ctx.strokeRect(x0 + hov.k * csz, y0 + hov.q * csz, csz - 1, csz - 1); }
-        ctx.fillStyle = col('muted'); ctx.font = `10px ${M}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        ctx.fillText('rows: query · columns: key', 2, 11);
+        const numPx = clamp(csz * 0.3, 9, f.number);
+        ctx.font = fs.mono(numPx); ctx.textBaseline = 'middle';
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+            const w = d.weights[i][j], x = x0 + j * csz, y = y0 + i * csz, masked = d.causal && j > i;
+            ctx.fillStyle = masked ? col('sunken') : ramp(w / top);
+            ctx.fillRect(x, y, csz, csz);
+            if (csz >= 30 && !masked) { ctx.fillStyle = '#000'; ctx.fillText(w.toFixed(2), x + csz / 2, y + csz / 2 + 0.5); }
+        }
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = f.line;   // white lines between the cells
+        ctx.beginPath();
+        for (let k = 1; k < n; k++) { ctx.moveTo(x0 + k * csz, y0); ctx.lineTo(x0 + k * csz, y0 + n * csz); ctx.moveTo(x0, y0 + k * csz); ctx.lineTo(x0 + n * csz, y0 + k * csz); }
+        ctx.stroke();
+        const box = (x, y, w, h) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, f.corner); ctx.stroke(); };
+        ctx.strokeStyle = col('navy'); ctx.lineWidth = f.mark; box(x0 + 0.5, y0 + qShow * csz + 0.5, n * csz - 1, csz - 1);
+        if (hov && hov.k != null) { ctx.lineWidth = f.mark - 1; box(x0 + hov.k * csz + 2, y0 + hov.q * csz + 2, csz - 4, csz - 4); }
+        ctx.fillStyle = col('muted'); ctx.font = fs.font(clamp(wordPx * 0.85, 10, f.label)); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('one row per query, one column per key', x0 + n * csz / 2, y0 + n * csz + noteH);
     }
     el.querySelector('figcaption').textContent = readonly() ? ''
         : `Each row is a query; its weights sum to 1.${d.causal ? ' GPT-2 is causal: a token cannot look ahead.' : ''} Click a token to make it the query.`;
@@ -293,12 +336,12 @@ function renderHeads(el, s, d, viz) {
     box.querySelectorAll('canvas').forEach((c, h) => {
         c.style.aspectRatio = '1';
         const { ctx, width: W } = fitCanvas(c);
-        const cs = W / n, w = all[h];
+        const cs = W / n, w = all[h], top = Math.max(...w.flat(), 1e-6);
         for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-            ctx.fillStyle = d.causal && j > i ? col('sunken') : col('blue', 0.04 + 0.9 * w[i][j]);
+            ctx.fillStyle = d.causal && j > i ? col('sunken') : ramp(w[i][j] / top);
             ctx.fillRect(j * cs, i * cs, cs - 0.5, cs - 0.5);
         }
-        ctx.strokeStyle = col('gold-strong'); ctx.lineWidth = 1.5; ctx.strokeRect(0.75, d.q * cs + 0.75, W - 1.5, cs - 1.5);
+        ctx.strokeStyle = col('navy'); ctx.lineWidth = 1.5; ctx.strokeRect(0.75, d.q * cs + 0.75, W - 1.5, cs - 1.5);
     });
 }
 
