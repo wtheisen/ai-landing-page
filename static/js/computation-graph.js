@@ -132,7 +132,9 @@ function routesOf(G, at, d, gap, F) {
 
 function plan(s, d, width, maxH) {
     const fs = FigureStyle.get(), two = twin(s), path = two ? d.chain.map((f, i) => ({ i, from: f.from, to: f.to })) : [];
-    const Gs = two ? [graphFor(s, d, false), graphFor(s, d, true)] : [graphFor(s, d, false)];
+    const only = (document.getElementById('cg-graph')?.dataset.subs || '').split(' ').filter(Boolean);   // a slide's piece: one of the two
+    const Gs = (two ? [graphFor(s, d, false), graphFor(s, d, true)] : [graphFor(s, d, false)])
+        .filter((G, i, all) => all.length < 2 || !only.length || only.includes(G.back ? 'backward' : 'forward'));
     const nRows = Math.max(...d.nodes.map(n => n.row)) + 1, cols = [...new Set(d.nodes.map(n => n.col))].sort((a, b) => a - b);
     let F;
     for (F of [SIZE.text, 17, 16, 15, 14, 13, 12, 11]) {
@@ -389,7 +391,7 @@ const symsHTML = syms => syms.map(symHTML).join('');
 /** symsHTML, with each named gradient (∂L/∂ then its block) stacked. */
 const symsFracHTML = syms => syms.map((x, j) => (x.t === '∂L/∂' && syms[j + 1] ? null : j > 0 && syms[j - 1].t === '∂L/∂' ? frac('L', symHTML(x)) : symHTML(x))).filter(h => h !== null).join('');
 const groupHTML = g => (g.parts ? `<span class="cg-g" data-n="${g.n}">${g.parts.map(groupHTML).join('')}</span>` : symHTML(g));
-const fmla = (html, cls = '') => `<div class="math-formula-display cg-fmla ${cls}"><code>${html}</code></div>`;
+const fmla = (html, cls = '', sub = 'math') => `<div class="math-formula-display cg-fmla ${cls}" data-sub="${sub}"><code>${html}</code></div>`;
 /** A partial derivative as a stacked fraction: ∂num over ∂den. */
 const frac = (num, den) => `<span class="cg-frac"><span>∂${num}</span><span>∂${den}</span></span>`;
 
@@ -401,7 +403,7 @@ const DRAWN = {
 };
 
 function chips(s, d) {
-    return '<div class="cg-chips" role="group" aria-label="Gradient of">' + d.params.map(p =>
+    return '<div class="cg-chips" data-sub="targets" role="group" aria-label="Gradient of">' + d.params.map(p =>
         `<button type="button" class="btn btn-default btn-xs cg-chip${p === s.target ? ' active' : ''}" data-target="${p}" aria-pressed="${p === s.target}">`
         + `${symHTML({ ...d.by[p].sym, n: undefined })}</button>`).join('') + '</div>';
 }
@@ -415,22 +417,22 @@ function treeHTML(d, e) {
 
 function answerHTML(s, d) {
     const tn = d.by[s.target], T = symHTML({ ...tn.sym, n: undefined });
-    const q = (letter, text) => `<p class="cg-q"><strong>${letter}.)</strong> ${text}</p>`;
+    const q = (letter, text) => `<p class="cg-q" data-sub="prompt"><strong>${letter}.)</strong> ${text}</p>`;
     if (s.part === 'a') {
         return q('a', 'Draw the computation graph for the network in the code.')
-            + `<p class="formula-desc">${DRAWN[d.arch]} Point at a line of the code to find its block.</p>`;
+            + `<p class="formula-desc" data-sub="notes">${DRAWN[d.arch]} Point at a line of the code to find its block.</p>`;
     }
     if (s.part === 'b') {
         const where = d.where.map(w => `<br>where ${symHTML(w.sym)} = ${groupHTML(w.group)}`).join('');
         return q('b', 'Give the loss of the network as a single statement of nested functions.')
             + fmla(`<span class="cg-g" data-n="L">L</span> = ${groupHTML(d.nested)}${where}`, 'cg-nested')
-            + `<p class="formula-desc">Read it inside out: the input first, and each layer wraps the one before.${d.where.length ? ' A block used twice is named, and written out after.' : ''} Point at a block to find it here.</p>`;
+            + `<p class="formula-desc" data-sub="notes">Read it inside out: the input first, and each layer wraps the one before.${d.where.length ? ' A block used twice is named, and written out after.' : ''} Point at a block to find it here.</p>`;
     }
     const pick = chips(s, d), splits = JSON.stringify(d.tree).includes('"sum"');
     if (s.part === 'c') {
         return q('c', `Give the derivative chain for calculating the gradient of ${T}.`) + pick
             + fmla(`${frac('L', T)} = ${treeHTML(d, d.tree)}`, d.chain.length > 6 ? 'cg-chain cg-long' : 'cg-chain')
-            + `<p class="formula-desc">One factor per red arrow, from L back to ${T}: ${d.chain.length} of them.`
+            + `<p class="formula-desc" data-sub="notes">One factor per red arrow, from L back to ${T}: ${d.chain.length} of them.`
             + (splits ? ' Where the paths split and meet again, they add: a weight used twice, or the residual stream around a layer.' : '')
             + ' Pick another weight or bias here or in the graph.</p>';
     }
@@ -439,14 +441,14 @@ function answerHTML(s, d) {
     let numbers = '';
     if (d.num) {
         const M = d.num.grad[s.target];
-        numbers = `<p class="cg-num-h">On one game (${esc(d.num.game)}):</p>` + fmla(`${frac('L', T)} = ${M.length > 1 ? '[' + M.map(r => rowText(r)).join(', ') + ']' : rowText(M[0])}`);
+        numbers = `<div data-sub="result"><p class="cg-num-h">On one game (${esc(d.num.game)}):</p>` + fmla(`${frac('L', T)} = ${M.length > 1 ? '[' + M.map(r => rowText(r)).join(', ') + ']' : rowText(M[0])}`, '', 'result') + '</div>';
     }
     return q('d', 'Give the equation you’d use to actually calculate the gradient.') + pick
-        + '<p class="cg-sub">As the key writes it, factor by factor</p>' + fmla(`${frac('L', T)} = ${G.pieces.map(x => (x.fs ? `<span class="cg-f" data-f="f${x.fs[x.fs.length - 1]}">${symsHTML(x.syms)}<span class="cg-fi">${x.fs.map(i => CIRC[i]).join('')}</span></span>` : symsHTML(x.syms))).join('')}`, 'cg-chain cg-key')
-        + '<p class="cg-sub">Block by block, back from L, with the shapes</p>'
-        + `<table class="table table-condensed cg-steps"><tbody>${lines}</tbody></table>`
-        + (G.matrix ? fmla(`${frac('L', T)} = ${symsHTML(G.matrix)}`) + `<p class="formula-desc">${shapeHTML(G.shape)} ${ok}</p>`
-            : `<p class="formula-desc">Too long to write as one line: work down the table. ${shapeHTML(G.shape)} ${ok}</p>`)
+        + '<p class="cg-sub" data-sub="notes">As the key writes it, factor by factor</p>' + fmla(`${frac('L', T)} = ${G.pieces.map(x => (x.fs ? `<span class="cg-f" data-f="f${x.fs[x.fs.length - 1]}">${symsHTML(x.syms)}<span class="cg-fi">${x.fs.map(i => CIRC[i]).join('')}</span></span>` : symsHTML(x.syms))).join('')}`, 'cg-chain cg-key')
+        + '<p class="cg-sub" data-sub="notes">Block by block, back from L, with the shapes</p>'
+        + `<table class="table table-condensed cg-steps" data-sub="steps"><tbody>${lines}</tbody></table>`
+        + (G.matrix ? fmla(`${frac('L', T)} = ${symsHTML(G.matrix)}`, '', 'result') + `<p class="formula-desc" data-sub="result">${shapeHTML(G.shape)} ${ok}</p>`
+            : `<p class="formula-desc" data-sub="result">Too long to write as one line: work down the table. ${shapeHTML(G.shape)} ${ok}</p>`)
         + numbers;
 }
 
@@ -492,7 +494,7 @@ function renderCode(el, s, d, viz) {
 
 const arch = s => PRESETS[s.preset].arch;
 
-defineViz({
+const viz = defineViz({
     id: 'computation-graph',
     version: STATE_VERSION,
     state: STATE_DEFAULTS,
@@ -503,10 +505,12 @@ defineViz({
     derive,
     groups: { controls: ['question', 'network'] },
     views: {
-        graph: { el: '#cg-graph', figure: true, render: renderGraph },
-        answer: { el: '#cg-answer', render: renderAnswer },
+        graph: { el: '#cg-graph', figure: true, render: renderGraph, subs: ['forward', 'backward'] },   // c.) and d.) draw both; a slide may take one
+        // its pieces (for slides: &parts=prompt,math picks those alone): the question's words, the weight/bias picker,
+        // the formula, d.'s table, d.'s result (one line, its shape, on one game), and the prose between them
+        answer: { el: '#cg-answer', render: renderAnswer, subs: ['prompt', 'targets', 'math', 'steps', 'result', 'notes'] },
         code: { el: '#cg-code', render: renderCode },
-        given: { el: '#cg-given', render: renderCode },   // a.)'s question: shown by placeGraph
+        given: { el: '#cg-given', render: renderCode },   // a.)'s question: on a.) only (placeGraph on the page, givenOnA in an embed)
         head: {
             el: '#cg-head',
             controls: [
@@ -516,20 +520,27 @@ defineViz({
         },
         settings: {
             el: '#cg-settings',
+            subs: ['preset', 'layers', 'head', 'sizes', 'random', 'numbers'],   // a slide may take a few: &parts=layers,head,random
             controls: [
                 { part: 'network', controls: [
-                    { type: 'select', key: 'preset', label: 'Network', options: PRESET_ORDER.map(k => ({ value: k, label: PRESETS[k].label })), patch: v => presetKnobs(v) },
-                    { type: 'segmented', key: 'layers', label: 'Hidden layers', options: [1, 2, 3, 4].map(v => ({ value: v, label: String(v) })), patch: v => ({ layers: +v }), hidden: s => arch(s) !== 'ffn' },
+                    { type: 'select', key: 'preset', sub: 'preset', label: 'Network', options: PRESET_ORDER.map(k => ({ value: k, label: PRESETS[k].label })), patch: v => presetKnobs(v) },
+                    { type: 'segmented', key: 'layers', sub: 'layers', label: 'Hidden layers', options: [1, 2, 3, 4].map(v => ({ value: v, label: String(v) })), patch: v => ({ layers: +v }), hidden: s => arch(s) !== 'ffn' },
                     // a stepper whose max is a function: the runtime's clamp leaves it to normalize (a segmented 1|2 would clamp an FFN's 3 layers to 1)
-                    { type: 'stepper', key: 'layers', label: 'Conv blocks', min: 1, max: () => 2, hidden: s => arch(s) !== 'cnn' },
-                    { type: 'segmented', key: 'head', label: 'Output', options: [{ value: 'bce', label: 'σ + BCE' }, { value: 'ce', label: 'softmax + CE' }, { value: 'mse', label: 'linear + MSE', title: 'Regression: no activation on the output, mean squared error' }], hidden: s => arch(s) !== 'ffn' },
+                    { type: 'stepper', key: 'layers', sub: 'layers', label: 'Conv blocks', min: 1, max: () => 2, hidden: s => arch(s) !== 'cnn' },
+                    { type: 'segmented', key: 'head', sub: 'head', label: 'Output', options: [{ value: 'bce', label: 'σ + BCE' }, { value: 'ce', label: 'softmax + CE' }, { value: 'mse', label: 'linear + MSE', title: 'Regression: no activation on the output, mean squared error' }], hidden: s => arch(s) !== 'ffn' },
                     ...[['n0', 'Input', 0], ['h1', 'Hidden 1', 1], ['h2', 'Hidden 2', 2], ['h3', 'Hidden 3', 3], ['h4', 'Hidden 4', 4], ['nOut', 'Outputs', 0]].map(([key, label, k]) => ({
-                        type: 'select', key, label, options: SIZES.map(n => ({ value: n, label: String(n) })), patch: v => ({ [key]: +v }),
+                        type: 'select', key, sub: 'sizes', label, options: SIZES.map(n => ({ value: n, label: String(n) })), patch: v => ({ [key]: +v }),
                         hidden: s => s.preset !== 'custom' || k > s.layers || (key === 'nOut' && s.head === 'bce') })),
-                    { type: 'button', key: 'random', label: 'Random network', icon: 'fa-dice', title: 'Draw a feed-forward network at random', onClick: viz => viz.set(randomNet()) },
-                    { type: 'toggle', key: 'numbers', label: 'Numbers (one game)', hidden: (s, u, d) => !d || !d.canNumber },
+                    { type: 'button', key: 'random', sub: 'random', label: 'Random network', icon: 'fa-dice', title: 'Draw a feed-forward network at random', onClick: viz => viz.set(randomNet()) },
+                    { type: 'toggle', key: 'numbers', sub: 'numbers', label: 'Numbers (one game)', hidden: (s, u, d) => !d || !d.canNumber },
                 ] },
             ],
         },
     },
 });
+
+// embedded (a slide's piece), a.)'s code shows on a.) only: placeGraph does it on the page; here it follows the state, as a
+// hidden piece isn't drawn (so it can't show itself)
+function givenOnA(s) { const g = document.getElementById('cg-given'); if (g && embedded()) g.hidden = s.part !== 'a'; }
+givenOnA(viz.state);
+viz.on('change', givenOnA);

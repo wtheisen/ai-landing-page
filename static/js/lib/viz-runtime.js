@@ -261,6 +261,30 @@ export function defineViz(spec) {
             rows.forEach(r => { const n = r.getAttribute('data-row-part'); r.setAttribute('data-viz-part', n); els[n] = r; });
             if (rows.length && rows.length === el.querySelectorAll('.vc-row').length) groups[name] = rows.map(r => r.getAttribute('data-row-part'));
         }
+        // a view's pieces (its spec's subs: ['prompt', 'math', ...], rendered in it with data-sub): asked for without the
+        // view, the view comes with only those shown, so a slide takes just the piece it needs (Eric, 2026-12-09)
+        const subOf = {};
+        for (const [name, v] of Object.entries(views)) (v.subs || []).forEach(n => { subOf[n] = name; });
+        const pieces = query.parts.filter(n => subOf[n] && !query.parts.includes(subOf[n]));
+        if (pieces.length) {
+            const hide = Object.entries(views).filter(([name]) => pieces.some(n => subOf[n] === name))
+                .flatMap(([name, v]) => v.subs.filter(n => !pieces.includes(n)).flatMap(n => [name, ...(groups[name] || [])]   // (its control rows: a slide moves them out of it)
+                    .map(at => `[data-viz-part="${at}"] [data-sub="${n}"] { display: none !important; }`)));
+            // a control view's controls: those not asked for go, tagged or not, and so does a row left with none
+            for (const [name, v] of Object.entries(views)) {
+                const mine = pieces.filter(n => subOf[n] === name);
+                if (!mine.length || !v.controls) continue;
+                const not = mine.map(n => `:not([data-sub="${n}"])`).join(''), any = mine.map(n => `> [data-sub="${n}"]`).join(', ');
+                for (const at of [name, ...(groups[name] || [])]) hide.push(`[data-viz-part="${at}"] .vc${not} { display: none !important; }`,
+                    `[data-viz-part="${at}"].vc-row:not(:has(${any})), [data-viz-part="${at}"] .vc-row:not(:has(${any})) { display: none !important; }`);
+            }
+            const st = document.createElement('style');
+            st.textContent = hide.join('\n');
+            document.head.appendChild(st);
+            query.parts = [...new Set(query.parts.map(n => subOf[n] || n))];
+            // and the view hears which, for pieces it draws itself (a canvas can't be hidden in part): data-subs="backward"
+            for (const name of new Set(pieces.map(n => subOf[n]))) if (els[name]) els[name].dataset.subs = pieces.filter(n => subOf[n] === name).join(' ');
+        }
         if (!page) bindInfoTabs(document);              // an older page wires its own tabs
         bindShare();
         // ?readonly=1: a mirror (the projector copy of the iPad's controls) shows everything but takes no input
@@ -346,7 +370,7 @@ export function defineViz(spec) {
     function partNames() {
         const name = figureName(), el = name && els[name];
         const cap = el && [...el.children].some(c => !c.querySelector('canvas') && c.tagName !== 'CANVAS');
-        return [...Object.keys(els), ...(cap ? ['caption'] : [])];
+        return [...Object.keys(els), ...Object.values(views).flatMap(v => v.subs || []), ...(cap ? ['caption'] : [])];
     }
 
     function shown(name) { const el = els[name]; return el && el.getClientRects().length > 0; }

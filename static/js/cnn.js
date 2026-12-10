@@ -118,7 +118,7 @@ function drawGrid(ctx, g, value, fillOf, opts = {}) {
         const R = cellAt(g, r, c), v = value(r, c), dim = opts.dim && opts.dim(r, c), padCell = opts.pad && opts.pad(r, c);
         ctx.globalAlpha = dim ? 0.22 : 1;
         ctx.fillStyle = col('surface'); ctx.fillRect(R.x, R.y, R.w, R.h);
-        if (!padCell) { ctx.fillStyle = fillOf(v); ctx.fillRect(R.x, R.y, R.w, R.h); }
+        if (!padCell && !dim) { ctx.fillStyle = fillOf(v); ctx.fillRect(R.x, R.y, R.w, R.h); }   // (a cell not computed yet is empty: no hint of its value)
         ctx.strokeStyle = col('grid'); ctx.lineWidth = 1; ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
         if (padCell) { ctx.setLineDash([2, 2]); ctx.strokeStyle = col('axis'); ctx.strokeRect(R.x + 2.5, R.y + 2.5, R.w - 5, R.h - 5); ctx.setLineDash([]); }
         if (text && !dim) { ctx.fillStyle = opts.ink ? opts.ink(v) : col('ink'); ctx.fillText(padCell ? '0' : short(v), R.x + R.w / 2, R.y + R.h / 2 + 0.5); }
@@ -530,12 +530,13 @@ const viz = defineViz({
         code: { el: '#cnn-code', render: renderCode },
         settings: {
             el: '#cnn-settings',
+            subs: ['kernels', 'ksize'],   // a slide may take the kernel menu alone: &parts=kernels
             controls: [
                 { part: 'input', controls: [{ type: 'select', key: 'image', label: 'Input', options: IMAGE_ORDER.map(k => ({ value: k, label: IMAGES[k].label })), patch: v => ({ image: v, pixels: null }) },
                  { type: 'button', label: 'Clear', icon: 'fa-eraser', title: 'A blank input to paint on', onClick: v => v.set({ pixels: Array(N * N).fill(0) }) }] },
-                { part: 'filter', controls: [{ type: 'select', key: 'kernel', label: 'Kernel', options: [...KERNEL_ORDER.map(k => ({ value: k, label: KERNELS[k].label })), { value: 'custom', label: 'Custom' }],
+                { part: 'filter', controls: [{ type: 'select', key: 'kernel', sub: 'kernels', label: 'Kernel', options: [...KERNEL_ORDER.map(k => ({ value: k, label: KERNELS[k].label })), { value: 'custom', label: 'Custom' }],
                     patch: v => (v === 'custom' ? { kernel: 'custom', weights: viz.derived().Kflat } : { kernel: v, weights: null }) },
-                 { type: 'segmented', key: 'ksize', label: 'Size', options: [{ value: 3, label: '3×3' }, { value: 5, label: '5×5' }], patch: v => ({ ksize: +v, sweep: false }) }] },
+                 { type: 'segmented', key: 'ksize', sub: 'ksize', label: 'Size', options: [{ value: 3, label: '3×3' }, { value: 5, label: '5×5' }], patch: v => ({ ksize: +v, sweep: false }) }] },
                 { part: 'shape', controls: [{ type: 'segmented', key: 'stride', label: 'Stride', options: [{ value: 1, label: '1' }, { value: 2, label: '2' }], patch: v => ({ stride: +v, sweep: false }) },
                  { type: 'segmented', key: 'pad', label: 'Padding', options: [{ value: 'valid', label: 'Valid' }, { value: 'same', label: 'Same' }], patch: v => ({ pad: v, sweep: false }) }] },
                 { part: 'layers', controls: [{ type: 'toggle', key: 'relu', label: 'ReLU' },

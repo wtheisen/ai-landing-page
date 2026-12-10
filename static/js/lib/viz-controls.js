@@ -143,8 +143,11 @@ export function renderControls(root, specs, viz) {
 
     // a row is a list of controls, one control, or { part, controls }: a named row, which the runtime offers as a part
     // of its own (a slide can take the Show switch alone)
-    const row = r => r.part ? h('div', { class: 'vc-row', 'data-row-part': r.part }, r.controls.map(build))
-        : h('div', { class: 'vc-row' }, Array.isArray(r) ? r.map(build) : build(r));
+    // a control with a sub ({ sub: 'layers' }) is tagged with it: one of its view's pieces (the view's subs), so a slide
+    // can take a few controls of a row
+    const one = c => { const e = build(c); if (c.sub && e && e.setAttribute) e.setAttribute('data-sub', c.sub); return e; };
+    const row = r => r.part ? h('div', { class: 'vc-row', 'data-row-part': r.part }, r.controls.map(one))
+        : h('div', { class: 'vc-row' }, Array.isArray(r) ? r.map(one) : one(r));
     specs.forEach(r => box.appendChild(row(r)));
     root.appendChild(box);
     return { sync: () => binds.forEach(f => f()) };
