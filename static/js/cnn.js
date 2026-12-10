@@ -439,8 +439,8 @@ function renderPlay(el, s, d, viz) {
         el.innerHTML = '<div class="cnn-play"><span class="btn-group btn-group-sm" aria-label="Slide the kernel">'
             + '<button type="button" class="btn btn-default" data-act="prev" title="Previous position"><i class="fa fa-step-backward"></i></button>'
             + '<button type="button" class="btn btn-primary" data-act="play"></button>'
-            + '<button type="button" class="btn btn-default" data-act="next" title="Next position">Next <i class="fa fa-step-forward"></i></button>'
-            + '<button type="button" class="btn btn-default" data-act="all" title="Show the whole feature map">Show all</button></span>'
+            + '<button type="button" class="btn btn-default" data-act="next" title="Next position"><span class="w">Next </span><i class="fa fa-step-forward"></i></button>'
+            + '<button type="button" class="btn btn-default" data-act="all" title="Show the whole feature map"><i class="fa fa-th"></i><span class="w"> Show all</span></button></span>'
             + '<span class="cnn-pos" role="status"></span></div>';
         el.addEventListener('click', e => {
             const a = e.target.closest('[data-act]')?.dataset.act; if (!a || readonly()) return;
@@ -451,7 +451,7 @@ function renderPlay(el, s, d, viz) {
             else viz.set({ sweep: false });
         });
     }
-    el.querySelector('[data-act="play"]').innerHTML = viz.ui.playing ? '<i class="fa fa-pause"></i> Pause' : '<i class="fa fa-play"></i> Play';
+    el.querySelector('[data-act="play"]').innerHTML = viz.ui.playing ? '<i class="fa fa-pause"></i><span class="w"> Pause</span>' : '<i class="fa fa-play"></i><span class="w"> Play</span>';
     const on = s.sweep && s.at && s.at[0] === 'conv', i = on ? s.at[1] * d.conv + s.at[2] : null;
     el.querySelector('[data-act="all"]').disabled = !on;
     el.querySelector('[data-act="prev"]').disabled = !on || i === 0;
