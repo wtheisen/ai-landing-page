@@ -1,40 +1,45 @@
 /* Shared styles for pages on static/js/lib/viz-runtime.js: generated controls, and ?embed=part layouts. */
 
 /* ---- controls ----
-   In the slide look (static/js/lib/figure-style.js SIZE), the same on the site and on a slide: the book's type,
-   flat buttons with a thin grey rim, the chosen one filled navy, sliders and checkboxes in navy, no Bootstrap
-   gradients or shadows. Sizes in px, so a slide's figure (4/3 px per point) gets 11.25pt controls. */
+   One look, the same on the site's pages and on a slide: a label is a navy name; a choice is a light track with the
+   picked option a navy pill; a menu is navy text over a gold rule; a button is a quiet navy outline; sliders and
+   checkboxes in navy; no Bootstrap gradients or shadows. A visualizer never carries its own slide styling: what a
+   slide needs goes here, for every visualizer. A slide (?embed=fig) changes only size and placement (below). */
 .viz-controls { display: flex; flex-direction: column; gap: 0.5em; font-family: var(--book-font); font-size: 15px; color: var(--book-ink); }
 .vc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 1.1em; }
 .vc { display: inline-flex; align-items: center; gap: 0.45em; margin: 0; }
 .vc[hidden] { display: none; }
-.vc label, .vc .vc-label { margin: 0; font-weight: 700; font-size: 15px; color: var(--book-ink-soft); white-space: nowrap; }
+.vc label, .vc .vc-label { margin: 0; font-weight: 700; font-size: 15px; color: var(--book-navy); white-space: nowrap; }
 .vc-value { display: inline-block; min-width: 2.4em; text-align: center; font-family: var(--book-mono); font-weight: 700; font-size: 15px; padding: 0 0.2em; color: var(--book-ink-soft); }
 .vc-step-label { font-family: var(--book-mono); font-size: 13px; color: var(--book-muted); min-width: 6em; }
 .vc-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
 .vc-seg-label { margin-left: 0.3em; }
 
-/* buttons (plain, segmented, steppers, playback), and any a visualizer makes itself inside one of its parts */
-:is(.vc, [data-viz-part]) .btn { font-family: var(--book-font); font-size: 15px; line-height: 1.2; min-height: 36px; padding: 0.3em 0.75em;
-    color: var(--book-ink-soft); background: var(--book-surface); background-image: none; border: 1.5px solid var(--book-axis);
-    border-radius: 6px; box-shadow: none; text-shadow: none; touch-action: manipulation; }
-:is(.vc, [data-viz-part]) .btn:hover { color: var(--book-navy); border-color: var(--book-navy); background: var(--book-surface); }
+/* buttons (plain, segmented, steppers, playback), and any a visualizer makes itself inside one of its parts:
+   alone, a quiet outline pill; in a group, pills on one light track */
+:is(.vc, [data-viz-part]) .btn { font-family: var(--book-font); font-size: 15px; line-height: 1.2; min-height: 36px; padding: 0.3em 0.9em;
+    color: var(--book-navy); background: transparent; background-image: none; border: 1.5px solid rgba(var(--book-navy-rgb), 0.35);
+    border-radius: 999px; box-shadow: none; text-shadow: none; touch-action: manipulation; }
+:is(.vc, [data-viz-part]) .btn:hover { color: var(--book-navy); border-color: var(--book-navy); background: rgba(var(--book-navy-rgb), 0.08); }
+:is(.vc, [data-viz-part]) .btn-group { display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px; background: rgba(var(--book-navy-rgb), 0.07); }
+:is(.vc, [data-viz-part]) .btn-group > .btn { float: none; margin: 0 !important; border: 0; border-radius: 999px !important; color: var(--book-ink); padding: 0.3em 0.8em; }
+:is(.vc, [data-viz-part]) .btn-group > :is(.btn.active, .btn-primary, .btn-success) { color: var(--book-surface); background: var(--book-navy); }
+:is(.vc, [data-viz-part]) .btn-group > .btn:hover { background: rgba(var(--book-navy-rgb), 0.08); }
 :is(.vc, [data-viz-part]) .btn:focus, :is(.vc, [data-viz-part]) .btn:active, :is(.vc, [data-viz-part]) .btn:active:focus { box-shadow: none; outline: none; }
 :is(.vc, [data-viz-part]) .btn:focus-visible { outline: 2px solid var(--book-gold); outline-offset: 1px; }
 :is(.vc, [data-viz-part]) .btn.active, :is(.vc, [data-viz-part]) .btn.active:hover, :is(.vc, [data-viz-part]) .btn.active:focus { color: var(--book-surface); background: var(--book-navy); border-color: var(--book-navy); }
 :is(.vc, [data-viz-part]) .btn[disabled], :is(.vc, [data-viz-part]) .btn.disabled { opacity: 0.4; }
 :is(.vc, [data-viz-part]) .btn .fa { opacity: 0.85; }
-:is(.vc, [data-viz-part]) .btn-group > .btn + .btn { margin-left: -1.5px; }
 .vc .btn-group { display: inline-flex; flex-wrap: nowrap; }   /* a segmented control stays one row, never stacks */
 :is(.vc, [data-viz-part]) .btn-group > .btn.active { position: relative; z-index: 1; }
-:is(.vc, [data-viz-part]) .btn-success, :is(.vc, [data-viz-part]) .btn-success:hover { color: var(--book-surface); background: var(--book-navy); border-color: var(--book-navy); }
-.vc-stepper-box { display: inline-flex; align-items: center; border: 1.5px solid var(--book-axis); border-radius: 6px; overflow: hidden; }
+:is(.vc, [data-viz-part]) :is(.btn-success, .btn-primary), :is(.vc, [data-viz-part]) :is(.btn-success, .btn-primary):hover { color: var(--book-surface); background: var(--book-navy); border-color: var(--book-navy); }
+.vc-stepper-box { display: inline-flex; align-items: center; border-radius: 999px; background: rgba(var(--book-navy-rgb), 0.07); overflow: hidden; }
 .vc-stepper-box .btn { border: 0; border-radius: 0; min-width: 36px; font-weight: 700; user-select: none; -webkit-user-select: none; }
 
 /* select */
 :is(.vc, [data-viz-part]) select, :is(.vc, [data-viz-part]) select.form-control { width: auto; min-width: 7em; height: 36px; padding: 0 0.6em; font-family: var(--book-font); font-size: 15px;
-    color: var(--book-ink); background-color: var(--book-surface); border: 1.5px solid var(--book-axis); border-radius: 6px; box-shadow: none; }
-:is(.vc, [data-viz-part]) select:focus { border-color: var(--book-navy); box-shadow: none; outline: none; }
+    color: var(--book-navy); font-weight: 700; background-color: transparent; border: 0; border-bottom: 2px solid var(--book-gold); border-radius: 0; box-shadow: none; }
+:is(.vc, [data-viz-part]) select:focus { border-bottom-color: var(--book-navy); box-shadow: none; outline: none; }
 
 /* checkbox */
 .vc-toggle { font-weight: 400 !important; cursor: pointer; color: var(--book-ink) !important; }
@@ -141,20 +146,8 @@
 [data-embed="fig"] .vc-select { min-width: 0; max-width: 100%; }
 [data-embed="fig"] .vc-select select { min-width: 0; flex: 0 1 auto; }
 
-/* ---- controls on a slide (?embed=fig): the slide's look, not a web form ----
-   Slide type; a label is a navy name; a choice is a light track with the picked option a navy pill; a menu is navy
-   text over a gold rule; a button is a quiet outline. Rows centre in their box. The site's own pages keep their look. */
+/* on a slide (?embed=fig) only the size and placement differ: slide type, rows centred in their box */
 [data-embed="fig"] .vc-row, [data-embed="fig"] [data-viz-side] .vc-row { justify-content: center; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; font-size: 18px; color: var(--book-ink); }
 [data-embed="fig"] [data-viz-side] .vc > :is(label, .vc-label):first-child { min-width: 0; }
-[data-embed="fig"] .vc > :is(label, .vc-label):first-child { margin: 0; font-weight: 700; color: var(--book-navy); font-size: 18px; }
-[data-embed="fig"] .btn-group { display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px; background: rgba(var(--book-navy-rgb), 0.07); }
-[data-embed="fig"] .btn-group > .btn { float: none; margin: 0 !important; border: 0 !important; border-radius: 999px !important; background: transparent; box-shadow: none !important;
-    color: var(--book-ink); font-size: 18px; line-height: 1.2; padding: 6px 14px; min-height: 36px; }
-[data-embed="fig"] .btn-group > .btn:hover { background: rgba(var(--book-navy-rgb), 0.08); }
-[data-embed="fig"] .btn-group > .btn.active, [data-embed="fig"] .btn-group > .btn.btn-primary { background: var(--book-navy); color: #fff; }
-[data-embed="fig"] .btn-group > .btn[disabled] { opacity: 0.35; }
-[data-embed="fig"] .vc select { border: 0; border-bottom: 2px solid var(--book-gold); border-radius: 0; background-color: transparent; box-shadow: none;
-    color: var(--book-navy); font-weight: 700; font-size: 18px; padding: 2px 4px; min-height: 36px; height: auto; }
-[data-embed="fig"] :is(.vc-button, .vc-row) > .btn, [data-embed="fig"] .vc-button .btn { border: 1.5px solid rgba(var(--book-navy-rgb), 0.35); border-radius: 999px; background: transparent;
-    color: var(--book-navy); font-size: 18px; padding: 6px 16px; min-height: 36px; box-shadow: none; }
-[data-embed="fig"] .vc-button .btn:hover { background: rgba(var(--book-navy-rgb), 0.08); }
+[data-embed="fig"] .vc > :is(label, .vc-label):first-child { margin: 0; font-size: 18px; }
+[data-embed="fig"] .btn-group > .btn, [data-embed="fig"] .vc select, [data-embed="fig"] :is(.vc-button, .vc-row) > .btn, [data-embed="fig"] .vc-button .btn { font-size: 18px; min-height: 36px; }
