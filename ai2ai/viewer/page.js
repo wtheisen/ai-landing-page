@@ -703,6 +703,22 @@ function eaiColab(bid, web, solutions, w, molab) {
 }
 eaiColab.teacher = function () { try { return !!JSON.parse(localStorage.getItem('eai-ink-token') || 'null'); } catch (e) { return false; } };
 
+// A key term's mentions in prose, the rules in spec/terms/README.md (the same in craft.py and Panels.swift; the cases
+// in spec/terms/cases.json hold all three to them). "u": a word character is any letter or digit, not ASCII only.
+// spec:terms-begin
+function eaiTermRE (t) {
+  var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'); };
+  var alts = t.split('|').map(function (a) { return a.trim(); }).filter(Boolean).map(function (a) {
+    if (/y$/.test(a)) return esc(a.slice(0, -1)) + '(?:y|ies|ys)';
+    return esc(a) + (/[A-Za-z]$/.test(a) ? '(?:s|es)?' : '');
+  });
+  if (!alts.length) return null;
+  var exact = t.split('|').some(function (a) { return /[A-Z].*[A-Z]|^\s*[A-Z]{2,}|\d/.test(a); });
+  var W = '[\\p{L}\\p{M}\\p{Nd}_-]';
+  try { return new RegExp('(?<!' + W + ')(?:' + alts.join('|') + ')(?!' + W + ')', exact ? 'gu' : 'giu'); } catch (e) { return null; }
+}
+// spec:terms-end
+
 // ---------------------------------------------------------------- key terms' definitions (2026-12-04, Eric's list #4)
 // A tap (a click) on a mention of a defined key term (book-meta definitions {term: text}, "a|b" two spellings) shows a
 // card under it with the term and its definition; the next tap anywhere takes it away. The term is found from the words
@@ -718,17 +734,7 @@ function eaiTermsInstall (defs, root, others, cards) {
   (cards.cards || []).forEach(function (c) { if (c.terms && c.terms.length) cardOf[c.terms.join('|')] = c; });
   var keys = Object.keys(cardOf).concat(Object.keys(defs).filter(function (t) { return !(t in cardOf); }), Object.keys(others).filter(function (t) { return !(t in defs) && !(t in cardOf); }));
   if (!keys.length && !(cards.cards || []).length) return;
-  function re(t) {
-    var alts = t.split('|').map(function (a) { return a.trim(); }).filter(Boolean).map(function (a) {
-      var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'); };
-      if (/y$/.test(a)) return esc(a.slice(0, -1)) + '(?:y|ies|ys)';
-      return esc(a) + (/[A-Za-z]$/.test(a) ? '(?:s|es)?' : '');
-    });
-    if (!alts.length) return null;
-    var exact = t.split('|').some(function (a) { return /[A-Z].*[A-Z]|^\s*[A-Z]{2,}|\d/.test(a); });
-    try { return new RegExp('(?<![\\w-])(?:' + alts.join('|') + ')(?![\\w-])', exact ? 'g' : 'gi'); } catch (e) { return null; }
-  }
-  var regs = keys.sort(function (a, b) { return b.length - a.length; }).map(function (t) { return [t, re(t)]; }).filter(function (x) { return x[1]; });
+  var regs = keys.sort(function (a, b) { return b.length - a.length; }).map(function (t) { return [t, eaiTermRE(t)]; }).filter(function (x) { return x[1]; });
   // a call in code: the dotted name under the tap, through the chapter's imports (as cards.py names)
   function callCard(text, at) {
     var r = /(\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)/g, m;
