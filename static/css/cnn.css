@@ -18,16 +18,18 @@ html:not([data-embed]) .cnn-kernel-tab .cnn-weights { display: none; }
 
 /* playback, in the plot's heading */
 .cnn-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.6em; }
-.cnn-play .cnn-pos { font-family: var(--viz-mono-font); font-size: 13px; color: var(--book-muted); white-space: nowrap; }
+.cnn-play .cnn-pos { font-family: var(--book-font); font-size: 13px; color: var(--book-muted); white-space: nowrap; }
 
-/* the kernel editor */
+/* the kernel editor: the weights as the drawings draw a filter, cells touching on thin axis-grey lines, bold purple numbers on white */
 .cnn-kernel { display: flex; flex-wrap: wrap; gap: 0.6em 1em; align-items: flex-start; margin-bottom: 0.7em; }
-.cnn-weights { display: grid; gap: 2px; }
-.cnn-weights.size-3 { grid-template-columns: repeat(3, minmax(0, 3.6em)); }   /* (narrower when its box is: a slide's piece) */
+.cnn-weights { display: grid; gap: 0; padding: 0 0 var(--fig-line, 1px) var(--fig-line, 1px); }
+.cnn-weights.size-3 { grid-template-columns: repeat(3, minmax(0, 3em)); }   /* (narrower when its box is: a slide's piece) */
 .cnn-weights.size-5 { grid-template-columns: repeat(5, minmax(0, 3.2em)); }
-.cnn-weights input { padding: 0.1em 0.2em; min-width: 0; width: 100%; height: auto; text-align: center; font-family: var(--viz-mono-font); font-size: 0.85em; }
-.cnn-weights input.cnn-w-pos { background: rgba(var(--book-blue-rgb), 0.12); }
-.cnn-weights input.cnn-w-neg { background: rgba(var(--book-red-rgb), 0.12); }
+.cnn-weights input, .cnn-weights input.form-control { padding: 0.1em 0.2em; margin: 0 0 calc(-1 * var(--fig-line, 1px)) calc(-1 * var(--fig-line, 1px)); min-width: 0; width: 100%; height: 1.6em;
+    text-align: center; font-family: var(--book-font); font-weight: 700; font-size: 1em; color: var(--book-purple); background: var(--book-surface);
+    border: var(--fig-line, 1px) solid var(--fig-axis, #9aa5b1); border-radius: 0; box-shadow: none; -moz-appearance: textfield; }
+.cnn-weights input::-webkit-inner-spin-button, .cnn-weights input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.cnn-weights input:focus { position: relative; z-index: 1; border-color: var(--book-gold); outline: none; box-shadow: inset 0 0 0 1px var(--book-gold); }
 
 /* the Math tab */
 .cnn-live code { font-size: 0.95em; }
@@ -40,8 +42,8 @@ html:not([data-embed]) .cnn-kernel-tab .cnn-weights { display: none; }
 /* in a slide the runtime sizes the canvas to the frame and the pipeline fits inside it */
 [data-embed="fig"] .cnn-pipe canvas { aspect-ratio: auto; }
 
-/* on a slide the play bar is its icons (each keeps its title), centred, with the position under them */
+/* on a slide the play bar is words on tiles (Back, Play, Next, Show all), as a drawing would label them, centred, with
+   the position under them in the drawings' grey */
 [data-embed="fig"] .cnn-play { flex-direction: column; justify-content: center; gap: 6px; }
-[data-embed="fig"] .cnn-play .w { display: none; }
-[data-embed="fig"] .cnn-play .btn-group > .btn { min-width: 48px; font-size: 20px; }
-[data-embed="fig"] .cnn-play .cnn-pos { font-size: 15px; }
+[data-embed="fig"] .cnn-play .fa { display: none; }
+[data-embed="fig"] .cnn-play .cnn-pos { font-size: var(--fig-label, 15px); }

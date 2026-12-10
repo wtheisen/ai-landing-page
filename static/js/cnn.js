@@ -15,12 +15,15 @@ import { N, IMAGES, IMAGE_ORDER, KERNELS, KERNEL_ORDER, STATE_VERSION, STATE_DEF
          normalizeState, derive, sizeText, padOf, receptive, CHANNELS } from './cnn-model.js';
 
 const col = (name, a) => window.EAIColor(name, a), SIZE = FigureStyle.SIZE;
-const embedded = () => document.documentElement.hasAttribute('data-embed');
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const fig = () => FigureStyle.get().fig;   // the slides' drawing sizes (--fig-*): this figure is drawn like the drawings beside it
+/** An input pixel (0 to 1) as the drawings shade one: opaque grey from #F6F6F6 to #464646. */
+const pixel = v => { const g = Math.round(246 - 176 * clamp(v, 0, 1)); return `rgb(${g}, ${g}, ${g})`; };
+const embedded = () => document.documentElement.hasAttribute('data-embed');
 const readonly = () => document.documentElement.hasAttribute('data-readonly');
 const num = v => { const t = Math.abs(v) < 0.005 ? '0' : Number.isInteger(v) ? String(v) : Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2).replace(/0$/, ''); return t.replace('-', '−'); };
 const short = v => { const t = num(v); return t.replace(/^0\./, '.').replace(/^−0\./, '−.'); };
-const poolName = { max: 'Max pool', avg: 'Average pool' };
+const poolName = { max: 'max pool', avg: 'average pool' };
 
 // ---- layout of the pipeline ----
 
@@ -38,11 +41,11 @@ function plan(s, d, width, maxH = Infinity) {
     const top = 36, rowGap = 60, foot = 14 + SIZE.small + 8;   // names above each row; the stride under the window
     const rows = Math.max(P, C, third) + Math.max(k, poolBelow ? pooled : 0), fixed = cs => top + rowGap + foot + 2 * dz(cs);
     const front = CHANNELS[s.ch].name, sub = [null, s.rgb ? `${k}×${k}×3` : null, null];   // the front card's channel shows in its edge colour
-    const names = ['Window', 'Kernel', 'Products'].map((t, i) => labelWidth([t, sub[i]], s.rgb) + 10);
+    const names = ['window', 'kernel', 'products'].map((t, i) => labelWidth([t, sub[i]], s.rgb) + 10);
     const sigma = s.rgb ? Math.max(labelWidth(['Σ = −0.00']), labelWidth(['+ green  −0.00'])) : labelWidth(['Σ = −0.00']);
     const calc = cs => names.reduce((t, w) => t + Math.max(k * cs + dz(cs), w) + G * cs, 0) + sigma;   // three slots and the sum
     const inSub = s.rgb ? `3×${N}×${N}, ${front} in front` : d.p ? `${N}×${N}, padded to ${P}` : `${N}×${N}`;
-    const n1 = [labelWidth(['Input', inSub], true), labelWidth(['Feature map', `${C}×${C}`], true)].map(w => w + 14);
+    const n1 = [labelWidth(['input', inSub], true), labelWidth(['feature map', `${C}×${C}`], true)].map(w => w + 14);
     const row1 = cs => Math.max(P * cs + dz(cs), n1[0]) + 2.2 * cs + Math.max(C * cs, n1[1]) + (third ? G * cs + third * cs : 0);
     const row2 = cs => calc(cs) + (poolBelow ? G * cs + pooled * cs : 0);
     const span = cs => Math.max(row1(cs), row2(cs));
@@ -73,8 +76,8 @@ const STACKED = ['in', 'win', 'k', 'prod'];
 let measure = null;
 function labelWidth([name, sub], keepSub = false) {
     measure = measure || document.createElement('canvas').getContext('2d');
-    const fs = FigureStyle.get(); measure.font = fs.font(SIZE.text, 'bold'); let w = measure.measureText(name).width;
-    if (sub && keepSub) { measure.font = fs.font(SIZE.small); w += 6 + measure.measureText(sub).width; }
+    const fs = FigureStyle.get(); measure.font = fs.font(fs.fig.label, 'bold'); let w = measure.measureText(name).width;
+    if (sub && keepSub) { measure.font = fs.font(fs.fig.label); w += 6 + measure.measureText(sub).width; }
     return w;
 }
 
@@ -101,7 +104,7 @@ function asAt(h) { return !h ? null : h[0] === 'relu' ? ['conv', h[1], h[2]] : h
 // ---- drawing ----
 
 function gridLabel(ctx, g, text, sub, W, right = W, y = g.y) {
-    const fs = FigureStyle.get(), name = fs.font(SIZE.text, 'bold'), small = fs.font(SIZE.small);
+    const fs = FigureStyle.get(), name = fs.font(fs.fig.label, 'bold'), small = fs.font(fs.fig.label);   // as a drawing names its parts: bold navy, the size in grey
     ctx.font = name; const w = ctx.measureText(text).width;
     ctx.font = small; const ws = sub ? ctx.measureText(sub).width + 6 : 0;
     let x = Math.max(2, Math.min(g.x, right - w - ws - 4));   // keep a narrow grid's label inside the canvas
@@ -112,21 +115,32 @@ function gridLabel(ctx, g, text, sub, W, right = W, y = g.y) {
 }
 
 function drawGrid(ctx, g, value, fillOf, opts = {}) {
-    const cs = geo.cs, text = cs >= 17;   // numbers once they fit (9px type at the least)
-    ctx.font = FigureStyle.get().mono(clamp(cs * 0.42, 9, SIZE.small)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // as the slides' drawings draw a grid: cells touching, thin axis-grey lines, bold numbers coloured by what they
+    // are; an output (feature map, ReLU, pool) as the drawings draw one, pale gold cells with gold rims and round corners
+    const cs = geo.cs, text = cs >= 17, f = fig();   // numbers once they fit (9px type at the least)
+    ctx.font = FigureStyle.get().font(clamp(cs * 0.45, 9, f.number), 'bold'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let r = 0; r < g.n; r++) for (let c = 0; c < g.n; c++) {
         const R = cellAt(g, r, c), v = value(r, c), dim = opts.dim && opts.dim(r, c), padCell = opts.pad && opts.pad(r, c);
+        if (opts.out) {
+            const q = Math.min(2, cs * 0.06), x = R.x + q, y = R.y + q, w = R.w - 2 * q;
+            ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, w - 1, w - 1, Math.min(f.corner, w / 6));
+            ctx.fillStyle = col(dim ? 'gold-fill' : 'surface'); ctx.fill();   // not computed yet: pale gold, no hint of its value
+            if (!dim) { ctx.fillStyle = fillOf(v); ctx.fill(); }
+            ctx.strokeStyle = col('gold'); ctx.lineWidth = 1.25; ctx.stroke();
+            if (text && !dim) { ctx.fillStyle = col('navy'); ctx.fillText(short(v), R.x + R.w / 2, R.y + R.h / 2 + 0.5); }
+            continue;
+        }
         ctx.globalAlpha = dim ? 0.22 : 1;
         ctx.fillStyle = col('surface'); ctx.fillRect(R.x, R.y, R.w, R.h);
-        if (!padCell && !dim) { ctx.fillStyle = fillOf(v); ctx.fillRect(R.x, R.y, R.w, R.h); }   // (a cell not computed yet is empty: no hint of its value)
-        ctx.strokeStyle = col('grid'); ctx.lineWidth = 1; ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
-        if (padCell) { ctx.setLineDash([2, 2]); ctx.strokeStyle = col('axis'); ctx.strokeRect(R.x + 2.5, R.y + 2.5, R.w - 5, R.h - 5); ctx.setLineDash([]); }
-        if (text && !dim) { ctx.fillStyle = opts.ink ? opts.ink(v) : col('ink'); ctx.fillText(padCell ? '0' : short(v), R.x + R.w / 2, R.y + R.h / 2 + 0.5); }
+        if (!padCell && !dim) { ctx.fillStyle = fillOf(v); ctx.fillRect(R.x, R.y, R.w, R.h); }
+        ctx.strokeStyle = f.axis; ctx.lineWidth = f.line; ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
+        if (padCell) { ctx.setLineDash([2, 2]); ctx.strokeStyle = f.axis; ctx.strokeRect(R.x + 2.5, R.y + 2.5, R.w - 5, R.h - 5); ctx.setLineDash([]); }
+        if (text && !dim) { ctx.fillStyle = opts.ink ? opts.ink(v) : col('navy'); ctx.fillText(padCell ? '0' : short(v), R.x + R.w / 2, R.y + R.h / 2 + 0.5); }
     }
     ctx.globalAlpha = 1;
 }
 
-function box(ctx, g, r, c, size, colour, width = 2.5, dash = null, fillA = 0) {
+function box(ctx, g, r, c, size, colour, width = fig().mark, dash = null, fillA = 0) {
     const R = cellAt(g, r, c), w = size * geo.cs;
     if (fillA) { ctx.fillStyle = col(colour, fillA); ctx.fillRect(R.x, R.y, w, w); }
     ctx.strokeStyle = col(colour); ctx.lineWidth = width; if (dash) ctx.setLineDash(dash);
@@ -216,8 +230,8 @@ function renderPipe(el, s, d, viz) {
     const strong = (document.documentElement.getAttribute('data-theme') || '').includes('dark') ? 0.75 : 0.5;   // a dark surface needs more to show the hue
     const signed = top => v => { const t = Math.min(1, Math.abs(v) / top); return t < 1e-6 ? col('surface') : col(v < 0 ? 'red' : 'blue', strong * Math.pow(t, 0.8)); };
     const div = signed(big);
-    const gray = v => col('ink', 0.32 * clamp(v, 0, 1));
-    const inkOn = () => col('ink');
+    const gray = pixel, white = () => col('surface');
+    const inkOn = v => (v > 0.55 ? col('surface') : col('navy'));   // white on the dark pixels, as the drawings
     const wBig = Math.max(1e-9, ...d.K.flat().map(Math.abs));
 
     // the slide: positions after the current one are not computed yet
@@ -228,18 +242,18 @@ function renderPipe(el, s, d, viz) {
     const isPad = (r, c) => r < p || c < p || r >= p + N || c >= p + N;
     if (s.rgb) for (const name of STACKED) drawCards(ctx, g[name], s.ch, viz.ui.hover);
     drawGrid(ctx, g.in, (r, c) => d.padded[r][c], gray, { pad: isPad, ink: inkOn });
-    drawGrid(ctx, g.k, (r, c) => d.K[r][c], signed(wBig));
+    drawGrid(ctx, g.k, (r, c) => d.K[r][c], white, { ink: () => col('purple') });   // weights in purple on white, as the filter in the drawings
     // the products: the focused window's values times the kernel's weights, which sum to the feature-map cell
     const at = asAt(viz.ui.hover) || s.at;
     const conv = at && at[0] === 'conv' && at[1] < d.conv && at[2] < d.conv ? at : null;
     const prod = conv && d.K.map((row, m) => row.map((w, n) => d.padded[conv[1] * s.stride + m][conv[2] * s.stride + n] * w));
     const pBig = prod ? Math.max(1e-9, ...prod.flat().map(Math.abs)) : 1;
     const winAt = (m, n) => (conv ? d.padded[conv[1] * s.stride + m][conv[2] * s.stride + n] : 0);
-    drawGrid(ctx, g.win, winAt, gray, { ink: inkOn, dim: () => !conv });
+    drawGrid(ctx, g.win, winAt, white, { ink: () => col('blue'), dim: () => !conv });   // the patch: blue numbers on white
     drawGrid(ctx, g.prod, (r, c) => (prod ? prod[r][c] : 0), signed(pBig), { dim: () => !prod });
-    drawGrid(ctx, g.conv, (r, c) => d.feat[r][c], div, { dim: notYet });
-    if (g.relu) drawGrid(ctx, g.relu, (r, c) => d.act[r][c], div, { dim: notYet });
-    if (g.pool) drawGrid(ctx, g.pool, (r, c) => d.pooled[r][c], div, { dim: poolNotYet });
+    drawGrid(ctx, g.conv, (r, c) => d.feat[r][c], div, { dim: notYet, out: true });
+    if (g.relu) drawGrid(ctx, g.relu, (r, c) => d.act[r][c], div, { dim: notYet, out: true });
+    if (g.pool) drawGrid(ctx, g.pool, (r, c) => d.pooled[r][c], div, { dim: poolNotYet, out: true });
     // the pool's 2×2 blocks, ruled on the map it pools (ReLU's output, or the feature map without ReLU)
     const pooledFrom = g.pool && (g.relu || g.conv);
     if (pooledFrom) {
@@ -256,39 +270,38 @@ function renderPipe(el, s, d, viz) {
     // each row's names share one line, each kept clear of the next grid's
     const gap = 10, t2 = g.win.y - geo.dz;
     const third = g.relu || g.pool;
-    gridLabel(ctx, g.in, 'Input', geo.inSub, W, g.conv.x - gap, g.in.y - geo.dz);
-    gridLabel(ctx, g.conv, 'Feature map', `${d.conv}×${d.conv}`, W, third ? third.x - gap : W);
+    gridLabel(ctx, g.in, 'input', geo.inSub, W, g.conv.x - gap, g.in.y - geo.dz);
+    gridLabel(ctx, g.conv, 'feature map', `${d.conv}×${d.conv}`, W, third ? third.x - gap : W);
     if (g.relu) gridLabel(ctx, g.relu, 'ReLU', `${d.conv}×${d.conv}`, W, W);
-    gridLabel(ctx, g.win, 'Window', geo.sub[0], W, g.k.x - gap, t2);
-    gridLabel(ctx, g.k, 'Kernel', geo.sub[1], W, g.prod.x - gap, t2);
-    gridLabel(ctx, g.prod, 'Products', geo.sub[2], W, W, t2);
+    gridLabel(ctx, g.win, 'window', geo.sub[0], W, g.k.x - gap, t2);
+    gridLabel(ctx, g.k, 'kernel', geo.sub[1], W, g.prod.x - gap, t2);
+    gridLabel(ctx, g.prod, 'products', geo.sub[2], W, W, t2);
     if (g.pool) gridLabel(ctx, g.pool, poolName[s.pool], `${d.pooled.length}×${d.pooled.length}`, W, W, g.relu ? t2 : g.pool.y);
 
     // flow arrows and the arithmetic's signs
     const mid = gg => gg.y + gg.n * cs / 2, right = gg => gg.x + gg.n * cs;
     if (third) arrow(ctx, right(g.conv) + 4, mid(g.conv), third.x - 4, mid(g.conv));
     if (g.pool && g.relu) arrow(ctx, g.pool.x + g.pool.n * cs / 2, g.relu.y + g.relu.n * cs + 4, g.pool.x + g.pool.n * cs / 2, g.pool.y - 32);
-    ctx.fillStyle = col('ink'); ctx.font = FigureStyle.get().font(SIZE.text, 'bold'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = col('muted'); ctx.font = FigureStyle.get().font(fig().operator); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';   // grey, as the drawings' × and =
     ctx.fillText('⊙', (right(g.win) + g.k.x) / 2, mid(g.k));
     ctx.fillText('=', (right(g.k) + g.prod.x) / 2, mid(g.k));
-    ctx.font = FigureStyle.get().font(SIZE.small); ctx.fillStyle = col('muted'); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.font = FigureStyle.get().font(fig().label); ctx.fillStyle = col('muted'); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillText(`stride ${s.stride}` + (p ? `, pad ${p}` : ''), g.win.x, g.win.y + g.win.n * cs + 8);
 
     // the focused position
     if (conv) {
         const [, r, c] = at;
-        box(ctx, g.in, r * s.stride, c * s.stride, s.ksize, 'gold-strong', 2.5, null, 0.22);
-        box(ctx, g.k, 0, 0, s.ksize, 'gold-strong', 2); box(ctx, g.prod, 0, 0, s.ksize, 'gold-strong', 2);
-        box(ctx, g.conv, r, c, 1, 'ink', 2.5);
-        if (g.relu) box(ctx, g.relu, r, c, 1, 'ink', 2.5);
+        box(ctx, g.in, r * s.stride, c * s.stride, s.ksize, 'gold');
+        box(ctx, g.conv, r, c, 1, 'gold', fig().mark + 0.5);
+        if (g.relu) box(ctx, g.relu, r, c, 1, 'gold', fig().mark + 0.5);
         if (g.pool && r >> 1 < g.pool.n && c >> 1 < g.pool.n) {   // the block this cell falls in, and the pool cell it feeds
-            box(ctx, pooledFrom, r & ~1, c & ~1, 2, 'gold-strong', 2.5, [5, 3], 0.2);
-            box(ctx, g.pool, r >> 1, c >> 1, 1, 'gold-strong', 2.5, [5, 3]);
+            box(ctx, pooledFrom, r & ~1, c & ~1, 2, 'gold', undefined, fig().dash);
+            box(ctx, g.pool, r >> 1, c >> 1, 1, 'gold', fig().mark + 0.5);
         }
-        box(ctx, g.win, 0, 0, s.ksize, 'gold-strong', 2);
+        box(ctx, g.win, 0, 0, s.ksize, 'gold');
         // the window, copied down out of the input
         const ax = g.in.x + c * s.stride * cs, ay = g.in.y + g.in.n * cs + 3, ww = s.ksize * cs, wy = g.win.y - SIZE.text - 16;
-        ctx.strokeStyle = col('gold-strong', 0.55); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = col('gold'); ctx.lineWidth = fig().guide; ctx.setLineDash(fig().dash);
         ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(g.win.x, wy); ctx.moveTo(ax + ww, ay); ctx.lineTo(g.win.x + ww, wy); ctx.stroke(); ctx.setLineDash([]);
         // the products' sum, beside them, goes up into its feature-map cell
         const sum = d.feat[r][c], text = `Σ = ${num(sum)}`, sx = right(g.prod) + 0.6 * cs + geo.dz;
@@ -306,16 +319,16 @@ function renderPipe(el, s, d, viz) {
                 y += lh;
             });
         }
-        ctx.font = FigureStyle.get().font(SIZE.text, 'bold'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col('navy');
+        ctx.font = FigureStyle.get().font(fig().caption, 'bold'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col('navy');
         ctx.fillText(text, sx, sy);
         const b = cellAt(g.conv, r, c), tw = ctx.measureText(text).width;
-        arrowTo(ctx, sx + tw - 4, sy - SIZE.text * 0.7, b.x + cs / 2, g.conv.y + g.conv.n * cs + 3, col('gold-strong'));   // up to the cell's column
+        arrowTo(ctx, sx + tw - 4, sy - fig().caption * 0.7, b.x + cs / 2, g.conv.y + g.conv.n * cs + 3, col('gold'));   // up to the cell's column
     } else if (at && at[0] === 'pool' && g.pool && at[1] < g.pool.n && at[2] < g.pool.n) {
         const [, i, j] = at, f = receptive(s, i, j);
-        box(ctx, g.in, f.r, f.c, f.size, 'gold-strong', 2, [5, 3], 0.18);
-        box(ctx, g.conv, 2 * i, 2 * j, 2, 'gold-strong', 2, null, 0.15);
-        if (g.relu) box(ctx, g.relu, 2 * i, 2 * j, 2, 'gold-strong', 2.5, null, 0.15);
-        box(ctx, g.pool, i, j, 1, 'ink', 2.5);
+        box(ctx, g.in, f.r, f.c, f.size, 'gold', undefined, fig().dash);
+        box(ctx, g.conv, 2 * i, 2 * j, 2, 'gold');
+        if (g.relu) box(ctx, g.relu, 2 * i, 2 * j, 2, 'gold');
+        box(ctx, g.pool, i, j, 1, 'gold', fig().mark + 0.5);
     }
     const h = viz.ui.hover;
     if (h && h[0] === 'in' && !readonly()) { const R = cellAt(g.in, h[1], h[2]); ctx.strokeStyle = col('blue'); ctx.lineWidth = 2; ctx.strokeRect(R.x + 1, R.y + 1, R.w - 2, R.h - 2); }
@@ -437,7 +450,7 @@ function renderPlay(el, s, d, viz) {
     if (!el.dataset.bound) {
         el.dataset.bound = '1';
         el.innerHTML = '<div class="cnn-play"><span class="btn-group btn-group-sm" aria-label="Slide the kernel">'
-            + '<button type="button" class="btn btn-default" data-act="prev" title="Previous position"><i class="fa fa-step-backward"></i></button>'
+            + '<button type="button" class="btn btn-default" data-act="prev" title="Previous position"><i class="fa fa-step-backward"></i><span class="w"> Back</span></button>'
             + '<button type="button" class="btn btn-primary" data-act="play"></button>'
             + '<button type="button" class="btn btn-default" data-act="next" title="Next position"><span class="w">Next </span><i class="fa fa-step-forward"></i></button>'
             + '<button type="button" class="btn btn-default" data-act="all" title="Show the whole feature map"><i class="fa fa-th"></i><span class="w"> Show all</span></button></span>'

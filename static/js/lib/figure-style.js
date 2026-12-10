@@ -16,6 +16,7 @@
  * VizLib.FigureStyle.arrow(ctx, x1, y1, x2, y2, fs.purple, 2.5);
  */
 const NAMES = ['navy', 'gold', 'gold-text', 'blue', 'purple', 'purple-light', 'green', 'red', 'ink', 'muted', 'axis', 'grid'];
+const FIG = { label: 15, caption: 17, number: 15, operator: 24, line: 1, mark: 3, guide: 1.5, dash: 5, corner: 3 };   // (a page without the tokens)
 const camel = n => n.replace(/-(\w)/g, (_, c) => c.toUpperCase());
 
 export const FigureStyle = {
@@ -27,6 +28,12 @@ export const FigureStyle = {
         const sans = v('--book-font') || 'Arial, sans-serif', mono = v('--book-mono') || 'monospace';
         out.font = (px, style = '') => style + ' ' + px + 'px ' + sans;   // style: '', 'bold', 'italic'
         out.mono = (px, style = '') => style + ' ' + px + 'px ' + mono;
+        // the figure sizes the slides' drawings use (--fig-*, from ai2ai-book style/style.json), so a live piece on a
+        // slide is drawn like the drawing beside it: px here are slide pt there
+        out.fig = { axis: v('--fig-axis') || '#9aa5b1', dash: [] };
+        for (const n of ['label', 'caption', 'number', 'operator', 'line', 'mark', 'guide', 'dash', 'corner'])
+            out.fig[n] = parseFloat(v('--fig-' + n)) || FIG[n];
+        out.fig.dash = [out.fig.dash, out.fig.dash];
         return out;
     },
     /** A straight arrow with a filled head, as in the book's figures. */
