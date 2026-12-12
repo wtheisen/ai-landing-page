@@ -307,7 +307,7 @@ function renderStep(el, s, d) {
                 : `<tr${i === d.next.a ? ' class="bd-best"' : ''}><td>${i}</td><td>${f2(d.Q[i])}</td><td>${f2(posteriorSd(d.N[i]))}</td><td><b>${f2(sc[i])}</b></td></tr>`).join('');
             const head = nm === 'ucb' ? '<th>arm</th><th>Q</th><th>bonus</th><th>Q + bonus</th>' : '<th>arm</th><th>mean</th><th>sd</th><th>draw</th>';
             parts.push(`<div class="bd-next">Pull ${t}: the top three ${nm === 'ucb' ? 'upper bounds' : 'draws'}; arm <b>${d.next.a}</b> wins.</div>`
-                + `<table class="table table-condensed bd-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`);
+                + `<table class="table table-condensed bd-table bd-top3"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`);
         }
     }
     el.innerHTML = parts.join('');
