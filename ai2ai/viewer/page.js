@@ -413,6 +413,20 @@ function eaiRunCode() {
       .then(function (b) { py.unpackArchive(b, 'gztar'); });
     return torchBoot;
   }
+  // Pure-Python packages Pyodide doesn't ship, installed from PyPI with micropip when a cell imports them (pinned, so
+  // stored outputs stay the same). Gymnasium imports multiprocessing's semaphores at import time, which Pyodide
+  // leaves out: a stand-in _multiprocessing lets it import (its vector envs that need processes can't run here anyway).
+  var PIP = { gymnasium: 'gymnasium==1.4.0' }, pipBoot = {};
+  var PIP_SHIM = "import sys, types\ntry:\n    import _multiprocessing\nexcept ImportError:\n    _m = types.ModuleType('_multiprocessing')\n    class SemLock:\n        SEM_VALUE_MAX = 2147483647\n    _m.SemLock = SemLock\n    _m.sem_unlink = lambda name: None\n    _m.flags = {}\n    sys.modules['_multiprocessing'] = _m\n";
+  function pip(py, code) {
+    return Promise.all(Object.keys(PIP).filter(function (m) { return new RegExp('^[ \\t]*(import[ \\t][^\\n#]*\\b' + m + '\\b|from[ \\t]+' + m + '\\b)', 'm').test(code); }).map(function (m) {
+      if (!pipBoot[m]) {
+        pipBoot[m] = py.loadPackage('micropip').then(function () { return py.runPythonAsync("import micropip\nawait micropip.install('" + PIP[m] + "')\n" + PIP_SHIM); });
+        pipBoot[m].catch(function () { delete pipBoot[m]; });
+      }
+      return pipBoot[m];
+    }));
+  }
   function pyodide() {
     if (boot) return boot;
     boot = new Promise(function (ok, bad) {
@@ -634,6 +648,7 @@ function eaiRunCode() {
         var files = (block.getAttribute('files') || '').split(/\s+/).filter(Boolean);
         return Promise.all(files.map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('could not fetch ' + u); return r.arrayBuffer(); }).then(function (b) { py.FS.writeFile(u.split('/').pop().split('?')[0], new Uint8Array(b)); }); }))
           .then(function () { return /^[ \t]*(import[ \t][^\n#]*\btorch(vision)?\b|from[ \t]+torch(vision)?\b)/m.test(code) ? torch(py) : null; })   // also `import re, torch`
+          .then(function () { return pip(py, code); })
           .then(function () { return py.loadPackagesFromImports(code); })
           .then(function () {
             status.textContent = 'Running…';
