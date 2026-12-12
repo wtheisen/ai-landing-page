@@ -1,0 +1,131 @@
+---
+layout: base.njk
+title: Multi-Armed Bandits Visualizer
+icon: fa-sliders
+navigation:
+  - name: "Home"
+    link: "index.html"
+    icon: "fa-home"
+permalink: "bandits.html"
+extraModule: "static/js/bandits.js?v=runtime-1"
+tags: visualization
+cardTitle: "Multi-Armed Bandits"
+cardIcon: fa-sliders
+cardDescription: "Pull ten slot-machine arms yourself, or step through ε-greedy, UCB and Thompson sampling pull by pull, then test your predictions on 2,000 bandits."
+cardTags:
+  - RL
+  - Bandits
+cardHaystack: "multi-armed bandit k-armed testbed exploration exploitation epsilon greedy ucb upper confidence bound thompson sampling posterior optimistic initial values regret reinforcement learning sutton barto"
+cardOrder: 15
+---
+
+{% from "components/info-tabs.njk" import infoTabs %}
+
+<link rel="stylesheet" href="static/css/bandits.css?v=runtime-1">
+
+{# Built on static/js/lib/viz-runtime.js. Named parts (for ?embed=part&parts=...): badge, arms, play, trace, step,
+   question, curves, numbers, world (rows mode, arms-set), settings (rows method, knobs; subs eps, q1, alpha, c, prior),
+   compare (rows preset, metric). Groups: controls = play + world + settings; testbed = compare + question + curves + numbers. #}
+<div class="row" id="main-content">
+    {% include "components/share-button.njk" %}
+    <div class="col-md-7">
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <div class="panel-heading-content bd-heading">
+                    <span class="panel-title-text"><i class="fa fa-sliders"></i> Ten arms</span>
+                    <span id="bd-badge" class="viz-badge bd-badge" role="status"></span>
+                </div>
+            </div>
+            <div class="panel-body canvas-panel-body">
+                <figure id="bd-arms" class="bd-arms">
+                    <canvas data-fig-canvas aria-label="Ten arms. Each column is an arm: its true value q* (green line) with the spread of its rewards, the agent's estimate Q (blue bar), and for UCB the bonus on top (dashed purple), for Thompson sampling the posterior (gold) and its draw."></canvas>
+                    <figcaption></figcaption>
+                </figure>
+            </div>
+            <div class="panel-body bd-play-body"><div id="bd-play"></div></div>
+            <div class="panel-body bd-trace-body">
+                <div id="bd-trace" class="bd-trace">
+                    <canvas aria-label="This run: which arm each pull went to (the best arm in green), and the total regret so far (red)."></canvas>
+                    <div class="bd-trace-note"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel panel-default">
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-flask"></i> The testbed: 2,000 bandits</h3></div>
+            <div class="panel-body">
+                <div id="bd-compare"></div>
+                <div id="bd-question" class="bd-question-box"></div>
+                <div id="bd-curves" class="bd-curves">
+                    <canvas aria-label="Each method's average over 2,000 bandits, pull by pull."></canvas>
+                    <div class="bd-curves-note"></div>
+                </div>
+                <div id="bd-numbers"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="panel panel-default">
+            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-crosshairs"></i> This pull</h3></div>
+            <div class="panel-body"><div id="bd-step"></div></div>
+        </div>
+        {{ infoTabs(
+            tabs=[
+                {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
+                    <h4><i class="fa fa-sliders"></i> Ten slot machines</h4>
+                    <p>
+                        A <strong>bandit</strong> has ten arms. Each arm a has a true value q*(a) that the agent never
+                        sees; a pull pays a reward drawn around it, from 𝒩(q*(a), 1). The agent keeps an
+                        <strong>estimate</strong> Q(a) of each arm and has to choose: pull the arm that looks best
+                        (<strong>exploit</strong>), or try another to learn more (<strong>explore</strong>).
+                    </p>
+                    <p>
+                        The arms are the Reading&rsquo;s running example (<code>np.random.default_rng(18)</code>), so
+                        the true values match its pages. The agent&rsquo;s luck is this page&rsquo;s own, so single
+                        pulls differ from the Reading&rsquo;s; averages over the testbed agree.
+                    </p>
+                    <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
+                    <ul>
+                        <li><strong>You pull</strong> (Controls): tap arms yourself. Hide the true values first and see who finds the best arm.</li>
+                        <li><strong>The agent</strong>: step through its pulls. <em>This pull</em> works out each choice and each update.</li>
+                        <li>Turn off <strong>Show next pull</strong> and ask the room which arm comes next, then step.</li>
+                        <li><strong>The testbed</strong> asks a question about 2,000 bandits. Turn off <em>Show results</em>, tap the line the class bets on, then <strong>Reveal</strong>.</li>
+                    </ul>
+                    <h4><i class="fa fa-lightbulb-o"></i> Things to see</h4>
+                    <ul>
+                        <li>Greedy on the Reading&rsquo;s arms locks onto an early winner that is not the best arm.</li>
+                        <li>UCB at c = 1 or ½ beats Thompson sampling on total regret; at c = 2 it loses.</li>
+                        <li>An optimistic start Q₁ = 5 keeps a greedy agent exploring with α = 0.1. With 1/n the first pull of an arm replaces the 5 entirely.</li>
+                        <li>Shift every arm up by 4 and Thompson with a 𝒩(0, 1) prior finds the best arm on only about one task in five: a prior far below the arms acts like a pessimistic start. Told the right prior, it is back to 92%.</li>
+                    </ul>
+                '},
+                {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '<div id="bd-world"></div><div id="bd-settings"></div>'},
+                {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
+                    <h4><i class="fa fa-book"></i> ε-greedy</h4>
+                    <p>With probability ε pull a random arm; otherwise the arm with the highest Q (ties at random). Then
+                    Q(a) &larr; Q(a) + α (R &minus; Q(a)), with α = 1/n (the running average) or a constant. Q starts at Q₁.</p>
+                    <h4><i class="fa fa-book"></i> UCB</h4>
+                    <p>Pull the arm with the highest Q(a) + c &radic;(ln t / N(a)); an untried arm counts as infinite.
+                    The bonus shrinks as an arm is pulled and grows slowly for arms left alone.</p>
+                    <h4><i class="fa fa-book"></i> Thompson sampling</h4>
+                    <p>Keep a belief about each q*(a): a normal posterior, starting from the prior 𝒩(prior, 1). Each pull,
+                    draw one guess from each arm&rsquo;s posterior and pull the arm whose guess is highest; then update that
+                    arm&rsquo;s posterior with its reward.</p>
+                '},
+                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
+                    <h4><i class="fa fa-superscript"></i> The update</h4>
+                    <div class="math-formula-display"><code>Q<sub>n+1</sub> = Q<sub>n</sub> + α (R<sub>n</sub> &minus; Q<sub>n</sub>)</code></div>
+                    <p class="formula-desc">With α = 1/n, Q is the average of the rewards so far and the starting Q₁ is gone after one pull. With a constant α, Q₁ fades as (1 &minus; α)<sup>n</sup>.</p>
+                    <h4>UCB</h4>
+                    <div class="math-formula-display"><code>A<sub>t</sub> = argmax<sub>a</sub> [ Q<sub>t</sub>(a) + c &radic;(ln t / N<sub>t</sub>(a)) ]</code></div>
+                    <h4>Thompson sampling (normal rewards, variance 1 known)</h4>
+                    <div class="math-formula-display"><code>posterior after n pulls, mean x&#772;: 𝒩( (prior + n x&#772;) / (1 + n), 1 / (1 + n) )</code></div>
+                    <h4>Regret</h4>
+                    <div class="math-formula-display"><code>regret after T pulls = &Sigma;<sub>t</sub> [ q*(best) &minus; q*(A<sub>t</sub>) ]</code></div>
+                    <p class="formula-desc">Sutton &amp; Barto, <em>Reinforcement Learning</em> (2nd ed.), &sect;2.2&ndash;2.7; the testbed is &sect;2.3.</p>
+                '}
+            ]
+        ) }}
+    </div>
+</div>

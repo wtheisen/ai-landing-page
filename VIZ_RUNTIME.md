@@ -837,3 +837,31 @@ Rebuilt: 1,928 lines whose graph overflowed its canvas. The site's URLStateManag
 - Old links: `kb`, `goal` (and their `-select` forms); `fact` is dropped.
 - Parts: `badge`, `settings`, `goal`, `plot` (figure; tap facts), `facts`, `play` (group `controls` = settings + goal +
   facts + play), `rules`, `log`.
+
+## Bandits (new 2026-12-12, for CSE 40124)
+
+New page for the RL course's Bandits Lecture, written to agree with its Reading (`AI2AI Chapters/rl-bandits`,
+`figsrc/figs/banditsim.py`).
+
+- `static/js/bandits-model.js` (tests: `tests/bandits-model.test.cjs`, `tests/bandits-saved-states.test.cjs`): the
+  10-armed testbed with banditsim.py's methods (ε-greedy with Q₁ and constant α or 1/n, UCB, Thompson with a 𝒩(prior, 1)
+  prior and known noise), random tie-breaks as there. `episode` keeps one agent's estimates, pull counts and decision
+  scores before every pull; `manual` is a person's pulls; `testbed` averages 2,000 tasks per step. The Reading's arms are
+  numpy's `default_rng(18)` draws, stored to full precision; everything else uses this page's seeded generator, so a
+  single run differs from the Reading's but the testbed agrees within run-to-run noise. The tests hold nine of the
+  Reading's lines (reward, % best, regret) to it, and the 2026-12-12 review's three claims.
+- The testbed lines run in `static/js/bandits-worker.js` (a module worker): a Thompson line is about 1.5 s of normal
+  draws. Results are kept by settings; the presets are computed in the background on load. Without workers they run on
+  the page.
+- State v1: `arms (reading, random), seed, mean (shift of every q*), method (eps, ucb, ts), eps, q1, alpha (0 = 1/n), c,
+  prior, mode (agent, you), frame (playback: every pull to 30, by 5 to 100, by 25 to 1,000; null = all), pulls (you),
+  truth (show q*), next (show the agent's next pull and Thompson's draws), preset (eps, ucbts, optimistic, prior), metric
+  (reward, best, regret), mine (add the current agent as a line), reveal, guess (the line the class bet on)`. Speed is ui.
+- Predict, then reveal: `next: false` hides the next pull (UCB's bonuses stay: they can be worked out); `truth: false`
+  hides q* and the regret, and the value axis stops following q*; `reveal: false` hides the testbed's curves, y-scale
+  and numbers until Reveal. A tap on a table row records the guess; the verdict counts a guess within run-to-run noise
+  of the winner as right (UCB c = 1 and ½ trade places between seeds).
+- Parts: `badge`, `arms` (figure; tap an arm in You mode), `play`, `trace`, `step`, `question`, `curves`, `numbers`,
+  `world` (rows `mode`, `arms-set`), `settings` (rows `method`, `knobs`; subs `eps`, `q1`, `alpha`, `c`, `prior`),
+  `compare` (rows `preset`, `metric`). Groups: `controls` = play + world + settings; `testbed` = compare + question +
+  curves + numbers.
