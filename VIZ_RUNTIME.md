@@ -854,14 +854,18 @@ New page for the RL course's Bandits Lecture, written to agree with its Reading 
   draws. Results are kept by settings; the presets are computed in the background on load. Without workers they run on
   the page.
 - State v1: `arms (reading, random), seed, mean (shift of every q*), method (eps, ucb, ts), eps, q1, alpha (0 = 1/n), c,
-  prior, mode (agent, you), frame (playback: every pull to 30, by 5 to 100, by 25 to 1,000; null = all), pulls (you),
+  prior, look (chart, slots), mode (agent, you), frame (playback: every pull to 30, by 5 to 100, by 25 to 1,000; null = all), pulls (you),
   truth (show q*), next (show the agent's next pull and Thompson's draws), preset (eps, ucbts, optimistic, prior), metric
   (reward, best, regret), mine (add the current agent as a line), reveal, guess (the line the class bet on)`. Speed is ui.
 - Predict, then reveal: `next: false` hides the next pull (UCB's bonuses stay: they can be worked out); `truth: false`
   hides q* and the regret, and the value axis stops following q*; `reveal: false` hides the testbed's curves, y-scale
   and numbers until Reveal. A tap on a table row records the guess; the verdict counts a guess within run-to-run noise
   of the winner as right (UCB c = 1 and ½ trade places between seeds).
-- Parts: `badge`, `arms` (figure; tap an arm in You mode), `play`, `trace`, `step`, `question`, `curves`, `numbers`,
+- Look (added 2026-12-12, Eric): `look: 'slots'` draws the same arms as ten slot machines showing only each one's
+  last payout, plays and average, with a lever and spinning reels on a new pull (local animation; a mirror spins too).
+  Choosing Slot machines also sets You pull and hides the true values; Chart shows them again. States without `look`
+  open on the chart.
+- Parts: `badge`, `look` (the Slot machines / Chart switch), `arms` (figure; tap an arm in You mode), `play`, `trace`, `step`, `question`, `curves`, `numbers`,
   `world` (rows `mode`, `arms-set`), `settings` (rows `method`, `knobs`; subs `eps`, `q1`, `alpha`, `c`, `prior`),
   `compare` (rows `preset`, `metric`). Groups: `controls` = play + world + settings; `testbed` = compare + question +
   curves + numbers.

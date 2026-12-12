@@ -259,6 +259,7 @@ export const STATE_DEFAULTS = {
     seed: 1,            // the arms (when random) and the agent's luck
     mean: 0,            // every q* shifted by this (4 for the wrong-prior question)
     method: 'eps', eps: 0.1, q1: 0, alpha: 0, c: 2, prior: 0,
+    look: 'chart',      // 'chart' (values, estimates, distributions) or 'slots' (ten slot machines: only payouts)
     mode: 'agent',      // 'agent' steps through a method's pulls; 'you' pulls arms by hand
     frame: 12,          // index into frames(); null = all 1,000 pulls
     pulls: [],          // mode 'you': the arms pulled, in order
@@ -289,6 +290,7 @@ export function normalizeState(s) {
     out.alpha = num(s.alpha, 0, 1, D.alpha, 0.01);
     out.c = num(s.c, 0, 5, D.c, 0.05);
     out.prior = num(s.prior, -5, 10, D.prior, 0.5);
+    out.look = s.look === 'slots' ? 'slots' : 'chart';
     out.mode = s.mode === 'you' ? 'you' : 'agent';
     const nf = frames().length;
     out.frame = s.frame === null ? null : num(s.frame, 0, nf - 1, D.frame, 1);

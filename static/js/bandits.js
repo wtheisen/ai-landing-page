@@ -66,12 +66,15 @@ function renderArms(el, s, d) {
         canvas.dataset.bound = '1';
         canvas.addEventListener('pointerdown', e => {
             if (readonly() || e.button !== 0 || !ageo || viz.state.mode !== 'you') return;
-            const b = canvas.getBoundingClientRect(), a = Math.floor((e.clientX - b.left - ageo.l) / ageo.cw);
+            const b = canvas.getBoundingClientRect();
+            const a = ageo.hit ? ageo.hit(e.clientX - b.left, e.clientY - b.top) : Math.floor((e.clientX - b.left - ageo.l) / ageo.cw);
             if (a < 0 || a >= K || viz.state.pulls.length >= MAX_PULLS) return;
             viz.set({ pulls: [...viz.state.pulls, a] });
         });
     }
     canvas.style.cursor = s.mode === 'you' && !readonly() ? 'pointer' : 'default';
+    el.classList.toggle('bd-slots-look', s.look === 'slots');
+    if (s.look === 'slots') return renderSlots(el, canvas, s, d);
     const { ctx, width: W, height: H } = fitCanvas(canvas);
     ctx.clearRect(0, 0, W, H);
     const M = mono(), fs = Math.max(10, Math.min(13, W / 60));
@@ -86,7 +89,7 @@ function renderArms(el, s, d) {
     if (ucb) for (let a = 0; a < K; a++) if (bonus[a] !== Infinity) hi = Math.max(hi, Math.min(Q[a] + bonus[a], Math.max(...q) + 5));
     lo = Math.floor(Math.min(lo, 0)); hi = Math.ceil(Math.max(hi, 0.5));
     const l = 34, r = 8, t = 8, b = 2.6 * fs, cw = (W - l - r) / K, Y = v => t + (H - t - b) * (1 - (v - lo) / (hi - lo));
-    ageo = { l, cw };
+    ageo = { l, cw, hit: null };
     // grid
     ctx.font = `${fs * 0.85}px ${M}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     const stepv = hi - lo > 12 ? 2 : 1;
@@ -156,6 +159,73 @@ function renderArms(el, s, d) {
         + ' · <span class="bd-dot bd-dot-r"></span>last reward';
     cap.innerHTML = key + (s.truth ? '' : ' <span class="bd-muted">(true values hidden)</span>');
 }
+
+// ---- the slot machines: the same arms, seen only through their payouts ----
+
+const spin = { k: -1, arm: -1, t0: 0, key: '' };
+const SPIN_MS = 650;
+function renderSlots(el, canvas, s, d) {
+    const { ctx, width: W, height: H } = fitCanvas(canvas);
+    ctx.clearRect(0, 0, W, H);
+    const M = mono(), now = performance.now();
+    // a new single pull spins that machine's reels (each copy animates for itself; the state only says who was pulled)
+    const key = `${s.mode}|${s.arms}|${s.seed}|${s.mean}|${JSON.stringify(d.cfg)}`;
+    if (key === spin.key && d.k === spin.k + 1 && d.last) { spin.arm = d.last.a; spin.t0 = now; }
+    else if (key !== spin.key || d.k !== spin.k) spin.arm = -1;
+    spin.k = d.k; spin.key = key;
+    const p = spin.arm >= 0 ? (now - spin.t0) / SPIN_MS : 1;
+    if (p < 1) requestAnimationFrame(() => viz.render());
+    // two rows of five machines
+    const cols = W < 420 ? 2 : 5, rows = Math.ceil(K / cols), pad = Math.max(6, W * 0.012), top = Math.max(18, H * 0.07);
+    const mw = (W - pad * (cols + 1)) / cols, mh = (H - top - pad * (rows + 1)) / rows;
+    ageo = { hit: (x, y) => { const c = Math.floor((x - pad / 2) / (mw + pad)), r = Math.floor((y - top - pad / 2) / (mh + pad)); const a = r * cols + c; return c >= 0 && c < cols && r >= 0 && a < K ? a : -1; } };
+    const total = d.mode === 'agent' ? d.total : d.man.total;
+    ctx.font = `bold ${Math.max(11, Math.min(16, W / 45))}px ${M}`; ctx.textBaseline = 'middle';
+    ctx.fillStyle = col('ink'); ctx.textAlign = 'left';
+    ctx.fillText(`Winnings ${f2(p < 1 ? total - d.last.R : total)}`, pad, top / 2 + 2);
+    ctx.textAlign = 'right'; ctx.fillStyle = col('muted');
+    ctx.fillText(`${d.k} pull${d.k === 1 ? '' : 's'}${d.k ? ', average ' + f2((p < 1 ? total - d.last.R : total) / d.k) : ''}`, W - pad, top / 2 + 2);
+    const fs = Math.max(9, Math.min(15, mw / 7));
+    for (let a = 0; a < K; a++) {
+        const x = pad + (a % cols) * (mw + pad), y = top + pad + Math.floor(a / cols) * (mh + pad);
+        const spinning = a === spin.arm && p < 1, lastHere = d.last && d.last.a === a;
+        const bw = mw * 0.8, lever = mw - bw;   // the cabinet, and room for its lever on the right
+        // lever: down while spinning
+        const pivotY = y + mh * 0.42, ang = spinning ? Math.sin(Math.PI * Math.min(1, p * 2)) * 1.1 : 0;
+        const lx = x + bw + lever * 0.45, ly = pivotY - mh * 0.3 * Math.cos(ang), lx2 = lx + mh * 0.3 * Math.sin(ang) * 0.3;
+        ctx.strokeStyle = col('ink-soft'); ctx.lineWidth = Math.max(2, lever * 0.12);
+        ctx.beginPath(); ctx.moveTo(x + bw, pivotY); ctx.lineTo(lx, pivotY); ctx.lineTo(lx2, spinning ? pivotY + mh * 0.3 * Math.sin(ang) * 0.9 : ly); ctx.stroke();
+        ctx.fillStyle = col('red'); ctx.beginPath(); ctx.arc(lx2, spinning ? pivotY + mh * 0.3 * Math.sin(ang) * 0.9 : ly, Math.max(3, lever * 0.28), 0, 2 * Math.PI); ctx.fill();
+        // cabinet
+        ctx.fillStyle = col(lastHere ? 'gold' : 'navy', lastHere ? 0.9 : 0.85);
+        ctx.beginPath(); ctx.roundRect(x, y, bw, mh, Math.min(10, bw * 0.08)); ctx.fill();
+        ctx.fillStyle = col('surface'); ctx.font = `bold ${fs}px ${M}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`ARM ${a}`, x + bw / 2, y + mh * 0.11);
+        // the window: the last payout of this machine, or spinning digits
+        const wx = x + bw * 0.1, wy = y + mh * 0.22, ww = bw * 0.8, wh = mh * 0.34;
+        ctx.fillStyle = col('surface'); ctx.beginPath(); ctx.roundRect(wx, wy, ww, wh, 4); ctx.fill();
+        ctx.strokeStyle = col('ink', 0.4); ctx.lineWidth = 1; ctx.stroke();
+        let txt = '—', colr = col('muted');
+        const lastR = d.mode === 'agent' ? lastPayout(d, a) : lastManual(s, d, a);
+        if (spinning) { const r = Math.floor(now / 55) % 7; txt = ['7.77', '3.14', '0.42', '9.81', '1.62', '2.71', '6.02'][(r + a) % 7]; colr = col('ink', 0.35); }
+        else if (lastR !== null) { txt = (lastR >= 0 ? '+' : '') + f2(lastR); colr = col(lastR >= 0 ? 'green' : 'red'); }
+        ctx.fillStyle = colr; ctx.font = `bold ${Math.min(wh * 0.62, fs * 1.6)}px ${M}`;
+        ctx.fillText(txt, wx + ww / 2, wy + wh / 2 + 1);
+        // what the player has seen of this machine
+        ctx.fillStyle = col('surface'); ctx.font = `${fs * 0.85}px ${M}`;
+        // (while the reels spin, the counts are still those from before this pull)
+        const n = d.N[a] - (spinning ? 1 : 0), avg = spinning ? (n ? (d.Q[a] * (n + 1) - d.last.R) / n : 0) : d.Q[a];
+        ctx.fillText(`plays ${n}`, x + bw / 2, y + mh * 0.69);
+        ctx.fillText(n ? `avg ${f2(avg)}` : 'avg —', x + bw / 2, y + mh * 0.85);
+        if (lastHere && !spinning) { ctx.strokeStyle = col('gold-strong'); ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x - 1.5, y - 1.5, bw + 3, mh + 3, 10); ctx.stroke(); }
+    }
+    const cap = el.querySelector('figcaption');
+    cap.innerHTML = d.mode === 'you'
+        ? (readonly() ? 'Ten slot machines. Each pays out around its own hidden average.' : 'Ten slot machines, each paying out around its own hidden average. Tap one to play it. Explore, or stick with the best you have found?')
+        : `The agent plays the ten machines (${label(d.cfg)}). Switch to the chart to see what it believes and why.`;
+}
+const lastPayout = (d, a) => { for (let t = d.k - 1; t >= 0; t--) if (d.ep.act[t] === a) return d.ep.reward[t]; return null; };
+const lastManual = (s, d, a) => { for (let t = s.pulls.length - 1; t >= 0; t--) if (s.pulls[t] === a) return d.man.rewards[t]; return null; };
 
 // ---- this run: which arm each pull went to, and the regret so far ----
 
@@ -353,6 +423,8 @@ viz = defineViz({
     views: {
         badge: { el: '#bd-badge', render: renderBadge },
         arms: { el: '#bd-arms', figure: true, render: renderArms },
+        look: { el: '#bd-look', controls: [[{ type: 'segmented', key: 'look', options: [{ value: 'slots', label: 'Slot machines', icon: 'fa-dice' }, { value: 'chart', label: 'Chart', icon: 'fa-chart-bar' }],
+                    patch: v => (v === 'slots' ? { look: v, mode: 'you', truth: false } : { look: v, truth: true }) }]] },
         play: {
             el: '#bd-play',
             controls: [[{ type: 'playback', key: 'frame', count: () => frames().length, doneLabel: `all ${STEPS.toLocaleString('en-US')} pulls`, hidden: st => st.mode === 'you' },
