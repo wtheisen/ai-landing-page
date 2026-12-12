@@ -861,6 +861,8 @@ New page for the RL course's Bandits Lecture, written to agree with its Reading 
   hides q* and the regret, and the value axis stops following q*; `reveal: false` hides the testbed's curves, y-scale
   and numbers until Reveal. A tap on a table row records the guess; the verdict counts a guess within run-to-run noise
   of the winner as right (UCB c = 1 and ½ trade places between seeds).
+- One screen (Eric, 2026-12-12): the left column is the arms panel alone (plot, caption, play row; the canvas is capped
+  at 66vh). The testbed and this run's trace are tabs (Testbed, This run); Math is folded into Algorithm.
 - Look (added 2026-12-12, Eric): `look: 'slots'` draws the same arms as ten slot machines showing only each one's
   last payout, plays and average, with a lever and spinning reels on a new pull (local animation; a mirror spins too).
   Choosing Slot machines also sets You pull and hides the true values; Chart shows them again. States without `look`

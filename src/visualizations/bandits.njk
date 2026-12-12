@@ -43,25 +43,6 @@ cardOrder: 15
                 </figure>
             </div>
             <div class="panel-body bd-play-body"><div id="bd-play"></div></div>
-            <div class="panel-body bd-trace-body">
-                <div id="bd-trace" class="bd-trace">
-                    <canvas aria-label="This run: which arm each pull went to (the best arm in green), and the total regret so far (red)."></canvas>
-                    <div class="bd-trace-note"></div>
-                </div>
-            </div>
-        </div>
-
-        <div class="panel panel-default">
-            <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-flask"></i> The testbed: 2,000 bandits</h3></div>
-            <div class="panel-body">
-                <div id="bd-compare"></div>
-                <div id="bd-question" class="bd-question-box"></div>
-                <div id="bd-curves" class="bd-curves">
-                    <canvas aria-label="Each method's average over 2,000 bandits, pull by pull."></canvas>
-                    <div class="bd-curves-note"></div>
-                </div>
-                <div id="bd-numbers"></div>
-            </div>
         </div>
     </div>
 
@@ -75,33 +56,41 @@ cardOrder: 15
                 {id: 'about', icon: 'fa-info-circle', label: 'About', active: true, content: '
                     <h4><i class="fa fa-sliders"></i> Ten slot machines</h4>
                     <p>
-                        A <strong>bandit</strong> has ten arms. Each arm a has a true value q*(a) that the agent never
-                        sees; a pull pays a reward drawn around it, from 𝒩(q*(a), 1). The agent keeps an
-                        <strong>estimate</strong> Q(a) of each arm and has to choose: pull the arm that looks best
-                        (<strong>exploit</strong>), or try another to learn more (<strong>explore</strong>).
-                    </p>
-                    <p>
-                        The arms are the Reading&rsquo;s running example (<code>np.random.default_rng(18)</code>), so
-                        the true values match its pages. The agent&rsquo;s luck is this page&rsquo;s own, so single
-                        pulls differ from the Reading&rsquo;s; averages over the testbed agree.
+                        Each arm a has a true value q*(a) that the agent never sees, and a pull pays a reward from
+                        𝒩(q*(a), 1). Pull the arm that looks best (<strong>exploit</strong>), or try another to learn
+                        more (<strong>explore</strong>)? The arms are the Reading&rsquo;s (<code>default_rng(18)</code>).
                     </p>
                     <h4><i class="fa fa-mouse-pointer"></i> How to use it</h4>
                     <ul>
-                        <li><strong>Slot machines</strong> (top of the plot): the same ten arms as slot machines, showing only what each has paid. Play them yourself to feel the explore/exploit pull, then switch to <strong>Chart</strong> to see their true values and spreads.</li>
-                        <li><strong>You pull</strong> (Controls): tap arms yourself. Hide the true values first and see who finds the best arm.</li>
-                        <li><strong>The agent</strong>: step through its pulls. <em>This pull</em> works out each choice and each update.</li>
-                        <li>Turn off <strong>Show next pull</strong> and ask the room which arm comes next, then step.</li>
-                        <li><strong>The testbed</strong> asks a question about 2,000 bandits. Turn off <em>Show results</em>, tap the line the class bets on, then <strong>Reveal</strong>.</li>
+                        <li><strong>Slot machines</strong>: play them yourself, seeing only payouts. <strong>Chart</strong> shows what was hidden.</li>
+                        <li><strong>Controls</strong>: let an agent pull instead, and step through it. <em>This pull</em> works out each choice.</li>
+                        <li>Turn off <strong>Show next pull</strong> and ask the room which arm comes next.</li>
+                        <li><strong>Testbed</strong>: a question about 2,000 bandits. Hide the results, tap the row the class bets on, then <strong>Reveal</strong>.</li>
                     </ul>
                     <h4><i class="fa fa-lightbulb-o"></i> Things to see</h4>
                     <ul>
-                        <li>Greedy on the Reading&rsquo;s arms locks onto an early winner that is not the best arm.</li>
-                        <li>UCB at c = 1 or ½ beats Thompson sampling on total regret; at c = 2 it loses.</li>
-                        <li>An optimistic start Q₁ = 5 keeps a greedy agent exploring with α = 0.1. With 1/n the first pull of an arm replaces the 5 entirely.</li>
-                        <li>Shift every arm up by 4 and Thompson with a 𝒩(0, 1) prior finds the best arm on only about one task in five: a prior far below the arms acts like a pessimistic start. Told the right prior, it is back to 92%.</li>
+                        <li>Greedy on these arms locks onto arm 2, not the best arm (9).</li>
+                        <li>UCB at c = 1 or ½ beats Thompson sampling on regret; at c = 2 it loses.</li>
+                        <li>Optimistic Q₁ = 5 keeps greedy exploring with α = 0.1; with 1/n one pull erases it.</li>
+                        <li>Shift the arms up by 4: Thompson with a 𝒩(0, 1) prior finds the best arm only about one time in five.</li>
                     </ul>
                 '},
                 {id: 'controls', icon: 'fa-sliders', label: 'Controls', content: '<div id="bd-world"></div><div id="bd-settings"></div>'},
+                {id: 'testbed', icon: 'fa-flask', label: 'Testbed', content: '
+                    <div id="bd-compare"></div>
+                    <div id="bd-question" class="bd-question-box"></div>
+                    <div id="bd-curves" class="bd-curves">
+                        <canvas aria-label="Each method&rsquo;s average over 2,000 bandits, pull by pull."></canvas>
+                        <div class="bd-curves-note"></div>
+                    </div>
+                    <div id="bd-numbers"></div>
+                '},
+                {id: 'run', icon: 'fa-line-chart', label: 'This run', content: '
+                    <div id="bd-trace" class="bd-trace">
+                        <canvas aria-label="This run: which arm each pull went to (the best arm in green), and the total regret so far (red)."></canvas>
+                        <div class="bd-trace-note"></div>
+                    </div>
+                '},
                 {id: 'algorithm', icon: 'fa-book', label: 'Algorithm', content: '
                     <h4><i class="fa fa-book"></i> ε-greedy</h4>
                     <p>With probability ε pull a random arm; otherwise the arm with the highest Q (ties at random). Then
@@ -113,8 +102,7 @@ cardOrder: 15
                     <p>Keep a belief about each q*(a): a normal posterior, starting from the prior 𝒩(prior, 1). Each pull,
                     draw one guess from each arm&rsquo;s posterior and pull the arm whose guess is highest; then update that
                     arm&rsquo;s posterior with its reward.</p>
-                '},
-                {id: 'math', icon: 'fa-superscript', label: 'Math', content: '
+                
                     <h4><i class="fa fa-superscript"></i> The update</h4>
                     <div class="math-formula-display"><code>Q<sub>n+1</sub> = Q<sub>n</sub> + α (R<sub>n</sub> &minus; Q<sub>n</sub>)</code></div>
                     <p class="formula-desc">With α = 1/n, Q is the average of the rewards so far and the starting Q₁ is gone after one pull. With a constant α, Q₁ fades as (1 &minus; α)<sup>n</sup>.</p>

@@ -397,7 +397,7 @@ function renderNumbers(el, s) {
             + `<td>${cell(r, x => x.lastReward.toFixed(2))}</td><td>${cell(r, x => x.lastBest.toFixed(1) + '%')}</td><td>${cell(r, x => x.regret.toFixed(0))}</td></tr>`;
     }).join('');
     el.innerHTML = `<table class="table table-condensed bd-table bd-numbers"><thead><tr><th>Method</th><th title="average reward over the last 100 pulls">reward</th><th title="share of tasks pulling the best arm, last 100 pulls">% best</th><th title="total regret over 1,000 pulls">regret</th></tr></thead><tbody>${rows}</tbody></table>`
-        + `<div class="bd-muted bd-small">Reward and % best over pulls 901–1,000; regret summed over all 1,000. The Reading's numbers use numpy's generator, these this page's; they agree to within the run-to-run noise.</div>`;
+        + `<div class="bd-muted bd-small">Reward and % best over pulls 901–1,000, regret over all 1,000. Agrees with the Reading's runs to within run-to-run noise.</div>`;
     if (!readonly()) el.querySelectorAll('tr[data-line]').forEach(tr => {
         tr.onclick = () => { const i = +tr.dataset.line; viz.set({ guess: viz.state.guess === i ? null : i }); };
     });
